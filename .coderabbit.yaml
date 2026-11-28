@@ -62,7 +62,10 @@ reviews:
 
   auto_review:
     enabled: true
-    auto_incremental_review: true
+    # OSS 層的 PR review 是「每小時 1 次、per developer per repository」（官方表格）。
+    # 每次 push 都算一次審查事件，所以關掉增量審查、只審第一次 push，避免後續 push 把
+    # 整小時的額度燒掉。要手動重審就用 `@coderabbitai review`。
+    auto_incremental_review: false
     drafts: false
     # 這是正規表示式、不是字面名稱：未錨定的 main 也會匹配 release/main、main-backup。
     base_branches:

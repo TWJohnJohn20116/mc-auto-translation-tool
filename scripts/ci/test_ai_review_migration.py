@@ -60,7 +60,7 @@ class AiReviewMigrationTest(unittest.TestCase):
         _, auto_review = config_entry(self.reviews, "auto_review")
         for key, expected in (
             ("enabled", "true"),
-            ("auto_incremental_review", "true"),
+            ("auto_incremental_review", "false"),
             ("drafts", "false"),
         ):
             with self.subTest(key=key):

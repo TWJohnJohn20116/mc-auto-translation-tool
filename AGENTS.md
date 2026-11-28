@@ -501,6 +501,13 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
   會快速燒掉額度的行為（官方文件明列）：把 commit 一個一個推上去——CodeRabbit 算的是 **push**，
   三個 commit 一起推是 1 次、分三次推是 3 次。要省額度就批次推送，或把 `auto_incremental_review`
   設成 `false`（只審第一次 push）。
+- **OSS 層的額度是「每小時 1 次」**（2026-11-28 查官方 plans 表格）：`Reviews per developer per
+  hour` 的 OSS 列，PR 是 **1**，而且 OSS 的 PR 限額**額外以 repository 為單位**。也就是說一次 push
+  就吃掉整小時的額度——這是連續推送會立刻撞限的原因。`.coderabbit.yaml` 因此把
+  `auto_incremental_review` 設成 `false`：只審第一次 push，要重審就手動 `@coderabbitai review`。
+  查剩餘額度：`@coderabbitai rate limit` 或 `@coderabbitai reviews remaining?`。
+- **public repo 少於 10 stars 不會自動審查**：CodeRabbit 要求在 status 留言按「Trigger review」，
+  或留言 `@coderabbitai review`。本倉庫 29 stars，在自動審查範圍內。
 - **沒有 BYOK**：CodeRabbit 用自家模型，**不支援帶自己的 API key**，`.coderabbit.yaml` 也不接受
   金鑰（那個檔案是公開的）。要完全自控金鑰與成本只能走自架路線——自己寫 Action 呼叫 LLM API，
   不是改設定能解決的。
