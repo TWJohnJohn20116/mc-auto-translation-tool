@@ -493,11 +493,24 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
 - **CodeRabbit 不會自動重審每個新 commit**：實測同一個 PR 後續 push 兩個 commit，行內意見的
   時間仍停在第一次審查，`@coderabbitai review` 也沒有產生新的 review。要確認新 commit 也被看過，
   得自己觸發並比對時間戳，不要假設 synchronize 一定會重審。
-- **額度用完時怎麼辦**（2026-11-28 實測）：Free 方案的免費 OSS 審查有上限，用完後 CodeRabbit 會
-  在 PR 留下「Review limit reached」，`@coderabbitai review` 回「Review rate limited」，此時不會
-  再有 review。硬等沒有意義，處理方式是：**在 PR 留言記錄「CodeRabbit 額度用完、未能審查」**，
-  由維護者人工逐行檢視 diff 並在留言寫下結論，合併後留下痕跡。**不要**因此把「沒有 review 也能
-  合併」變成常態——額度恢復後仍要回到上面第 1～3 點。
+- **額度用完時怎麼辦**（2026-11-28 實測＋官方文件）：限額是**滾動時間窗口**（per developer over
+  rolling time windows），不是每月一次性配額——用完後會隨時間回填，不是永久失去。用完時
+  CodeRabbit 會在 PR 留下「Review limit reached」，`@coderabbitai review` 回「Review rate limited」。
+  兩條路：**等窗口回填**後重試，或**在 PR 留言記錄「額度用完、未能審查」**，由維護者人工逐行
+  檢視 diff 並寫下結論後合併。**不要**因此把「沒有 review 也能合併」變成常態。
+  會快速燒掉額度的行為（官方文件明列）：把 commit 一個一個推上去——CodeRabbit 算的是 **push**，
+  三個 commit 一起推是 1 次、分三次推是 3 次。要省額度就批次推送，或把 `auto_incremental_review`
+  設成 `false`（只審第一次 push）。
+- **OSS 層的額度是「每小時 1 次」**（2026-11-28 查官方 plans 表格）：`Reviews per developer per
+  hour` 的 OSS 列，PR 是 **1**，而且 OSS 的 PR 限額**額外以 repository 為單位**。也就是說一次 push
+  就吃掉整小時的額度——這是連續推送會立刻撞限的原因。`.coderabbit.yaml` 因此把
+  `auto_incremental_review` 設成 `false`：只審第一次 push，要重審就手動 `@coderabbitai review`。
+  查剩餘額度：`@coderabbitai rate limit` 或 `@coderabbitai reviews remaining?`。
+- **public repo 少於 10 stars 不會自動審查**：CodeRabbit 要求在 status 留言按「Trigger review」，
+  或留言 `@coderabbitai review`。本倉庫 29 stars，在自動審查範圍內。
+- **沒有 BYOK**：CodeRabbit 用自家模型，**不支援帶自己的 API key**，`.coderabbit.yaml` 也不接受
+  金鑰（那個檔案是公開的）。要完全自控金鑰與成本只能走自架路線——自己寫 Action 呼叫 LLM API，
+  不是改設定能解決的。
 - **誤報的處理**：判定為誤報時，在 PR 回覆「為什麼這則意見不適用」並請它重審，等狀態轉為
   `APPROVED` 再合併；不要直接合併略過，也不要為了消掉意見而改壞程式碼。
 - **啟用方式（一次性、需要 repo 管理權）**：在 GitHub Marketplace 安裝 CodeRabbit App、只授權
