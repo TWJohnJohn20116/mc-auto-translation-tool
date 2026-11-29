@@ -79,10 +79,12 @@ jobs:
         if: always()
         run: |
           if [ -f review-stats.json ]; then
-            echo "### AI 審查統計" >> "$GITHUB_STEP_SUMMARY"
-            echo '```json' >> "$GITHUB_STEP_SUMMARY"
-            cat review-stats.json >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            {
+              echo "### AI 審查統計"
+              echo '```json'
+              cat review-stats.json
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       # 每輪的意見數、耗時、影響範圍，累積起來可以算誤報率與調整 prompt。

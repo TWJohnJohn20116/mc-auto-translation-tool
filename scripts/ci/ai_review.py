@@ -20,10 +20,10 @@ import urllib.error
 import urllib.request
 
 MAX_OUTPUT_TOKENS = 32_000
-# 明確啟用 thinking 並給足預算：實測這個模型自然只想到約 5000 字元，budget 只是上限，
-# 但設太小（例如 2000）會把思考壓縮掉，所以留一個遠高於自然用量的值。
-# 注意：中轉不支援 reasoning_effort（會讓回應 JSON 損壞），別加。
-THINKING_BUDGET = 8_000
+# 不要送 thinking／reasoning_effort 參數：
+# - reasoning_effort 會讓中轉回應的 JSON 損壞；
+# - 送 thinking.enabled 反而讓大 diff 的思考失控（實測 104813 字元思考、text 卻是 0 字元），
+#   budget_tokens 也約束不住。預設行為（自然思考約 5000 字元）才是可用狀態。
 MAX_DETAIL_CHARS = 40_000
 # 不設 diff 上限，但上下文要避免單檔爆量：整份 repo 的變更檔可能很大。
 MAX_FILE_CHARS = 200_000
@@ -206,7 +206,7 @@ def call_relay(base: str, key: str, model: str, prompt: str) -> tuple[str, str]:
         "model": model,
         "max_tokens": MAX_OUTPUT_TOKENS,
         "stream": True,
-        "thinking": {"type": "enabled", "budget_tokens": THINKING_BUDGET},
+
         "messages": [{"role": "user", "content": prompt}],
     }
     request = urllib.request.Request(
