@@ -19,7 +19,9 @@ import tomllib
 import urllib.error
 import urllib.request
 
-MAX_OUTPUT_TOKENS = 32_000
+# 思考與正文共用這個配額：大上下文會讓模型自發產生十萬字元級的思考，
+# 32000 被吃掉後正文就是 0 字元。拉到 64000 讓思考完還有空間。
+MAX_OUTPUT_TOKENS = 64_000
 # 不要送 thinking／reasoning_effort 參數：
 # - reasoning_effort 會讓中轉回應的 JSON 損壞；
 # - 送 thinking.enabled 反而讓大 diff 的思考失控（實測 104813 字元思考、text 卻是 0 字元），
@@ -27,7 +29,8 @@ MAX_OUTPUT_TOKENS = 32_000
 MAX_DETAIL_CHARS = 40_000
 # 不設 diff 上限，但上下文要避免單檔爆量：整份 repo 的變更檔可能很大。
 MAX_FILE_CHARS = 200_000
-MAX_CONTEXT_CHARS = 800_000
+# 上下文越大、模型思考越久。200k 字元已足夠判斷，再多只是餵它胡思亂想。
+MAX_CONTEXT_CHARS = 200_000
 MAX_KNOWLEDGE_CHARS = 8_000
 # 低嚴重度只放摘要表，不貼行內，降低噪音。
 INLINE_SEVERITIES = {"高", "中"}
@@ -998,6 +1001,14 @@ def main() -> int:
         return 1
 
     print(f"[3/5] 收到輸出 {len(output)} 字元（思考 {len(thinking)} 字元）", flush=True)
+    if not output.strip():
+        print("::warning::模型只輸出思考、正文為空；改用精簡上下文重試一次", flush=True)
+        try:
+            output, thinking = call_relay(base, key, model, fixed_part, "\n\ndiff：\n" + diff)
+            print(f"      重試後輸出 {len(output)} 字元（思考 {len(thinking)} 字元）", flush=True)
+        except Exception as error:  # noqa: BLE001
+            print(f"::error::重試失敗：{type(error).__name__}")
+            return 1
     report = parse_report(output)
     if report is None:
         print("::error::模型輸出不是預期的 JSON，未張貼任何意見")
