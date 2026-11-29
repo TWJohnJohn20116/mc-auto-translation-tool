@@ -426,6 +426,12 @@ def annotate(findings: list[dict], previous: dict) -> tuple[list[dict], list[dic
     return current, resolved
 
 
+def md_safe(text: str) -> str:
+    """避免模型輸出破壞 markdown 結構（表格直線、程式碼圍欄、HTML 標籤）。"""
+    cleaned = str(text).replace("```", "ʼʼʼ").replace("|", "\\|")
+    return cleaned.replace("<", "&lt;").replace(">", "&gt;")
+
+
 CATEGORY_LABELS = {
     "bug": "重要",
     "security": "安全",
@@ -477,7 +483,7 @@ def render_summary(report: dict, findings: list[dict], resolved: list[dict],
             label = CATEGORY_LABELS.get(str(item.get("category", "")), "")
             lines.append(
                 f"| `{item['file']}:{item['line']}` | {item['severity']} | {label} "
-                f"| {item['problem']} | {item['fix']} |"
+                f"| {md_safe(item['problem'])} | {md_safe(item['fix'])} |"
             )
     elif not carried:
         lines += ["", "### 審查意見", "沒有發現問題。"]
@@ -485,12 +491,12 @@ def render_summary(report: dict, findings: list[dict], resolved: list[dict],
         lines += ["", f"<details><summary>前幾輪仍未處理的意見（{len(carried)} 則）</summary>", "",
                   "| 位置 | 嚴重度 | 問題 |", "| --- | --- | --- |"]
         for item in carried:
-            lines.append(f"| `{item['file']}:{item['line']}` | {item['severity']} | {item['problem']} |")
+            lines.append(f"| `{item['file']}:{item['line']}` | {item['severity']} | {md_safe(item['problem'])} |")
         lines += ["", "</details>"]
     if resolved:
         lines += ["", "### 上一輪已解決", "| 位置 | 問題 |", "| --- | --- |"]
         for item in resolved:
-            lines.append(f"| `{item['file']}:{item.get('line', '?')}` | {item['problem']} |")
+            lines.append(f"| `{item['file']}:{item.get('line', '?')}` | {md_safe(item['problem'])} |")
     tests = report.get("suggested_tests")
     if isinstance(tests, list) and tests:
         lines += ["", "### 建議補的測試"]
@@ -1083,12 +1089,12 @@ def main() -> int:
             suggestion = raw_suggestion.strip() if isinstance(raw_suggestion, str) else ""
             if "\n" in suggestion or "```" in suggestion:
                 suggestion = ""
-            body = f"**{item['severity']}**（{item['status']}）\n\n{item['problem']}"
+            body = f"**{item['severity']}**（{item['status']}）\n\n" + md_safe(item["problem"])
             if suggestion:
                 # GitHub 會把 suggestion 區塊渲染成「Commit suggestion」按鈕，一鍵套用。
                 body += "\n\n```suggestion\n" + suggestion + "\n```"
             else:
-                body += "\n\n**建議**：" + item["fix"]
+                body += "\n\n**建議**：" + md_safe(item["fix"])
             inline.append(
                 {
                     "path": path,
