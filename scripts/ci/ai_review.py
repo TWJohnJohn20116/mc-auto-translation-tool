@@ -730,7 +730,8 @@ def dependency_changes(diff: str) -> list[str]:
         if line.startswith(("+++", "---")) or not line.startswith(("+", "-")):
             continue
         body = line[1:].strip()
-        if body.startswith(DEP_PREFIXES):
+        # 只認 gradle.properties 那種 `key=value`，排除 Java 程式碼（結尾是分號）。
+        if body.startswith(DEP_PREFIXES) and "=" in body and not body.rstrip().endswith(";"):
             hits.append(body)
     return hits[:10]
 
@@ -745,6 +746,29 @@ def template_issues(repo: str, number: str) -> list[str]:
         return []
     missing = [section for section in ("## 變更", "## 測試") if section not in body]
     return [f"PR 描述缺少「{section}」區段" for section in missing]
+
+
+def dismiss_old_verdicts(repo: str, number: str) -> None:
+    """撤銷先前由機器人送出的 CHANGES_REQUESTED，避免永遠掛著。"""
+    if not repo:
+        return
+    try:
+        reviews = json.loads(run(["gh", "api", f"repos/{repo}/pulls/{number}/reviews?per_page=100"]))
+    except (subprocess.CalledProcessError, json.JSONDecodeError):
+        return
+    for review in reviews:
+        if str(review.get("state", "")) != "CHANGES_REQUESTED":
+            continue
+        login = str((review.get("user") or {}).get("login", ""))
+        if not login.endswith("[bot]"):
+            continue
+        try:
+            subprocess.run(["gh", "api", "-X", "PUT",
+                            f"repos/{repo}/pulls/{number}/reviews/{review['id']}/dismissals",
+                            "-f", "message=重新審查後撤銷"],
+                           check=True, capture_output=True, text=True)
+        except subprocess.CalledProcessError:
+            continue
 
 
 def post_verdict(repo: str, number: str, commit: str, summary: str, blocking: bool) -> None:
@@ -904,11 +928,9 @@ def main() -> int:
         threshold = "高"
         print("      草稿 PR：只報高嚴重度", flush=True)
 
+    # 不做「同 commit 快取」：head_sha 存在 PR 描述裡，作者可以自行編輯偽造，
+    # 而且草稿轉正式時 SHA 不變，會讓中性意見永遠消失。每次都完整審查。
     previous = load_previous(number)
-    head_sha = run(["gh", "pr", "view", number, "--json", "headRefOid", "--jq", ".headRefOid"]).strip()
-    if previous.get("head_sha") == head_sha:
-        print("同一個 commit 已審過，跳過（避免同一份 diff 產生兩套意見）")
-        return 0
 
     print(f"[1/5] 取得 PR #{number} 的 diff…", flush=True)
     diff = run(["gh", "pr", "diff", number])
@@ -1042,7 +1064,12 @@ def main() -> int:
             and not is_summary_only(path, summary_paths)
             and line in allowed.get(path, set())
         ):
-            suggestion = str(item.get("suggestion", "")).strip()
+            # 只接受單行、不含反引號的內容：多行會整段取代一行，含 ``` 會破壞 fence，
+            # 非字串（null）會被 str() 變成 "None" 而寫進程式碼。
+            raw_suggestion = item.get("suggestion")
+            suggestion = raw_suggestion.strip() if isinstance(raw_suggestion, str) else ""
+            if "\n" in suggestion or "```" in suggestion:
+                suggestion = ""
             body = f"**{item['severity']}**（{item['status']}）\n\n{item['problem']}"
             if suggestion:
                 # GitHub 會把 suggestion 區塊渲染成「Commit suggestion」按鈕，一鍵套用。
@@ -1090,7 +1117,6 @@ def main() -> int:
     group("[5/5] 更新 PR 描述")
     print("[5/5] 更新 PR 描述…", flush=True)
     state = {
-        "head_sha": head_sha,
         "findings": [
             {
                 "file": item["file"],
@@ -1103,6 +1129,7 @@ def main() -> int:
     }
     if not update_pr_body(number, summary_md, state):
         return 1
+    dismiss_old_verdicts(repo, number)
     post_verdict(repo, number, commit, summary_md, has_blocking(findings))
     finish_progress(repo, progress_id, "<!-- ai-review-progress -->\n\n### AI 審查\n\n" + summary_md)
     stats = {
@@ -1137,11 +1164,22 @@ def chat_main() -> int:
         print("::warning::缺少設定或留言為空，跳過對話")
         return 0
 
+    association = os.environ.get("AUTHOR_ASSOCIATION", "").strip()
+    trusted = association in ("OWNER", "MEMBER", "COLLABORATOR")
     if re.search(r"@ai-review\s+pause\b", question):
+        if not trusted:
+            print("::warning::只有維護者能暫停審查（author_association=" + association + "）")
+            return 0
         apply_label(repo, number, "ai-review:paused", True)
         return 0
     if re.search(r"@ai-review\s+resume\b", question):
+        if not trusted:
+            print("::warning::只有維護者能恢復審查（author_association=" + association + "）")
+            return 0
         apply_label(repo, number, "ai-review:paused", False)
+        return 0
+    if "create-issue" in question and not trusted:
+        print("::warning::只有維護者能建立 issue")
         return 0
     if "create-issue" in question:
         title = re.sub(r".*create-issue\s*", "", question).strip()[:80] or "AI 審查建議"

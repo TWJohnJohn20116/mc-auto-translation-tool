@@ -167,6 +167,43 @@ class AiReviewTest(unittest.TestCase):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("IS_DRAFT", workflow)
 
+    def test_grade_and_blocking_behaviour(self):
+        module = self._load_script()
+        self.assertEqual(module.grade([]), "A")
+        self.assertEqual(module.grade([{"severity": "中"}]), "B")
+        self.assertEqual(module.grade([{"severity": "高"}]), "C")
+        self.assertEqual(module.grade([{"severity": "高"}, {"severity": "高"}]), "D")
+        self.assertTrue(module.has_blocking([{"severity": "高"}]))
+        self.assertFalse(module.has_blocking([{"severity": "中"}]))
+
+    def test_dependency_changes_ignores_java_code(self):
+        module = self._load_script()
+        diff = (
+            "+++ b/gradle.properties\n"
+            "+loader_1_21_version=0.16.0\n"
+            "-loader_1_21_version=0.15.9\n"
+            "+++ b/A.java\n"
+            "+    minecraft_version = compute();\n"
+        )
+        hits = module.dependency_changes(diff)
+        self.assertTrue(any("loader_1_21_version" in hit for hit in hits))
+        self.assertFalse(any("compute" in hit for hit in hits))
+
+    def test_path_instructions_match_prefix(self):
+        module = self._load_script()
+        config = {"path_instructions": {"platforms/neoforge/": "注意 mixin"}}
+        hint = module.path_instructions(config, ["platforms/neoforge/26.3/build.gradle"])
+        self.assertIn("mixin", hint)
+        self.assertEqual(module.path_instructions(config, ["docs/readme.md"]), "")
+
+    def test_config_scalar_keys_survive_toml_tables(self):
+        # TOML 的純量鍵若寫在表格之後，會被解析成表格成員——extra_instructions 就整段失效。
+        import tomllib
+        cfg = tomllib.loads((ROOT / ".ai-review.toml").read_text(encoding="utf-8"))
+        self.assertTrue(str(cfg.get("extra_instructions", "")).strip())
+        self.assertNotIn("extra_instructions", cfg.get("path_instructions", {}))
+        self.assertIn("platforms/neoforge/", cfg.get("path_instructions", {}))
+
     def test_workflow_runs_script_from_base_branch(self):
         # PR 分支的腳本拿不到 secret：必須從 base 分支取。
         text = WORKFLOW.read_text(encoding="utf-8")

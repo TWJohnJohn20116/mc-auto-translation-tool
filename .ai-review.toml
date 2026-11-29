@@ -22,6 +22,15 @@ security_scan = true
 # 審查結果寫在 PR 描述，不需要額外留言佔版面。
 progress_comment = false
 
+# 附加到 prompt 的專案說明。
+# 注意：TOML 的純量鍵必須放在所有 [表格] 之前，否則會被解析成該表格的成員。
+extra_instructions = """
+這是 Minecraft 模組，同一份程式碼以 srcDir 掛進數十個平台目標。
+審查時注意：共用常量（LogMessages／UiTextKeys／UiLimits）不要重複定義；
+內容面開關的唯一判定點是 config.allows(TextKind)，runtime 不要重複判斷；
+platforms/*/versions/ 目錄在建置時才建立，不在版控裡，不要回報它不存在。
+"""
+
 # 依變更路徑自動加的 PR 標籤。
 [labels]
 "platforms/fabric/" = "platform/fabric"
@@ -39,11 +48,3 @@ progress_comment = false
 "platforms/fabric/" = "注意 fabric.mod.json 每棵樹只有一份模板，不要在 versions/ 下另建。"
 "translator-core/" = "注意共用常量不要重複定義；config.allows(TextKind) 是唯一判定點。"
 "scripts/" = "注意錯誤訊息不要洩漏端點或金鑰；Actions log 是公開的。"
-
-# 附加到 prompt 的專案說明。
-extra_instructions = """
-這是 Minecraft 模組，同一份程式碼以 srcDir 掛進數十個平台目標。
-審查時注意：共用常量（LogMessages／UiTextKeys／UiLimits）不要重複定義；
-內容面開關的唯一判定點是 config.allows(TextKind)，runtime 不要重複判斷；
-platforms/*/versions/ 目錄在建置時才建立，不在版控裡，不要回報它不存在。
-"""

@@ -15,7 +15,7 @@ import urllib.request
 
 MAX_LOG_CHARS = 40_000
 MAX_DIFF_CHARS = 40_000
-# 必須大於 thinking.budget_tokens，否則 Anthropic 相容端點直接回 400。
+# 輸出上限。失敗分析要貼 log 與判斷，留寬一點。
 MAX_OUTPUT_TOKENS = 16_000
 
 DEFAULT_USER_AGENT = (
