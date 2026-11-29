@@ -1,6 +1,7 @@
-"""守住 PR-Agent → CodeRabbit 遷移的版本控管契約。
+"""守住 AI 審查的自架設定。
 
-這些測試只讀本機檔案；GitHub App 與 main 的分支保護不在 checkout 內。
+2026-11-29 起審查改由 .github/workflows/ai-review.yml 直接呼叫 Anthropic 相容的中轉端點，
+不再依賴 CodeRabbit（無 BYOK）或 PR-Agent（已移除）。這些測試只讀本機檔案。
 """
 
 import pathlib
@@ -8,98 +9,47 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-CONFIG = ROOT / ".coderabbit.yaml"
-WORKFLOWS = ROOT / ".github" / "workflows"
+WORKFLOW = ROOT / ".github" / "workflows" / "ai-review.yml"
+SCRIPT = ROOT / "scripts" / "ci" / "ai_review.py"
+
 RETIRED_FILES = (
-    ".github/workflows/ai-review.yml",
     ".pr_agent.toml",
     ".github/pr-agent/zh-tw.toml",
     "scripts/ci/apply-pr-agent-zh-tw.sh",
 )
 
 
-def config_entry(lines, key):
-    """取單一同層的設定及其子區塊；沿用 CI 不安裝 YAML 套件的做法。"""
-    lines = [line for line in lines if line.strip() and not line.lstrip().startswith("#")]
-    indent = min((len(line) - len(line.lstrip()) for line in lines), default=0)
-    prefix = " " * indent + key + ":"
-    matches = [index for index, line in enumerate(lines) if line.startswith(prefix)]
-    if len(matches) != 1:
-        raise AssertionError(f".coderabbit.yaml: {key} 應出現一次，實際 {len(matches)} 次")
-    start = matches[0]
-    end = next(
-        (index for index in range(start + 1, len(lines)) if not lines[index].startswith(" " * (indent + 1))),
-        len(lines),
-    )
-    value = re.split(r"\s+#", lines[start][len(prefix):], maxsplit=1)[0].strip()
-    return value, lines[start + 1:end]
+class AiReviewTest(unittest.TestCase):
+    def test_endpoint_and_key_come_from_secrets(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("secrets.AI_RELAY_KEY", text)
+        self.assertIn("secrets.AI_RELAY_BASE", text)
 
+    def test_no_credential_or_endpoint_is_committed(self):
+        # 這個 repo 是 public：Actions log 與所有檔案都公開。金鑰與中轉位址只能存在 repo secret。
+        for path in (WORKFLOW, SCRIPT):
+            with self.subTest(path=path.name):
+                text = path.read_text(encoding="utf-8")
+                self.assertNotRegex(text, r"sk-[A-Za-z0-9]{20,}", "金鑰不得寫進檔案")
+                self.assertNotRegex(text, r"https://api\.[a-z0-9.-]+", "端點不得寫進檔案")
 
-def config_list(lines):
-    """讀取設定使用的逐行純文字清單，支援加引號的 glob。"""
-    items = []
-    for line in lines:
-        match = re.fullmatch(r"""\s*-\s+(?:"([^"]+)"|'([^']+)'|([^\s#!][^\s#]*))\s*(?:#.*)?""", line)
-        if not match:
-            raise AssertionError(f".coderabbit.yaml: 無法讀取清單項目：{line}")
-        items.append(next(value for value in match.groups() if value is not None))
-    return items
+    def test_job_name_matches_branch_protection(self):
+        # 分支保護的必要檢查名必須與這裡一致，改名就要同步改保護設定。
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertRegex(text, re.compile(r"^    name: AI 審查$", re.MULTILINE))
 
+    def test_script_calls_the_messages_endpoint(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("/v1/messages", text)
+        self.assertIn("anthropic-version", text)
 
-class AiReviewMigrationTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.config = CONFIG.read_text(encoding="utf-8").splitlines()
-        _, cls.reviews = config_entry(cls.config, "reviews")
+    def test_script_bounds_the_diff(self):
+        # 沒有上限的話，一個大 PR 就能把 token 預算吃光。
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertRegex(text, r"MAX_DIFF_CHARS\s*=\s*\d[\d_]*")
 
-    def test_reviews_use_traditional_chinese(self):
-        language, _ = config_entry(self.config, "language")
-        self.assertEqual("zh-TW", language.strip("\"'"))
-
-    def test_automatic_reviews_include_updates_to_non_draft_main_prs(self):
-        _, auto_review = config_entry(self.reviews, "auto_review")
-        for key, expected in (
-            ("enabled", "true"),
-            ("auto_incremental_review", "false"),
-            ("drafts", "false"),
-        ):
-            with self.subTest(key=key):
-                self.assertEqual(expected, config_entry(auto_review, key)[0])
-
-        _, branches = config_entry(auto_review, "base_branches")
-        # base_branches 是正規表示式：未錨定的 main 也會匹配 release/main。
-        self.assertEqual(["^main$"], config_list(branches))
-
-    def test_reviews_request_changes_until_resolved(self):
-        # AGENTS.md 的硬規則：CodeRabbit 意見未解決時不得合併。
-        self.assertEqual("true", config_entry(self.reviews, "request_changes_workflow")[0])
-
-    def test_generated_paths_are_excluded_without_a_source_allowlist(self):
-        _, filters = config_entry(self.reviews, "path_filters")
-        rules = config_list(filters)
-        self.assertTrue(all(rule.startswith("!") for rule in rules), rules)
-        self.assertTrue(
-            {
-                "!downloads/**",
-                "!**/build/**",
-                "!**/.gradle/**",
-                "!website/pnpm-lock.yaml",
-                "!**/*.jar",
-                "!**/*.part-*",
-            }.issubset(rules),
-            f"審查排除清單缺少產物規則：{rules}",
-        )
-
-    def test_workflow_shell_and_yaml_checks_are_enabled(self):
-        _, tools = config_entry(self.reviews, "tools")
-        for name in ("actionlint", "shellcheck", "yamllint"):
-            with self.subTest(tool=name):
-                _, tool = config_entry(tools, name)
-                self.assertEqual("true", config_entry(tool, "enabled")[0])
-
-    def test_review_chat_replies_are_enabled(self):
-        _, chat = config_entry(self.config, "chat")
-        self.assertEqual("true", config_entry(chat, "auto_reply")[0])
+    def test_coderabbit_config_is_gone(self):
+        self.assertFalse((ROOT / ".coderabbit.yaml").exists(), "CodeRabbit 不支援 BYOK，已改用自架")
 
     def test_legacy_pr_agent_assets_are_gone(self):
         for relative_path in RETIRED_FILES:
@@ -108,17 +58,14 @@ class AiReviewMigrationTest(unittest.TestCase):
                 self.assertFalse(path.exists() or path.is_symlink(), relative_path)
 
     def test_no_workflow_reintroduces_the_legacy_merge_gate(self):
-        for path in sorted(WORKFLOWS.iterdir()):
+        workflows = ROOT / ".github" / "workflows"
+        for path in sorted(workflows.iterdir()):
             if path.suffix not in {".yaml", ".yml"}:
                 continue
             with self.subTest(workflow=path.name):
                 for line in path.read_text(encoding="utf-8").splitlines():
                     if line.lstrip().startswith("#"):
                         continue
-                    self.assertNotRegex(
-                        line,
-                        r"^\s*name:\s*[\"']?開 PR 時自動審查[\"']?(?:\s*#.*)?\s*$",
-                    )
                     self.assertNotIn("ai-review/pass", line)
                     for retired_file in RETIRED_FILES:
                         self.assertNotIn(retired_file, line)
