@@ -54,6 +54,7 @@ def call_relay(base: str, key: str, model: str, prompt: str) -> str:
         "model": model,
         "max_tokens": MAX_OUTPUT_TOKENS,
         "stream": True,
+        "thinking": {"type": "enabled", "budget_tokens": 8_000},
         "messages": [{"role": "user", "content": prompt}],
     }
     request = urllib.request.Request(

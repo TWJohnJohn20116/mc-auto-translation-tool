@@ -20,6 +20,10 @@ import urllib.error
 import urllib.request
 
 MAX_OUTPUT_TOKENS = 32_000
+# 明確啟用 thinking 並給足預算：實測這個模型自然只想到約 5000 字元，budget 只是上限，
+# 但設太小（例如 2000）會把思考壓縮掉，所以留一個遠高於自然用量的值。
+# 注意：中轉不支援 reasoning_effort（會讓回應 JSON 損壞），別加。
+THINKING_BUDGET = 8_000
 MAX_DETAIL_CHARS = 40_000
 # 不設 diff 上限，但上下文要避免單檔爆量：整份 repo 的變更檔可能很大。
 MAX_FILE_CHARS = 200_000
@@ -72,6 +76,8 @@ PROMPT = '''你是這個倉庫的程式碼審查者。以下是某個 PR 的 dif
   bug 是會壞的邏輯；security 是安全問題；nitpick 是可讀性與風格；
   question 是需要作者確認的設計疑問；test 是缺少的測試。
 - 只報真正的問題：正確性、邊界條件、資源洩漏、時序錯誤、專案慣例違反。不要格式建議、不要讚美。
+- **深入分析再輸出**：逐一看過每個變更檔案的邊界條件（空值、0、null、空集合）、錯誤路徑、
+  併發與時序、以及與專案慣例的衝突，再決定哪些是真的問題。寧可少報，不要漏報。
 - 沒有問題時 findings 是空陣列 []。
 - 全部用繁體中文。不要輸出分析過程。
 - **不要臆測外部套件或 action 的版本是否存在**：你的知識可能過期。
@@ -194,6 +200,7 @@ def call_relay(base: str, key: str, model: str, prompt: str) -> tuple[str, str]:
         "model": model,
         "max_tokens": MAX_OUTPUT_TOKENS,
         "stream": True,
+        "thinking": {"type": "enabled", "budget_tokens": THINKING_BUDGET},
         "messages": [{"role": "user", "content": prompt}],
     }
     request = urllib.request.Request(
