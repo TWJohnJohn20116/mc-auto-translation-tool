@@ -5,7 +5,7 @@ name: AI 程式審查
 #
 # 「AI 審查」是 main 分支保護的必要檢查：它紅了就不能合併。
 # 因此不能用 paths／paths-ignore 或 job 層 if 讓這個 job 消失，否則 PR 會永遠卡在 waiting。
-# 草稿用 job 層 if 排除是刻意的——草稿本來就不該佔審查成本，而草稿 PR 也不能合併。
+# 草稿也照樣審（沒有 job 層 if）：草稿轉正式時不會補跑，漏審反而更麻煩。
 
 on:
   pull_request:
@@ -21,7 +21,9 @@ jobs:
     name: AI 審查
     # 草稿也審：不做成本控制，且草稿轉正式時不會補跑，漏審反而麻煩。
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 與腳本內 urlopen(timeout=1800) 對齊：大 PR 的串流審查可能跑很久，
+    # job 先逾時會變成必要檢查紅燈，與「不截斷 diff」的設計衝突。
+    timeout-minutes: 40
     steps:
       - name: 取出原始碼
         uses: actions/checkout@v7

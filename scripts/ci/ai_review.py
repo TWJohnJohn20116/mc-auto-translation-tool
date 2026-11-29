@@ -20,6 +20,9 @@ import urllib.request
 # 不設 diff 上限、輸出上限拉到模型允許的範圍：維護者明確要求不做成本控制。
 MAX_OUTPUT_TOKENS = 32_000
 
+# GitHub 的 PR 描述上限是 65536 字元；思考過程可能很長，超過就截斷而不是讓 gh pr edit 失敗。
+MAX_DETAIL_CHARS = 40_000
+
 # 中轉站前面掛了 Cloudflare：預設的 Python-urllib UA 會被 browser-integrity 擋成 403/1010。
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -130,13 +133,19 @@ def extract_report(text: str) -> tuple[str, str]:
     return "", text
 
 
-def update_pr_body(number: str, section: str) -> None:
-    """把審查結果附加到 PR 描述最下面，並取代上一次的區塊。"""
+def update_pr_body(number: str, section: str) -> bool:
+    """把審查結果附加到 PR 描述最下面，並取代上一次的區塊。失敗回 False。"""
     body = run(["gh", "pr", "view", number, "--json", "body", "--jq", ".body"])
     pattern = re.compile(re.escape(BODY_START) + r".*?" + re.escape(BODY_END), re.DOTALL)
     cleaned = pattern.sub("", body).rstrip()
     merged = f"{cleaned}\n\n{BODY_START}\n{section}\n{BODY_END}\n"
-    subprocess.run(["gh", "pr", "edit", number, "--body-file", "-"], input=merged, text=True, check=True)
+    try:
+        subprocess.run(["gh", "pr", "edit", number, "--body-file", "-"], input=merged, text=True, check=True)
+    except subprocess.CalledProcessError as error:
+        # 描述超長或 API 拒絕時，回報而不是讓 traceback 蓋掉真正的原因。
+        print(f"::error::更新 PR 描述失敗（gh 退出碼 {error.returncode}），描述長度 {len(merged)}")
+        return False
+    return True
 
 
 def main() -> int:
@@ -171,11 +180,14 @@ def main() -> int:
 
     section = f"### AI 審查（{model}）\n\n{findings}\n"
     detail = "\n\n".join(part for part in (noise, thinking) if part)
+    if len(detail) > MAX_DETAIL_CHARS:
+        detail = detail[:MAX_DETAIL_CHARS] + "\n\n（思考過程過長，已截斷）"
     if detail:
         # 推理過程預設收合：它可能很長，展開會蓋掉真正的意見。
         section += "\n<details>\n<summary>模型的思考過程與原始輸出</summary>\n\n" + detail + "\n\n</details>\n"
 
-    update_pr_body(number, section)
+    if not update_pr_body(number, section):
+        return 1
     print("已更新 PR 描述")
     return 0
 

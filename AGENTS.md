@@ -472,8 +472,9 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
 - **`AI 審查` 是分支保護的必要檢查**：它紅了就不能合併。因此**不要**給這個 workflow 加
   `paths`／`paths-ignore`——檢查沒出現，PR 會永遠卡在 waiting。草稿也照樣審（沒有 job 層 if）：
   草稿轉正式時不會補跑，漏審反而更麻煩。
-- **fork PR 不審查**：fork 拿不到 repo secret，腳本印 warning 後 exit 0。這是刻意取捨——fork PR
-  本來就不會自動合併。
+- **fork PR 不審查，而且它的綠燈不代表審過**：fork 拿不到 repo secret，腳本印 warning 後 exit 0，
+  所以 `AI 審查` 會 success。這是刻意的取捨（fork PR 不會自動合併），但要知道這個 check 在 fork
+  PR 上等於沒有把關效果。
 - **不做成本控制**（2026-11-29 依維護者要求）：diff 不截斷、`MAX_OUTPUT_TOKENS` 拉到 32000、
   同一個 PR 的每次 push 都完整審查（沒有 concurrency 取消）、草稿也審。代價是 token 用量隨 PR
   大小與推送次數線性成長——要省就自己控制推送頻率，**不要**回來加 diff 上限或 draft 跳過。
