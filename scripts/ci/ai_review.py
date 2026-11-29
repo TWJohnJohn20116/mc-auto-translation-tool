@@ -28,17 +28,32 @@ DEFAULT_USER_AGENT = (
 
 PROMPT = '''你是程式碼審查者。以下是某個 PR 的 diff。
 
-規則：
-- 直接輸出最終審查意見。**不要輸出分析過程、不要輸出思考步驟、不要用英文。**
-- 每則意見一行：`檔案:行號` — 問題、為什麼會壞、怎麼修。
-- 只報真正的問題：正確性、邊界條件、資源洩漏、時序錯誤、專案慣例違反。
-  不要列格式建議、不要讚美、不要寫總結。
-- 沒有問題就只輸出：沒有發現問題
+輸出規則（嚴格遵守）：
+1. 先單獨輸出一行：<!-- review-start -->
+2. 然後輸出審查報告，用下列 Markdown 結構：
+   ### 摘要
+   | 項目 | 內容 |
+   | --- | --- |
+   | 變更範圍 | 一兩句話 |
+   | 主要風險 | 一兩句話或「無」 |
+
+   ### 審查意見
+   | 位置 | 嚴重度 | 問題 | 修法 |
+   | --- | --- | --- | --- |
+   | `檔案:行號` | 高/中/低 | ... | ... |
+
+   沒有問題時，「審查意見」下只寫：沒有發現問題
+3. 最後單獨輸出一行：<!-- review-end -->
+4. 報告內全部用繁體中文。不要輸出分析過程、不要用英文。
+5. 只報真正的問題：正確性、邊界條件、資源洩漏、時序錯誤、專案慣例違反。
+   不要列格式建議、不要讚美。
 
 diff：
 {diff}'''
 
-# 模型有時會把推理寫進正文。真正的意見一定以「檔案:行號」開頭，其餘都當雜訊收合。
+# 報告用哨兵標記包住：中間可以放表格與排版，標記外的推理一律收進 details。
+REPORT_RE = re.compile(r"<!--\s*review-start\s*-->(.*?)<!--\s*review-end\s*-->", re.DOTALL)
+# 模型沒遵守標記時的退路：抽「檔案:行號」開頭的行。
 FINDING_RE = re.compile(r"^[\w./\\-]+\.\w+:\d+", re.MULTILINE)
 
 
@@ -92,10 +107,14 @@ def call_relay(base: str, key: str, model: str, diff: str) -> tuple[str, str]:
     return "".join(text_parts).strip(), "".join(think_parts).strip()
 
 
-def split_findings(text: str) -> tuple[str, str]:
-    """把輸出拆成（可貼正文的意見, 要收合的雜訊）。"""
-    if "沒有發現問題" in text:
-        return "沒有發現問題", ""
+def extract_report(text: str) -> tuple[str, str]:
+    """把輸出拆成（哨兵內的報告, 哨兵外的雜訊）。"""
+    match = REPORT_RE.search(text)
+    if match:
+        body = match.group(1).strip()
+        outside = (text[: match.start()] + "\n" + text[match.end() :]).strip()
+        return body, outside
+    # 沒標記就退回逐行抽取，至少不要讓推理蓋掉意見。
     hits = [line.strip() for line in text.splitlines() if FINDING_RE.match(line.strip())]
     if hits:
         kept = set(hits)
@@ -130,9 +149,9 @@ def main() -> int:
         print(f"::error::呼叫中轉失敗：{type(error).__name__}")
         return 1
 
-    findings, noise = split_findings(review)
+    findings, noise = extract_report(review)
     if not findings:
-        findings = "（模型的輸出不符合 `檔案:行號` 格式，原始內容收在下方）"
+        findings = "（模型的輸出沒有 `review-start` 標記，也未符合 `檔案:行號` 格式，原始內容收在下方）"
 
     note = "<!-- ai-relay-review -->\n\n"
     note += f"### AI 審查（{model}）\n\n{findings}\n"
