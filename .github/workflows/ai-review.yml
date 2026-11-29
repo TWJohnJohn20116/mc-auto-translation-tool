@@ -44,11 +44,13 @@ jobs:
           if git show "${base}:scripts/ci/ai_review.py" > "$RUNNER_TEMP/ai_review.py" 2>/dev/null; then
             echo "使用 base 分支的審查腳本"
           else
-            cp scripts/ci/ai_review.py "$RUNNER_TEMP/ai_review.py"
-            echo "::warning::base 分支沒有 scripts/ci/ai_review.py，暫用 PR 分支版本（首次導入時的正常情況）"
+            # 不要 fallback 到 PR 分支的腳本：那等於讓 PR 提供要執行的程式碼，能偷 secret。
+            echo "::warning::base 分支還沒有審查腳本（首次導入），本次跳過審查"
+            echo "SKIP_REVIEW=1" >> "$GITHUB_ENV"
           fi
 
       - name: 執行審查
+        if: env.SKIP_REVIEW != '1'
         env:
           AI_RELAY_BASE: ${{ secrets.AI_RELAY_BASE }}
           AI_RELAY_KEY: ${{ secrets.AI_RELAY_KEY }}

@@ -484,6 +484,9 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
   不要為了消掉意見而改壞程式碼——這套是第二雙眼睛，不是判決。
 - **知識來源**：`load_knowledge()` 優先從 base 分支讀 AGENTS.md。PR 可以改它，
   用它當規則等於讓 PR 自己寫考題；`BASE_REF` 由 workflow 傳入。
+- **base 分支沒有腳本時跳過審查**：首次導入時 main 還沒有 `scripts/ci/ai_review.py`，
+  workflow 印 warning 後**跳過**，**不要** fallback 到 PR 分支的版本——那等於讓 PR 提供
+  要執行的程式碼，能偷 secret。合併後 main 有了腳本，之後的 PR 才會真的被審。
 - **錯誤訊息只印型別、不印 URL**：urllib 的例外字串帶完整端點，而 log 是公開的。
 - **改審查邏輯或 prompt 只改 `scripts/ci/ai_review.py`**，不要回到「workflow 裡塞一長串 bash」。
 - 驗證端點與模型：在本機用環境變數跑

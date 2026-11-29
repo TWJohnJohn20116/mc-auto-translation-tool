@@ -60,14 +60,7 @@ PROMPT = '''你是這個倉庫的程式碼審查者。以下是某個 PR 的 dif
 - **不要臆測外部套件或 action 的版本是否存在**：你的知識可能過期。
 - **以下面的專案慣例與完整檔案為準**：它們比你的先驗知識可靠。不要回報已被慣例說明排除的問題。
 
-專案慣例（節錄自 AGENTS.md）：
-@@KNOWLEDGE@@
-
-變更檔案的完整內容（供判斷上下文；未變更的部分不必逐行審查）：
-@@CONTEXT@@
-
-diff：
-@@DIFF@@'''
+'''
 
 
 def run(cmd: list[str], **kwargs) -> str:
@@ -437,7 +430,16 @@ def main() -> int:
     print(f"      慣例 {len(knowledge)} 字元、上下文 {len(context)} 字元、diff {len(diff)} 字元", flush=True)
 
     # 用不會出現在檔案內容裡的佔位符：若用 {diff} 這種，被插入的內容本身含同樣字串就會被二次替換。
-    prompt = PROMPT.replace("@@KNOWLEDGE@@", knowledge).replace("@@CONTEXT@@", context).replace("@@DIFF@@", diff)
+    # 直接拼接而不是字串替換：替換會讓「插入內容本身含佔位符」被二次處理。
+    prompt = (
+        PROMPT
+        + "\n\n專案慣例（節錄自 AGENTS.md）：\n"
+        + knowledge
+        + "\n\n變更檔案的完整內容（供判斷上下文；未變更的部分不必逐行審查）：\n"
+        + context
+        + "\n\ndiff：\n"
+        + diff
+    )
     try:
         output, thinking = call_relay(base, key, model, prompt)
     except urllib.error.HTTPError as error:
