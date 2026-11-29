@@ -837,18 +837,19 @@ def main() -> int:
         item["problem"] = str(item.get("problem", "")).strip()
         item["fix"] = str(item.get("fix", "")).strip()
         raw_findings.append(item)
-    findings, resolved = annotate(raw_findings, previous)
+    # commit 意見要在 annotate 之前加入，否則下一輪會同時被算成「新增」與「已解決」。
     for title in check_commits(repo, number):
-        findings.append(
+        raw_findings.append(
             {
                 "file": "（commit）",
                 "line": 0,
                 "severity": "低",
+                "category": "nitpick",
                 "problem": f"commit 標題不符合 Conventional Commits：{title}",
                 "fix": "改用 feat: ／ fix: ／ chore: 等前綴",
-                "status": "新增",
             }
         )
+    findings, resolved = annotate(raw_findings, previous)
     ignored = load_ignored(repo, number)
     if ignored:
         findings = [item for item in findings if not is_ignored(item, ignored)]

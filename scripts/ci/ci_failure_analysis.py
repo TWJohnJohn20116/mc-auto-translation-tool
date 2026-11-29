@@ -15,7 +15,8 @@ import urllib.request
 
 MAX_LOG_CHARS = 40_000
 MAX_DIFF_CHARS = 40_000
-MAX_OUTPUT_TOKENS = 4_000
+# 必須大於 thinking.budget_tokens，否則 Anthropic 相容端點直接回 400。
+MAX_OUTPUT_TOKENS = 16_000
 
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "

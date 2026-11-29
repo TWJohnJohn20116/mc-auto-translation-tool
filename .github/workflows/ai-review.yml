@@ -24,6 +24,8 @@ permissions:
 jobs:
   review:
     name: AI 審查
+    # 只由 PR 事件觸發；issue_comment 走下面的 chat job，不該在這裡白跑一次。
+    if: github.event_name == 'pull_request'
     # 草稿也審：不做成本控制，且草稿轉正式時不會補跑，漏審反而麻煩。
     runs-on: ubuntu-24.04
     # 與腳本內 urlopen(timeout=1800) 對齊：大 PR 的串流審查可能跑很久，
@@ -82,10 +84,12 @@ jobs:
   chat:
     name: 對話回覆
     # 只處理 PR 上的留言，且必須提到 @ai-review。
+    # 公開 repo：任何人都能留言，所以只讓有寫入權限的人觸發，避免被拿去燒 token 或開 issue。
     if: |
       github.event_name == 'issue_comment'
       && github.event.issue.pull_request
       && contains(github.event.comment.body, '@ai-review')
+      && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
