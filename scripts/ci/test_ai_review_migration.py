@@ -204,6 +204,23 @@ class AiReviewTest(unittest.TestCase):
         self.assertNotIn("extra_instructions", cfg.get("path_instructions", {}))
         self.assertIn("platforms/neoforge/", cfg.get("path_instructions", {}))
 
+    def test_multiturn_review_exists(self):
+        # 單次大呼叫會讓思考吃掉輸出配額；改成先規劃再逐檔並行。
+        text = SCRIPT.read_text(encoding="utf-8")
+        for name in ("run_multiturn", "PLAN_PROMPT", "FILE_PROMPT",
+                     "split_diff_by_file", "ThreadPoolExecutor"):
+            with self.subTest(name=name):
+                self.assertIn(name, text)
+
+    def test_split_diff_by_file(self):
+        module = self._load_script()
+        diff = ("diff --git a/a.py b/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x\n+y\n"
+                "diff --git a/b.py b/b.py\n+++ b/b.py\n@@ -1 +1 @@\n-p\n+q\n")
+        parts = module.split_diff_by_file(diff)
+        self.assertEqual(sorted(parts), ["a.py", "b.py"])
+        self.assertIn("+y", parts["a.py"])
+        self.assertNotIn("+q", parts["a.py"])
+
     def test_workflow_runs_script_from_base_branch(self):
         # PR 分支的腳本拿不到 secret：必須從 base 分支取。
         text = WORKFLOW.read_text(encoding="utf-8")

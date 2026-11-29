@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import fnmatch
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import pathlib
@@ -836,6 +837,115 @@ def has_blocking(findings: list[dict], threshold: str = "高") -> bool:
     return any(item.get("severity") == threshold for item in findings)
 
 
+PLAN_PROMPT = """你是程式碼審查者。以下是某個 PR 的 diff。
+
+先做整體判斷，不要逐行挑錯——下一階段會逐檔深入。
+
+只輸出 JSON：
+{
+  "summary": "一兩句話說明這個 PR 做了什麼",
+  "risk": "一兩句話說明主要風險，沒有就寫「無」",
+  "effort": 3,
+  "minutes": 20,
+  "walkthrough": [{"file": "相對路徑", "summary": "這個檔案改了什麼"}],
+  "focus": [{"file": "相對路徑", "reason": "為什麼要細看"}],
+  "title_suggestion": "PR 標題不清楚時給一個更好的；清楚就空字串",
+  "changelog": "一行 CHANGELOG 條目；不值得記就空字串"
+}
+
+規則：
+- `focus` 列出所有值得逐行審查的檔案；瑣碎或純文件的可以不列。
+- `effort` 是 1 到 5，`minutes` 是估計審查時間。
+- 全部用繁體中文，不要輸出分析過程。
+"""
+
+FILE_PROMPT = """你是程式碼審查者。現在只看**一個檔案**。
+
+只輸出 JSON：
+{"findings": [{"file": "路徑", "line": 123, "severity": "高", "category": "bug", "problem": "問題", "fix": "怎麼修", "suggestion": "可直接取代該行的程式碼；不適合就空字串"}]}
+
+規則：
+- `line` 必須是新檔案的行號（diff 中 + 那一側）。
+- `severity` 只能是 高、中、低；`category` 只能是 bug、security、nitpick、question、test。
+- `suggestion` 只在確定整行該怎麼寫時填，必須是單行且不含反引號。
+- 只報這個檔案裡真正的問題，不要提其他檔案，不要重述摘要。
+- 沒有問題就回空陣列。全部用繁體中文。
+
+專案慣例：
+@@KNOWLEDGE@@
+"""
+
+
+def split_diff_by_file(diff: str) -> dict[str, str]:
+    """把 diff 切成 {路徑: 該檔的 diff 片段}。"""
+    parts: dict[str, str] = {}
+    current: str | None = None
+    buf: list[str] = []
+    for line in diff.splitlines():
+        if line.startswith("diff --git "):
+            if current is not None:
+                parts[current] = "\n".join(buf)
+            current = None
+            buf = [line]
+        elif line.startswith("+++ b/"):
+            current = line[6:]
+            buf.append(line)
+        else:
+            buf.append(line)
+    if current is not None:
+        parts[current] = "\n".join(buf)
+    return parts
+
+
+def run_multiturn(base: str, key: str, model: str, diff: str, knowledge: str) -> tuple[dict, list[dict], str]:
+    """多輪審查：先整體規劃，再逐檔深入（並行），最後合併。
+
+    單次大呼叫的問題是上下文太大、模型思考失控把輸出配額吃光；拆成多輪後每輪輸入都小，
+    而且逐檔那幾輪的固定前綴完全相同，能連續命中快取。
+    """
+    plan_output, plan_thinking = call_relay(base, key, model, PLAN_PROMPT, "\n\ndiff：\n" + diff)
+    plan = parse_report(plan_output) or {}
+    print(f"      規劃階段：輸出 {len(plan_output)} 字元（思考 {len(plan_thinking)} 字元）", flush=True)
+
+    parts = split_diff_by_file(diff)
+    focus = plan.get("focus") or []
+    targets = [str(entry.get("file")) for entry in focus if isinstance(entry, dict) and entry.get("file")]
+    # 模型沒指定就自己挑：最多 8 個，避免呼叫次數失控。
+    if not targets:
+        targets = list(parts)[:8]
+    else:
+        targets = targets[:8]
+    print(f"      逐檔審查：{len(targets)} 個檔案", flush=True)
+
+    fixed_file = FILE_PROMPT.replace("@@KNOWLEDGE@@", knowledge)
+
+    def review_one(path: str) -> tuple[list[dict], str]:
+        file_diff = parts.get(path, "")
+        try:
+            content = pathlib.Path(path).read_text(encoding="utf-8", errors="replace")[:MAX_FILE_CHARS]
+        except OSError:
+            content = ""
+        variable = f"\n\n檔案：{path}\n\n完整內容：\n{content}\n\n該檔 diff：\n{file_diff}"
+        try:
+            out, think = call_relay(base, key, model, fixed_file, variable)
+        except Exception:  # noqa: BLE001
+            return [], ""
+        parsed = parse_report(out) or {}
+        items = [entry for entry in parsed.get("findings", []) if isinstance(entry, dict)]
+        print(f"      {path}：{len(items)} 則意見", flush=True)
+        return items, think
+
+    findings: list[dict] = []
+    thoughts: list[str] = [plan_thinking]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for items, think in pool.map(review_one, targets):
+            findings.extend(items)
+            if think:
+                thoughts.append(think)
+
+    return plan, findings, "\n\n".join(thoughts)
+
+
 def build_section(model: str, summary_md: str, findings: int, resolved: int, thinking: str) -> str:
     """把摘要與思考過程包成一個可收合的 details 區塊。
 
@@ -990,31 +1100,32 @@ def main() -> int:
     print(f"      固定前綴 {len(fixed_part)} 字元（可快取）、變動 {len(variable_part)} 字元", flush=True)
     endgroup()
 
-    group("[3/5] 呼叫模型並解析 JSON")
+    group("[3/5] 多輪審查（規劃 → 逐檔並行）")
+    report: dict = {}
+    multi_findings: list[dict] = []
+    thinking = ""
     try:
-        output, thinking = call_relay(base, key, model, fixed_part, variable_part)
-    except urllib.error.HTTPError as error:
-        print(f"::error::中轉回 HTTP {error.code}")
-        return 1
+        report, multi_findings, thinking = run_multiturn(base, key, model, diff, knowledge)
     except Exception as error:  # noqa: BLE001
-        print(f"::error::呼叫中轉失敗：{type(error).__name__}")
-        return 1
+        print(f"::warning::多輪審查失敗（{type(error).__name__}），改用單次呼叫", flush=True)
 
-    print(f"[3/5] 收到輸出 {len(output)} 字元（思考 {len(thinking)} 字元）", flush=True)
-    if not output.strip():
-        print("::warning::模型只輸出思考、正文為空；改用精簡上下文重試一次", flush=True)
+    if not report and not multi_findings:
+        print("      多輪沒有結果，改用單次呼叫…", flush=True)
         try:
-            output, thinking = call_relay(base, key, model, fixed_part, "\n\ndiff：\n" + diff)
-            print(f"      重試後輸出 {len(output)} 字元（思考 {len(thinking)} 字元）", flush=True)
+            output, thinking = call_relay(base, key, model, fixed_part, variable_part)
         except Exception as error:  # noqa: BLE001
-            print(f"::error::重試失敗：{type(error).__name__}")
+            print(f"::error::呼叫中轉失敗：{type(error).__name__}")
             return 1
-    report = parse_report(output)
-    if report is None:
-        print("::error::模型輸出不是預期的 JSON，未張貼任何意見")
-        print("::notice::原始輸出前 1500 字：" + output[:1500].replace("\n", " "))
-        return 1
+        report = parse_report(output) or {}
+        if not report:
+            print("::error::模型輸出不是預期的 JSON，未張貼任何意見")
+            print("::notice::原始輸出前 1500 字：" + output[:1500].replace("\n", " "))
+            return 1
+        multi_findings = list(report.get("findings") or [])
 
+    report.setdefault("findings", [])
+    report["findings"] = multi_findings
+    print(f"[3/5] 共 {len(multi_findings)} 則意見、思考 {len(thinking)} 字元", flush=True)
     if fill_description(repo, number, report):
         print("      PR 描述原本過短，已補上摘要骨架", flush=True)
 
