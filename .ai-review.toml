@@ -22,8 +22,14 @@ security_scan = true
 # 審查結果寫在 PR 描述，不需要額外留言佔版面。
 progress_comment = false
 
-# 逐檔審查的並行數與每批檔案數。並行太高可能撞中轉限流；
-# 檔案數超過 batch_size 會分批跑，不會像之前那樣靜默丟掉。
+# 審查模式：
+#   agent     — 工具迴圈，模型自己決定要讀哪個檔案、搜什麼（像 Claude Code）
+#   multiturn — 固定流程：先規劃，再逐檔並行審查
+mode = "agent"
+# agent 模式的最大步數（每次工具呼叫算一步）。
+max_steps = 8
+
+# multiturn 模式的並行數與每批檔案數（mode = "multiturn" 時才用）。
 max_workers = 4
 batch_size = 8
 
