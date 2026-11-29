@@ -1039,7 +1039,8 @@ AGENT_PROMPT = """你是程式碼審查者。你可以呼叫工具取得資訊�
 
 策略：先讀 diff，對可疑的地方用 read_file 看完整內容、用 grep 找呼叫端，
 確認是真正的問題才寫進 report。不確定就繼續查，不要猜。
-最多 8 步，最後一步務必用 report 結束。
+最多 100 步。看夠了就立刻用 report 結束，不要為了用完步數而多查。
+不要重複讀同一個檔案；已經看過的內容不要再看。
 
 severity 只能是 高、中、低；category 只能是 bug、security、nitpick、question、test。
 全部用繁體中文。
@@ -1126,7 +1127,7 @@ def call_messages(base: str, key: str, model: str, messages: list[dict]) -> tupl
 
 
 def run_agentic(base: str, key: str, model: str, diff: str, knowledge: str,
-                max_steps: int = 8) -> tuple[list[dict], str, list[str]]:
+                max_steps: int = 100) -> tuple[list[dict], str, list[str]]:
     """工具迴圈：模型自己決定要看什麼檔案、搜什麼，最後用 report 收尾。
 
     回傳 (findings, thinking, trace)。
@@ -1136,6 +1137,7 @@ def run_agentic(base: str, key: str, model: str, diff: str, knowledge: str,
     findings: list[dict] = []
     thoughts: list[str] = []
     trace: list[str] = []
+    repeat: dict[str, int] = {}
 
     for step in range(1, max_steps + 1):
         try:
@@ -1170,7 +1172,11 @@ def run_agentic(base: str, key: str, model: str, diff: str, knowledge: str,
 
         if tool == "read_file":
             target = str(action.get("path", ""))
-            result = read_workspace_file(target)
+            repeat[target] = repeat.get(target, 0) + 1
+            if repeat[target] > 3:
+                result = "（這個檔案已經讀過多次，改用其他方式查證，或直接用 report 結束）"
+            else:
+                result = read_workspace_file(target)
             trace.append(f"{step}. read_file {target}（{len(result)} 字元）")
             print(f"      第 {step} 步：讀 {target}（{len(result)} 字元）", flush=True)
         elif tool == "grep":
@@ -1294,7 +1300,7 @@ def main() -> int:
     summary_paths = tuple(config.get("summary_only_paths") or SUMMARY_ONLY_PATHS)
     max_workers = int(config.get("max_workers", 4))
     batch_size = int(config.get("batch_size", 8))
-    max_steps = int(config.get("max_steps", 8))
+    max_steps = int(config.get("max_steps", 100))
 
     if has_label(repo, number, "ai-review:paused"):
         print("已暫停（ai-review:paused），跳過審查")

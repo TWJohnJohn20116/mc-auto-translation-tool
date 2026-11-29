@@ -27,7 +27,8 @@ progress_comment = false
 #   multiturn — 固定流程：先規劃，再逐檔並行審查
 mode = "agent"
 # agent 模式的最大步數（每次工具呼叫算一步）。
-max_steps = 8
+# 100 步代表最多 100 次工具呼叫；每步都是一次 API 請求，成本與時間要自行評估。
+max_steps = 100
 
 # multiturn 模式的並行數與每批檔案數（mode = "multiturn" 時才用）。
 max_workers = 4
