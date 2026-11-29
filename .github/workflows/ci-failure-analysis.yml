@@ -1,0 +1,45 @@
+name: CI 失敗分析
+
+# 當「主要建置」以失敗結束時，取失敗 job 的 log 尾部與 PR diff，請模型判斷紅燈是否
+# 與本次變更相關。這解決的是「CI 紅了還要人工翻 log」的痛點——這個 repo 有 24 個 job、
+# 50 個目標，一個紅燈可能要翻幾百行。
+#
+# 注意：workflow_run 觸發的 workflow 必須存在於預設分支才會生效，所以這個檔合併後才開始工作。
+
+on:
+  workflow_run:
+    workflows: ["主要建置"]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
+  actions: read
+
+jobs:
+  analyze:
+    name: 分析失敗
+    # 只有失敗才需要分析；成功時不佔 runner。
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: 取出原始碼
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: 設定 Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: 分析失敗
+        env:
+          AI_RELAY_BASE: ${{ secrets.AI_RELAY_BASE }}
+          AI_RELAY_KEY: ${{ secrets.AI_RELAY_KEY }}
+          AI_RELAY_MODEL: deepseek-v4.1-flash
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: python -u scripts/ci/ci_failure_analysis.py

@@ -130,13 +130,12 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
 6. 確認你要的 job 真的有跑，而不是被略過：`gh run view <run-id> --json jobs` 中該 job 的
    `conclusion` 不能是 `skipped`。分支保護要求 **`CI 總結`**（彙總 job，**只接受 `success`**；
    `skipped` 也會讓它紅，因為這個 workflow 沒有任何 job 層級 `if`，要省成本一律用「步驟略過、
-   job 成功」表達）與 **`CodeRabbit`**（CodeRabbit App 的審查狀態，見下一節）。
+   job 成功」表達）與 **`AI 審查`**（自架審查，見下一節）。
 
 ### 分支保護（`main`）
 
-`main` 已設定分支保護，要求兩個檢查：**`CI 總結`**（建置彙總 job）與 **`CodeRabbit`**（CodeRabbit
-App 在審查時建立、完成後轉為 success）。原本的 `開 PR 時自動審查` 已於 2026-11-28 隨 PR-Agent
-workflow 一起移除；新檢查名由 App 提供，不是 workflow 產生。目前設定：
+`main` 已設定分支保護，要求兩個檢查：**`CI 總結`**（建置彙總 job）與 **`AI 審查`**（2026-11-29
+起的自架審查，見下一節）。更早的 `開 PR 時自動審查`（PR-Agent）與 `CodeRabbit` 都已移除。目前設定：
 
 - 不要求 review（單人維護，無法核准自己的 PR）、不要求分支先與 `main` 同步（`strict: false`）。
 - `enforce_admins: false`：倉庫擁有者仍可直接推送 `main` 做緊急修正，但其他人的 PR 會被擋下。
@@ -460,50 +459,41 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
   遇到這種症狀時，去 run 頁面的 HTML 找 `Invalid workflow file` 的訊息，裡面有行號與原因。
 - 修改 workflow 後，仍需以 GitHub Actions 的實際執行結果為準，不得以「看起來沒問題」結案。
 
-## AI 程式審查（CodeRabbit）
+## AI 程式審查（自架，Anthropic 相容端點）
 
-- **CodeRabbit 是 GitHub App（SaaS），不是本倉庫的 workflow**：它不佔 runner、不需要 API 金鑰、
-  也不吃 `.github/workflows/`。2026-11-28 起已完全移除 PR-Agent（The-PR-Agent）與其所有資產——
-  `ai-review.yml`、`.pr_agent.toml`、`.github/pr-agent/zh-tw.toml`、
-  `scripts/ci/apply-pr-agent-zh-tw.sh` 都已刪除，不要把它們加回來。
-- **設定在 `.coderabbit.yaml`**：`language: zh-TW`、`tone_instructions`、`path_filters`（排除
-  `downloads/`、`build/`、lockfile、JAR 與分片）與 `path_instructions`（把專案慣例直接講給它聽：
-  共用常量、`config.allows(TextKind)`、workflow 的 `paths` 禁令、版本目錄的權威來源）。
-  要調整審查範圍或語氣就改那個檔案，不要動 workflow。
-- **合併前必須確認 CodeRabbit 沒有未解決的意見——這是硬規則**（2026-11-28 起）：
-  CodeRabbit 的意見沒處理完，不得合併。`.coderabbit.yaml` 已開 `request_changes_workflow: true`，
-  CodeRabbit 在意見未解決時提交 `CHANGES_REQUESTED`，全部處理完才轉為 `APPROVED`。
-  **合併前的三個檢查，缺一不可**：
-  1. `gh api repos/<owner>/<repo>/pulls/<PR>/reviews --jq '.[-1] | .state'` 必須是 `APPROVED`。
-     看到 `CHANGES_REQUESTED` 一律不得合併；完全沒有 review 代表 CodeRabbit 沒跑，要先讓它跑。
-  2. `gh api repos/<owner>/<repo>/pulls/<PR>/comments --jq 'length'`：每一則行內意見都要處理，
-     修掉或回覆說明為什麼不改；只回覆不修也要請它重審（`@coderabbitai review`）。
-  3. PR 頁面若顯示 "Changes requested"，不得合併。
-- **不要只看 `CodeRabbit` 這個 check 的顏色**：它的 status 只代表「審查跑完了」，完成時可能是
-  `success` 也可能是 `neutral`（2026-11-28 實測就是 `neutral`），兩者都不代表意見已處理。
-  真正的判準是上面第 1 點的 review 狀態。`CodeRabbit` 仍列在 `main` 的 required checks 裡，
-  作用是「審查沒跑完不能合併」，但它擋不了「有意見」。
-- **方案限制（2026-11-28 實測，Free 方案）**：`request_changes_workflow: true` **不會**產生
-  `APPROVED` 或 `CHANGES_REQUESTED`——CodeRabbit 只留一則 `COMMENTED`，即使 `@coderabbitai review`
-  重審、意見全部修完，狀態仍是 `COMMENTED`。所以第 1 點在 Free 方案下無法滿足，**以第 2、3 點
-  為準**（行內意見全部處理、頁面沒有 Changes requested），並在 PR 留言記錄判斷依據。
-  升級到付費方案後才需要把第 1 點當成硬條件。
-- **`neutral` 可以通過 required check**（2026-11-28 實測）：`CodeRabbit` 完成時是 `neutral`，
-  `mergeStateStatus` 仍為 `CLEAN`，所以它不會把 PR 卡死。它的作用就是「審查沒跑完不能合併」。
-- **CodeRabbit 不會自動重審每個新 commit**：實測同一個 PR 後續 push 兩個 commit，行內意見的
-  時間仍停在第一次審查，`@coderabbitai review` 也沒有產生新的 review。要確認新 commit 也被看過，
-  得自己觸發並比對時間戳，不要假設 synchronize 一定會重審。
-- **額度用完時怎麼辦**（2026-11-28 實測）：Free 方案的免費 OSS 審查有上限，用完後 CodeRabbit 會
-  在 PR 留下「Review limit reached」，`@coderabbitai review` 回「Review rate limited」，此時不會
-  再有 review。硬等沒有意義，處理方式是：**在 PR 留言記錄「CodeRabbit 額度用完、未能審查」**，
-  由維護者人工逐行檢視 diff 並在留言寫下結論，合併後留下痕跡。**不要**因此把「沒有 review 也能
-  合併」變成常態——額度恢復後仍要回到上面第 1～3 點。
-- **誤報的處理**：判定為誤報時，在 PR 回覆「為什麼這則意見不適用」並請它重審，等狀態轉為
-  `APPROVED` 再合併；不要直接合併略過，也不要為了消掉意見而改壞程式碼。
-- **啟用方式（一次性、需要 repo 管理權）**：在 GitHub Marketplace 安裝 CodeRabbit App、只授權
-  這個倉庫，之後它會自動讀 `.coderabbit.yaml`。
-- 與 CI 的分工：`CI 總結` 負責「建置能不能過」，CodeRabbit 負責「程式碼該不該改」。兩者是不同層，
-  不要把 CodeRabbit 的意見硬接進 `ci-status` 的 `needs`。
+- **不再依賴任何 SaaS 審查服務**（2026-11-29）：CodeRabbit 已移除——它不支援 BYOK，OSS 方案每小時
+  只有 1 次 PR review 且**以 repository 為單位**，連續推送立刻撞限。PR-Agent 更早已刪。現在由
+  `.github/workflows/ai-review.yml` 直接呼叫 Anthropic 相容端點。
+- **端點與金鑰只存在 repo secret，絕不進版控**：`AI_RELAY_BASE`（端點根，不要帶 /v1）、
+  `AI_RELAY_KEY`。模型由 workflow 的 `AI_RELAY_MODEL` 指定（目前 deepseek-v4.1-flash）。
+  這個 repo 是 public：**Actions log 與所有檔案都公開**，所以
+  `scripts/ci/test_ai_review_migration.py` 會擋 sk- 形式與 https://api.* 位址出現在 workflow／腳本裡。
+  要換端點就改 secret，不要改檔案。
+- **`AI 審查` 是分支保護的必要檢查**：它紅了就不能合併。因此**不要**給這個 workflow 加
+  `paths`／`paths-ignore`——檢查沒出現，PR 會永遠卡在 waiting。草稿也照樣審（沒有 job 層 if）：
+  草稿轉正式時不會補跑，漏審反而更麻煩。
+- **fork PR 不審查，而且它的綠燈不代表審過**：fork 拿不到 repo secret，腳本印 warning 後 exit 0，
+  所以 `AI 審查` 會 success。這是刻意的取捨（fork PR 不會自動合併），但要知道這個 check 在 fork
+  PR 上等於沒有把關效果。
+- **不做成本控制**（2026-11-29 依維護者要求）：diff 不截斷、`MAX_OUTPUT_TOKENS` 拉到 32000、
+  同一個 PR 的每次 push 都完整審查（沒有 concurrency 取消）、草稿也審。代價是 token 用量隨 PR
+  大小與推送次數線性成長——要省就自己控制推送頻率，**不要**回來加 diff 上限或 draft 跳過。
+- **停止條件（重要）**：自架審查沒有「已解決」狀態，每輪 push 都可能產生新意見，無限修下去
+  沒有意義。合併判準是：`CI 總結` 與 `AI 審查` 都綠、且**沒有未處理的高嚴重度意見**。
+  中／低嚴重度可人工判定為設計取捨後合併，並在 PR 留言記錄判斷依據。
+  不要為了消掉意見而改壞程式碼——這套是第二雙眼睛，不是判決。
+- **知識來源**：`load_knowledge()` 優先從 base 分支讀 AGENTS.md。PR 可以改它，
+  用它當規則等於讓 PR 自己寫考題；`BASE_REF` 由 workflow 傳入。
+- **base 分支沒有腳本時跳過審查**：首次導入時 main 還沒有 `scripts/ci/ai_review.py`，
+  workflow 印 warning 後**跳過**，**不要** fallback 到 PR 分支的版本——那等於讓 PR 提供
+  要執行的程式碼，能偷 secret。合併後 main 有了腳本，之後的 PR 才會真的被審。
+- **錯誤訊息只印型別、不印 URL**：urllib 的例外字串帶完整端點，而 log 是公開的。
+- **改審查邏輯或 prompt 只改 `scripts/ci/ai_review.py`**，不要回到「workflow 裡塞一長串 bash」。
+- 驗證端點與模型：在本機用環境變數跑
+  `curl -s "$AI_RELAY_BASE/v1/models" -H "x-api-key: $AI_RELAY_KEY" -H "anthropic-version: 2023-06-01"`；
+  不要把金鑰貼進 shell 歷史、issue 或任何檔案。
+- 與 CI 的分工：`CI 總結` 負責「建置能不能過」，`AI 審查` 負責「程式碼該不該改」。兩者是不同層，
+  不要把審查意見硬接進 `ci-status` 的 `needs`。
 
 ## 其他專案慣例
 
