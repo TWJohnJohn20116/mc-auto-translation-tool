@@ -235,10 +235,12 @@ def main() -> int:
         print("::warning::沒有 AI_RELAY_KEY／AI_RELAY_BASE（fork PR 或未設定），跳過審查")
         return 0
 
+    print(f"[1/4] 取得 PR #{number} 的 diff…", flush=True)
     diff = run(["gh", "pr", "diff", number])
     if not diff.strip():
         print("diff 是空的，跳過")
         return 0
+    print(f"      diff {len(diff)} 字元，開始呼叫 {model}（streaming）…", flush=True)
 
     try:
         output, thinking = call_relay(base, key, model, diff)
@@ -249,6 +251,7 @@ def main() -> int:
         print(f"::error::呼叫中轉失敗：{type(error).__name__}")
         return 1
 
+    print(f"[2/4] 收到輸出 {len(output)} 字元（思考 {len(thinking)} 字元），解析 JSON…", flush=True)
     report = parse_report(output)
     if report is None:
         print("::error::模型輸出不是預期的 JSON，未張貼任何意見")
@@ -290,9 +293,11 @@ def main() -> int:
             "\n\n<details>\n<summary>模型的思考過程</summary>\n\n" + detail + "\n\n</details>"
         )
 
+    print(f"[3/4] 張貼 review：行內 {len(inline)} 則、摘要 {len(body_only)} 則…", flush=True)
     commit = run(["gh", "pr", "view", number, "--json", "headRefOid", "--jq", ".headRefOid"]).strip()
     if not post_review(repo, number, commit, summary_md, inline):
         return 1
+    print("[4/4] 更新 PR 描述…", flush=True)
     if not update_pr_body(number, summary_md):
         return 1
     print(f"已張貼 {len(inline)} 則行內意見、{len(body_only)} 則摘要意見")
