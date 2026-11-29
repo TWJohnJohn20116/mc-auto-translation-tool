@@ -237,6 +237,21 @@ class AiReviewTest(unittest.TestCase):
         part = "+++ b/a.py\n@@ -1 +1 @@\n-x\n+y\n+x\n context\n"
         self.assertEqual(module.added_lines(part), 2)
 
+    def test_agent_mode_exists(self):
+        # 工具迴圈：模型自己決定讀哪個檔案、搜什麼。
+        text = SCRIPT.read_text(encoding="utf-8")
+        for name in ("run_agentic", "call_messages", "read_workspace_file",
+                     "grep_workspace", "AGENT_PROMPT"):
+            with self.subTest(name=name):
+                self.assertIn(name, text)
+        cfg = (ROOT / ".ai-review.toml").read_text(encoding="utf-8")
+        self.assertIn("max_steps", cfg)
+        self.assertIn("mode", cfg)
+
+    def test_read_workspace_file_blocks_traversal(self):
+        module = self._load_script()
+        self.assertIn("拒絕", module.read_workspace_file("../../etc/passwd"))
+
     def test_workflow_runs_script_from_base_branch(self):
         # PR 分支的腳本拿不到 secret：必須從 base 分支取。
         text = WORKFLOW.read_text(encoding="utf-8")

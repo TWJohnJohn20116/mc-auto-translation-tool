@@ -30,7 +30,8 @@ jobs:
     runs-on: ubuntu-24.04
     # 與腳本內 urlopen(timeout=1800) 對齊：大 PR 的串流審查可能跑很久，
     # job 先逾時會變成必要檢查紅燈，與「不截斷 diff」的設計衝突。
-    timeout-minutes: 40
+    # 與腳本內 urlopen(timeout=1800) 對齊；agent 模式最多 100 步，每步一次請求，要留足時間。
+    timeout-minutes: 120
     steps:
       - name: 取出原始碼
         uses: actions/checkout@v7

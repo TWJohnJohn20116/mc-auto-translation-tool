@@ -546,6 +546,11 @@ def render_summary(report: dict, findings: list[dict], resolved: list[dict],
         lines += ["", "### 相依性版本變更", "| 項目 |", "| --- |"]
         for dep in deps:
             lines.append(f"| {dep} |")
+    trace = extras.get("trace") or []
+    if trace:
+        lines += ["", "### 審查過程", "| 步驟 |", "| --- |"]
+        for item in trace:
+            lines.append(f"| {item} |")
     contracts = extras.get("contracts") or []
     if contracts:
         lines += ["", "### 可能的漏改呼叫端", "| 簽名 |", "| --- |"]
@@ -1025,6 +1030,170 @@ def run_multiturn(base: str, key: str, model: str, diff: str, knowledge: str,
     return plan, unique, "\n\n".join(filter(None, thoughts)), failed
 
 
+AGENT_PROMPT = """你是程式碼審查者。你可以呼叫工具取得資訊，一次只做一件事。
+
+可用工具（每一步只輸出一個 JSON，不要其他文字）：
+- {"tool":"read_file","path":"相對路徑"}：讀取檔案內容
+- {"tool":"grep","pattern":"正則"}：在 java 與 gradle 檔中搜尋
+- {"tool":"report","findings":[{"file":"路徑","line":1,"severity":"高","category":"bug","problem":"問題","fix":"怎麼修","suggestion":"可直接取代該行的程式碼或空字串"}]}：提交審查結果並結束
+
+策略：先讀 diff，對可疑的地方用 read_file 看完整內容、用 grep 找呼叫端，
+確認是真正的問題才寫進 report。不確定就繼續查，不要猜。
+最多 100 步。看夠了就立刻用 report 結束，不要為了用完步數而多查。
+不要重複讀同一個檔案；已經看過的內容不要再看。
+
+severity 只能是 高、中、低；category 只能是 bug、security、nitpick、question、test。
+全部用繁體中文。
+
+專案慣例：
+@@KNOWLEDGE@@
+"""
+
+
+def read_workspace_file(path: str, limit: int = 60_000) -> str:
+    """讀取工作區內的檔案；越界或不存在都回說明字串。"""
+    root = pathlib.Path.cwd().resolve()
+    try:
+        candidate = (root / path).resolve()
+    except (OSError, ValueError):
+        return "（路徑無效）"
+    if root not in candidate.parents:
+        return "（拒絕：路徑在工作區之外）"
+    try:
+        return candidate.read_text(encoding="utf-8", errors="replace")[:limit]
+    except OSError as error:
+        return f"（讀取失敗：{type(error).__name__}）"
+
+
+def grep_workspace(pattern: str, limit: int = 40) -> str:
+    """在工作區搜尋；輸出限制筆數，避免灌爆上下文。"""
+    try:
+        result = subprocess.run(
+            ["grep", "-rn", "-E", "--include=*.java", "--include=*.gradle", "--include=*.py",
+             "--include=*.yml", pattern, "."],
+            capture_output=True, text=True, timeout=30,
+        )
+    except (subprocess.SubprocessError, OSError) as error:
+        return f"（搜尋失敗：{type(error).__name__}）"
+    lines = [line for line in result.stdout.splitlines() if line.strip()][:limit]
+    if not lines:
+        return "（沒有符合的結果）"
+    return "\n".join(lines)
+
+
+def call_messages(base: str, key: str, model: str, messages: list[dict]) -> tuple[str, str]:
+    """用完整 messages 呼叫（工具迴圈用）；不啟用快取。"""
+    body = {
+        "model": model,
+        "max_tokens": MAX_OUTPUT_TOKENS,
+        "stream": True,
+        "messages": messages,
+    }
+    request = urllib.request.Request(
+        base.rstrip("/") + "/v1/messages",
+        data=json.dumps(body).encode(),
+        headers={
+            "x-api-key": key,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "accept": "text/event-stream",
+            "user-agent": os.environ.get("AI_RELAY_USER_AGENT", DEFAULT_USER_AGENT),
+        },
+        method="POST",
+    )
+    text_parts: list[str] = []
+    think_parts: list[str] = []
+    with urllib.request.urlopen(request, timeout=1800) as response:
+        for raw in response:
+            line = raw.decode("utf-8", "replace").strip()
+            if not line.startswith("data:"):
+                continue
+            payload = line[5:].strip()
+            if payload == "[DONE]":
+                break
+            try:
+                event = json.loads(payload)
+            except json.JSONDecodeError:
+                continue
+            if event.get("type") != "content_block_delta":
+                continue
+            delta = event.get("delta", {})
+            kind = delta.get("type")
+            if kind == "text_delta":
+                text_parts.append(delta.get("text", ""))
+            elif kind == "thinking_delta":
+                think_parts.append(delta.get("thinking", ""))
+    return "".join(text_parts).strip(), "".join(think_parts).strip()
+
+
+def run_agentic(base: str, key: str, model: str, diff: str, knowledge: str,
+                max_steps: int = 100) -> tuple[list[dict], str, list[str]]:
+    """工具迴圈：模型自己決定要看什麼檔案、搜什麼，最後用 report 收尾。
+
+    回傳 (findings, thinking, trace)。
+    """
+    system = AGENT_PROMPT.replace("@@KNOWLEDGE@@", knowledge)
+    messages: list[dict] = [{"role": "user", "content": system + "\n\nPR diff：\n" + diff}]
+    findings: list[dict] = []
+    thoughts: list[str] = []
+    trace: list[str] = []
+    repeat: dict[str, int] = {}
+
+    for step in range(1, max_steps + 1):
+        try:
+            output, think = call_messages(base, key, model, messages)
+        except Exception as error:  # noqa: BLE001
+            print(f"      第 {step} 步呼叫失敗：{type(error).__name__}", flush=True)
+            break
+        if think:
+            thoughts.append(think[:400])
+        action = parse_report(output)
+        if action is None:
+            # report 之外的工具沒有 findings 欄位，這裡放寬成一般 JSON 解析。
+            for chunk in _iter_json_objects(output):
+                try:
+                    candidate = json.loads(chunk)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(candidate, dict) and candidate.get("tool"):
+                    action = candidate
+                    break
+        if not isinstance(action, dict):
+            print(f"      第 {step} 步輸出不是可辨識的 JSON，停止", flush=True)
+            break
+
+        tool = str(action.get("tool", ""))
+        if tool == "report":
+            items = action.get("findings") or []
+            findings.extend([item for item in items if isinstance(item, dict)])
+            trace.append(f"{step}. report（{len(items)} 則）")
+            print(f"      第 {step} 步：回報 {len(items)} 則意見，結束", flush=True)
+            break
+
+        if tool == "read_file":
+            target = str(action.get("path", ""))
+            repeat[target] = repeat.get(target, 0) + 1
+            if repeat[target] > 3:
+                result = "（這個檔案已經讀過多次，改用其他方式查證，或直接用 report 結束）"
+            else:
+                result = read_workspace_file(target)
+            trace.append(f"{step}. read_file {target}（{len(result)} 字元）")
+            print(f"      第 {step} 步：讀 {target}（{len(result)} 字元）", flush=True)
+        elif tool == "grep":
+            pattern = str(action.get("pattern", ""))
+            result = grep_workspace(pattern)
+            trace.append(f"{step}. grep {pattern}（{len(result)} 字元）")
+            print(f"      第 {step} 步：搜 {pattern}（{len(result)} 字元）", flush=True)
+        else:
+            print(f"      第 {step} 步：未知工具 {tool}，停止", flush=True)
+            break
+
+        messages.append({"role": "assistant", "content": output})
+        messages.append({"role": "user", "content": "工具結果：\n" + result[:8000]})
+
+    return findings, "\n\n".join(filter(None, thoughts)), trace
+
+
 def build_section(model: str, summary_md: str, findings: int, resolved: int, thinking: str) -> str:
     """把摘要與思考過程包成一個可收合的 details 區塊。
 
@@ -1131,6 +1300,7 @@ def main() -> int:
     summary_paths = tuple(config.get("summary_only_paths") or SUMMARY_ONLY_PATHS)
     max_workers = int(config.get("max_workers", 4))
     batch_size = int(config.get("batch_size", 8))
+    max_steps = int(config.get("max_steps", 100))
 
     if has_label(repo, number, "ai-review:paused"):
         print("已暫停（ai-review:paused），跳過審查")
@@ -1186,10 +1356,25 @@ def main() -> int:
     multi_findings: list[dict] = []
     thinking = ""
     failed_files: list[str] = []
+    trace: list[str] = []
+    mode = str(config.get("mode", "agent"))
     try:
-        report, multi_findings, thinking, failed_files = run_multiturn(
-            base, key, model, diff, knowledge, max_workers, batch_size
-        )
+        if mode == "agent":
+            # 先規劃拿摘要，再用工具迴圈深入——模型自己決定要看哪些檔案。
+            plan_output, plan_thinking = call_relay(base, key, model, PLAN_PROMPT, "\n\ndiff：\n" + diff)
+            report = parse_report(plan_output) or {}
+            print(f"      規劃階段：輸出 {len(plan_output)} 字元", flush=True)
+            agent_findings, agent_thinking, trace = run_agentic(
+                base, key, model, diff, knowledge, max_steps
+            )
+            multi_findings = agent_findings
+            thinking = plan_thinking + "\n\n" + agent_thinking
+            if trace:
+                print("      工具軌跡：" + "；".join(trace), flush=True)
+        else:
+            report, multi_findings, thinking, failed_files = run_multiturn(
+                base, key, model, diff, knowledge, max_workers, batch_size
+            )
     except Exception as error:  # noqa: BLE001
         print(f"::warning::多輪審查失敗（{type(error).__name__}），改用單次呼叫", flush=True)
 
@@ -1322,6 +1507,7 @@ def main() -> int:
         "grade": grade(findings),
         "failed": failed_files,
         "contracts": contract_scan(diff),
+        "trace": trace,
     }
     summary_md = build_section(
         model,
