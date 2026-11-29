@@ -1,0 +1,61 @@
+name: AI 程式審查
+
+# 自架審查：用 GitHub Actions 直接呼叫 Anthropic 相容的中轉端點，不依賴任何 SaaS 審查服務。
+# 端點與金鑰在 repo secret AI_RELAY_BASE／AI_RELAY_KEY；模型由 AI_RELAY_MODEL 指定。
+#
+# 「AI 審查」是 main 分支保護的必要檢查：它紅了就不能合併。
+# 因此不能用 paths／paths-ignore 或 job 層 if 讓這個 job 消失，否則 PR 會永遠卡在 waiting。
+# 草稿也照樣審（沒有 job 層 if）：草稿轉正式時不會補跑，漏審反而更麻煩。
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+
+jobs:
+  review:
+    name: AI 審查
+    # 草稿也審：不做成本控制，且草稿轉正式時不會補跑，漏審反而麻煩。
+    runs-on: ubuntu-24.04
+    # 與腳本內 urlopen(timeout=1800) 對齊：大 PR 的串流審查可能跑很久，
+    # job 先逾時會變成必要檢查紅燈，與「不截斷 diff」的設計衝突。
+    timeout-minutes: 40
+    steps:
+      - name: 取出原始碼
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: 設定 Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # PR 分支可以改 scripts/ci/ai_review.py；直接執行它等於讓 PR 有機會偷 repo secret。
+      # 改成從 base 分支取出腳本執行，PR 只提供 diff 與檔案內容。
+      - name: 取出 base 分支的審查腳本
+        run: |
+          set -euo pipefail
+          base="origin/${{ github.base_ref }}"
+          if git show "${base}:scripts/ci/ai_review.py" > "$RUNNER_TEMP/ai_review.py" 2>/dev/null; then
+            echo "使用 base 分支的審查腳本"
+          else
+            cp scripts/ci/ai_review.py "$RUNNER_TEMP/ai_review.py"
+            echo "::warning::base 分支沒有 scripts/ci/ai_review.py，暫用 PR 分支版本（首次導入時的正常情況）"
+          fi
+
+      - name: 執行審查
+        env:
+          AI_RELAY_BASE: ${{ secrets.AI_RELAY_BASE }}
+          AI_RELAY_KEY: ${{ secrets.AI_RELAY_KEY }}
+          AI_RELAY_MODEL: deepseek-v4.1-flash
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        # -u：Python 的 stdout 預設是 block-buffered，CI 裡要等緩衝滿或程式結束才送出，
+        # 那樣 job log 就只看得到一行指令。加 -u 才會逐步顯示進度。
+        run: python -u "$RUNNER_TEMP/ai_review.py"

@@ -1,0 +1,414 @@
+"""用 Anthropic 相容端點審查 PR：行內意見走 review API，摘要寫回 PR 描述。
+
+端點與金鑰來自環境變數（AI_RELAY_BASE／AI_RELAY_KEY），模型是 AI_RELAY_MODEL。
+只依賴標準庫與 runner 內建的 gh，不碰 Gradle、不執行專案程式碼。
+
+為什麼用 streaming：中轉前面是 Cloudflare，非串流的長請求會 524（origin timeout 約 100 秒）。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+
+MAX_OUTPUT_TOKENS = 32_000
+MAX_DETAIL_CHARS = 40_000
+# 不設 diff 上限，但上下文要避免單檔爆量：整份 repo 的變更檔可能很大。
+MAX_FILE_CHARS = 200_000
+MAX_CONTEXT_CHARS = 800_000
+MAX_KNOWLEDGE_CHARS = 8_000
+# 低嚴重度只放摘要表，不貼行內，降低噪音。
+INLINE_SEVERITIES = {"高", "中"}
+
+DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+)
+
+BODY_START = "<!-- ai-review:start -->"
+BODY_END = "<!-- ai-review:end -->"
+STATE_PREFIX = "<!-- ai-review-state:"
+STATE_RE = re.compile(r"<!-- ai-review-state:(.*?)-->", re.DOTALL)
+
+PROMPT = '''你是這個倉庫的程式碼審查者。以下是某個 PR 的 diff，以及專案慣例與變更檔案的完整內容。
+
+只輸出一個 JSON 物件，不要有其他文字、不要 markdown 程式碼圍欄：
+{
+  "summary": "一兩句話說明這個 PR 做了什麼",
+  "risk": "一兩句話說明主要風險，沒有就寫「無」",
+  "findings": [
+    {"file": "相對路徑", "line": 123, "severity": "高", "problem": "問題", "fix": "怎麼修"}
+  ]
+}
+
+規則：
+- `line` 必須是**新檔案**的行號（diff 中 + 那一側），指到真正有問題的那一行。
+- `severity` 只能是 高、中、低。
+- 只報真正的問題：正確性、邊界條件、資源洩漏、時序錯誤、專案慣例違反。不要格式建議、不要讚美。
+- 沒有問題時 findings 是空陣列 []。
+- 全部用繁體中文。不要輸出分析過程。
+- **不要臆測外部套件或 action 的版本是否存在**：你的知識可能過期。
+- **以下面的專案慣例與完整檔案為準**：它們比你的先驗知識可靠。不要回報已被慣例說明排除的問題。
+
+專案慣例（節錄自 AGENTS.md）：
+{knowledge}
+
+變更檔案的完整內容（供判斷上下文；未變更的部分不必逐行審查）：
+{context}
+
+diff：
+{diff}'''
+
+
+def run(cmd: list[str], **kwargs) -> str:
+    result = subprocess.run(cmd, capture_output=True, text=True, check=True, **kwargs)
+    return result.stdout
+
+
+def load_knowledge() -> str:
+    """從 AGENTS.md 抽出與審查相關的兩節，餵給模型減少誤報。"""
+    try:
+        text = pathlib.Path("AGENTS.md").read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    parts = []
+    for title in ("## 修改 CI 的規則", "## 其他專案慣例"):
+        match = re.search(rf"{re.escape(title)}\n(.*?)(?=\n## |\Z)", text, re.DOTALL)
+        if match:
+            parts.append(match.group(1).strip())
+    return "\n\n".join(parts)[:MAX_KNOWLEDGE_CHARS]
+
+
+def changed_files(diff: str) -> list[str]:
+    return re.findall(r"^\+\+\+ b/(.+)$", diff, re.MULTILINE)
+
+
+def load_context(diff: str) -> str:
+    """附上變更檔案的完整內容，讓模型看得到呼叫端與型別。"""
+    blocks: list[str] = []
+    total = 0
+    for path in changed_files(diff):
+        try:
+            text = pathlib.Path(path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if len(text) > MAX_FILE_CHARS:
+            text = text[:MAX_FILE_CHARS] + "\n…（檔案過長，已截斷）"
+        block = f"### {path}\n```\n{text}\n```"
+        if total + len(block) > MAX_CONTEXT_CHARS:
+            blocks.append("（其餘檔案略）")
+            break
+        blocks.append(block)
+        total += len(block)
+    return "\n\n".join(blocks)
+
+
+def call_relay(base: str, key: str, model: str, prompt: str) -> tuple[str, str]:
+    """回傳（模型輸出, 思考過程）。用 stream 避免 Cloudflare 的 524 超時。"""
+    body = {
+        "model": model,
+        "max_tokens": MAX_OUTPUT_TOKENS,
+        "stream": True,
+        "messages": [{"role": "user", "content": prompt}],
+    }
+    request = urllib.request.Request(
+        base.rstrip("/") + "/v1/messages",
+        data=json.dumps(body).encode(),
+        headers={
+            "x-api-key": key,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "accept": "text/event-stream",
+            "user-agent": os.environ.get("AI_RELAY_USER_AGENT", DEFAULT_USER_AGENT),
+        },
+        method="POST",
+    )
+    text_parts: list[str] = []
+    think_parts: list[str] = []
+    with urllib.request.urlopen(request, timeout=1800) as response:
+        for raw in response:
+            line = raw.decode("utf-8", "replace").strip()
+            if not line.startswith("data:"):
+                continue
+            payload = line[5:].strip()
+            if payload == "[DONE]":
+                break
+            try:
+                event = json.loads(payload)
+            except json.JSONDecodeError:
+                continue
+            if event.get("type") != "content_block_delta":
+                continue
+            delta = event.get("delta", {})
+            kind = delta.get("type")
+            if kind == "text_delta":
+                text_parts.append(delta.get("text", ""))
+            elif kind == "thinking_delta":
+                think_parts.append(delta.get("thinking", ""))
+    return "".join(text_parts).strip(), "".join(think_parts).strip()
+
+
+def _iter_json_objects(text: str):
+    """逐一產出 text 中語法上完整的 {...}，字串內的括號不算。"""
+    for start, char in enumerate(text):
+        if char != "{":
+            continue
+        depth = 0
+        in_string = False
+        escaped = False
+        for index in range(start, len(text)):
+            current = text[index]
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif current == "\\":
+                    escaped = True
+                elif current == '"':
+                    in_string = False
+                continue
+            if current == '"':
+                in_string = True
+            elif current == "{":
+                depth += 1
+            elif current == "}":
+                depth -= 1
+                if depth == 0:
+                    yield text[start : index + 1]
+                    break
+
+
+def parse_report(text: str) -> dict | None:
+    """從模型輸出找出含 findings 的 JSON 物件；容忍前後夾雜的推理。"""
+    for chunk in _iter_json_objects(text):
+        try:
+            data = json.loads(chunk)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict) and "findings" in data:
+            return data
+    return None
+
+
+def commentable_lines(diff: str) -> dict[str, set[int]]:
+    """回傳每個檔案在新版本裡「GitHub 允許留言」的行號集合。"""
+    allowed: dict[str, set[int]] = {}
+    path = None
+    new_line = 0
+    for line in diff.splitlines():
+        if line.startswith("+++ b/"):
+            path = line[6:]
+            allowed.setdefault(path, set())
+            continue
+        if line.startswith("@@"):
+            match = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", line)
+            if match:
+                new_line = int(match.group(1))
+            continue
+        if path is None:
+            continue
+        if line.startswith("+") and not line.startswith("+++"):
+            allowed[path].add(new_line)
+            new_line += 1
+        elif line.startswith(" "):
+            allowed[path].add(new_line)
+            new_line += 1
+    return allowed
+
+
+def finding_key(item: dict) -> str:
+    """跨輪比對用的鍵：行號可能漂移，所以用檔案＋問題前 40 字。"""
+    return f"{item.get('file')}::{str(item.get('problem', ''))[:40]}"
+
+
+def load_previous(number: str) -> dict:
+    """從 PR 描述讀出上一輪的狀態。"""
+    body = run(["gh", "pr", "view", number, "--json", "body", "--jq", ".body"])
+    match = STATE_RE.search(body)
+    if not match:
+        return {}
+    try:
+        return json.loads(match.group(1))
+    except json.JSONDecodeError:
+        return {}
+
+
+def annotate(findings: list[dict], previous: dict) -> tuple[list[dict], list[dict]]:
+    """標記新增／仍存在，並回傳已解決的清單。"""
+    seen = {finding_key(item) for item in previous.get("findings", [])}
+    current: list[dict] = []
+    for item in findings:
+        item["status"] = "仍存在" if finding_key(item) in seen else "新增"
+        current.append(item)
+    now = {finding_key(item) for item in current}
+    resolved = [item for item in previous.get("findings", []) if finding_key(item) not in now]
+    return current, resolved
+
+
+def render_summary(report: dict, findings: list[dict], resolved: list[dict], inline_count: int) -> str:
+    """組出放在 PR 描述底部的摘要區塊。"""
+    summary = str(report.get("summary", "")).strip() or "（模型未提供摘要）"
+    risk = str(report.get("risk", "")).strip() or "無"
+    lines = [
+        "### 摘要",
+        "| 項目 | 內容 |",
+        "| --- | --- |",
+        f"| 變更範圍 | {summary} |",
+        f"| 主要風險 | {risk} |",
+        f"| 意見 | {len(findings)} 則（行內 {inline_count} 則） |",
+    ]
+    if findings:
+        lines += ["", "### 審查意見", "| 位置 | 嚴重度 | 狀態 | 問題 | 修法 |", "| --- | --- | --- | --- | --- |"]
+        for item in findings:
+            lines.append(
+                f"| `{item['file']}:{item['line']}` | {item['severity']} | {item['status']} "
+                f"| {item['problem']} | {item['fix']} |"
+            )
+    else:
+        lines += ["", "### 審查意見", "沒有發現問題。"]
+    if resolved:
+        lines += ["", "### 上一輪已解決", "| 位置 | 問題 |", "| --- | --- |"]
+        for item in resolved:
+            lines.append(f"| `{item['file']}:{item.get('line', '?')}` | {item['problem']} |")
+    return "\n".join(lines)
+
+
+def post_inline(repo: str, number: str, commit: str, comments: list[dict]) -> int:
+    """逐則建立行內評論，回傳成功數。"""
+    posted = 0
+    for comment in comments:
+        try:
+            subprocess.run(
+                [
+                    "gh", "api", "-X", "POST", f"repos/{repo}/pulls/{number}/comments",
+                    "-f", f"body={comment['body']}",
+                    "-f", f"path={comment['path']}",
+                    "-F", f"line={comment['line']}",
+                    "-f", "side=RIGHT",
+                    "-f", f"commit_id={commit}",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            posted += 1
+        except subprocess.CalledProcessError as error:
+            detail = (error.stderr or "")[:200]
+            print(f"::warning::行內評論失敗 {comment['path']}:{comment['line']}：{detail}")
+    return posted
+
+
+def update_pr_body(number: str, section: str, state: dict) -> bool:
+    """寫回 PR 描述：摘要區塊 + 供下一輪比對的隱藏狀態。"""
+    body = run(["gh", "pr", "view", number, "--json", "body", "--jq", ".body"])
+    pattern = re.compile(re.escape(BODY_START) + r".*?" + re.escape(BODY_END), re.DOTALL)
+    cleaned = STATE_RE.sub("", pattern.sub("", body)).rstrip()
+    state_json = json.dumps(state, ensure_ascii=False)
+    merged = f"{cleaned}\n\n{BODY_START}\n{section}\n{BODY_END}\n{STATE_PREFIX}{state_json}-->"
+    try:
+        subprocess.run(["gh", "pr", "edit", number, "--body-file", "-"], input=merged, text=True, check=True, capture_output=True)
+    except subprocess.CalledProcessError as error:
+        print(f"::error::更新 PR 描述失敗（gh 退出碼 {error.returncode}），長度 {len(merged)}")
+        return False
+    return True
+
+
+def main() -> int:
+    key = os.environ.get("AI_RELAY_KEY", "").strip()
+    base = os.environ.get("AI_RELAY_BASE", "").strip()
+    model = os.environ.get("AI_RELAY_MODEL", "deepseek-v4.1-flash").strip()
+    repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    number = os.environ["PR_NUMBER"]
+
+    if not key or not base:
+        print("::warning::沒有 AI_RELAY_KEY／AI_RELAY_BASE（fork PR 或未設定），跳過審查")
+        return 0
+
+    print(f"[1/5] 取得 PR #{number} 的 diff…", flush=True)
+    diff = run(["gh", "pr", "diff", number])
+    if not diff.strip():
+        print("diff 是空的，跳過")
+        return 0
+
+    print("[2/5] 組裝專案慣例與檔案上下文…", flush=True)
+    knowledge = load_knowledge()
+    context = load_context(diff)
+    print(f"      慣例 {len(knowledge)} 字元、上下文 {len(context)} 字元、diff {len(diff)} 字元", flush=True)
+
+    prompt = PROMPT.replace("{knowledge}", knowledge).replace("{context}", context).replace("{diff}", diff)
+    try:
+        output, thinking = call_relay(base, key, model, prompt)
+    except urllib.error.HTTPError as error:
+        print(f"::error::中轉回 HTTP {error.code}")
+        return 1
+    except Exception as error:  # noqa: BLE001
+        print(f"::error::呼叫中轉失敗：{type(error).__name__}")
+        return 1
+
+    print(f"[3/5] 收到輸出 {len(output)} 字元（思考 {len(thinking)} 字元），解析 JSON…", flush=True)
+    report = parse_report(output)
+    if report is None:
+        print("::error::模型輸出不是預期的 JSON，未張貼任何意見")
+        print("::notice::原始輸出前 1500 字：" + output[:1500].replace("\n", " "))
+        return 1
+
+    previous = load_previous(number)
+    raw_findings = [item for item in report.get("findings", []) if isinstance(item, dict)]
+    findings, resolved = annotate(raw_findings, previous)
+
+    allowed = commentable_lines(diff)
+    inline: list[dict] = []
+    for item in findings:
+        try:
+            path = str(item["file"]).strip()
+            line = int(item["line"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        item["file"] = path
+        item["line"] = line
+        item["severity"] = str(item.get("severity", "中"))
+        item["problem"] = str(item.get("problem", "")).strip()
+        item["fix"] = str(item.get("fix", "")).strip()
+        if item["severity"] in INLINE_SEVERITIES and line in allowed.get(path, set()):
+            inline.append(
+                {
+                    "path": path,
+                    "line": line,
+                    "body": f"**{item['severity']}**（{item['status']}）\n\n{item['problem']}\n\n**建議**：{item['fix']}",
+                }
+            )
+
+    summary_md = render_summary(report, findings, resolved, len(inline))
+    if thinking:
+        detail = thinking[:MAX_DETAIL_CHARS]
+        summary_md += "\n\n<details>\n<summary>模型的思考過程</summary>\n\n" + detail + "\n\n</details>"
+
+    print(f"[4/5] 張貼行內意見 {len(inline)} 則（低嚴重度與無法定位的只放摘要）…", flush=True)
+    commit = run(["gh", "pr", "view", number, "--json", "headRefOid", "--jq", ".headRefOid"]).strip()
+    posted = post_inline(repo, number, commit, inline)
+    print(f"      成功 {posted} 則", flush=True)
+
+    print("[5/5] 更新 PR 描述…", flush=True)
+    state = {
+        "findings": [
+            {
+                "file": item["file"],
+                "line": item["line"],
+                "problem": item["problem"],
+            }
+            for item in findings
+        ]
+    }
+    if not update_pr_body(number, summary_md, state):
+        return 1
+    print(f"完成：{len(findings)} 則意見、{len(resolved)} 則已解決")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
