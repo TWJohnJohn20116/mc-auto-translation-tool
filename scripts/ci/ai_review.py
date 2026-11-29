@@ -332,6 +332,18 @@ def render_summary(report: dict, findings: list[dict], resolved: list[dict], inl
     return "\n".join(lines)
 
 
+def build_section(model: str, summary_md: str, findings: int, resolved: int, thinking: str) -> str:
+    """把摘要與思考過程包成一個可收合的 details 區塊。
+
+    抽成獨立函式是為了讓測試能真的驗證「整段被包住」，而不是只檢查字串存在。
+    """
+    inner = summary_md
+    if thinking:
+        inner += "\n\n---\n\n**模型的思考過程**\n\n" + thinking[:MAX_DETAIL_CHARS]
+    head = f"<details>\n<summary>AI 審查（{model}）：{findings} 則意見、{resolved} 則已解決</summary>"
+    return head + "\n\n" + inner + "\n\n</details>"
+
+
 def post_inline(repo: str, number: str, commit: str, comments: list[dict]) -> dict[str, int]:
     """逐則建立行內評論，回傳 {finding_key: comment_id}。"""
     posted: dict[str, int] = {}
@@ -505,14 +517,13 @@ def main() -> int:
                 }
             )
 
-    summary_md = render_summary(report, findings, resolved, len(inline))
     # 整個審查區塊收進 details：摘要與意見表加起來可能很長，預設展開會把 PR 描述撐爆。
-    inner = summary_md
-    if thinking:
-        inner += "\n\n---\n\n**模型的思考過程**\n\n" + thinking[:MAX_DETAIL_CHARS]
-    summary_md = (
-        f"<details>\n<summary>AI 審查（{model}）：{len(findings)} 則意見、{len(resolved)} 則已解決</summary>"
-        f"\n\n{inner}\n\n</details>"
+    summary_md = build_section(
+        model,
+        render_summary(report, findings, resolved, len(inline)),
+        len(findings),
+        len(resolved),
+        thinking,
     )
 
     print(f"[4/5] 張貼行內意見 {len(inline)} 則（低嚴重度與無法定位的只放摘要）…", flush=True)

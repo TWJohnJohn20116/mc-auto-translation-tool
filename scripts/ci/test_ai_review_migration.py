@@ -85,11 +85,30 @@ class AiReviewTest(unittest.TestCase):
         self.assertNotIn('"pr", "comment"', text)
 
 
-    def test_thinking_is_collapsed_in_details(self):
-        # 思考過程預設收合，避免蓋掉真正的審查意見。
-        text = SCRIPT.read_text(encoding="utf-8")
-        self.assertIn("<details>", text)
-        self.assertIn("thinking", text)
+    def _load_script(self):
+        """載入審查腳本本體，用來直接測它的純函式。"""
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("ai_review_under_test", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_section_is_fully_collapsed(self):
+        # 整段（摘要 + 意見 + 思考）都要被 details 包住；只包思考過程不算收合。
+        module = self._load_script()
+        section = module.build_section("m", "### 摘要\n內容", 3, 1, "思考內容")
+        self.assertTrue(section.startswith("<details>"))
+        self.assertIn("<summary>AI 審查（m）：3 則意見、1 則已解決</summary>", section)
+        self.assertTrue(section.rstrip().endswith("</details>"))
+        self.assertIn("### 摘要", section)
+        self.assertIn("思考內容", section)
+
+    def test_section_without_thinking_is_still_collapsed(self):
+        module = self._load_script()
+        section = module.build_section("m", "### 摘要", 0, 0, "")
+        self.assertTrue(section.startswith("<details>"))
+        self.assertNotIn("模型的思考過程", section)
 
     def test_script_calls_the_messages_endpoint(self):
         text = SCRIPT.read_text(encoding="utf-8")
