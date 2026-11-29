@@ -25,6 +25,10 @@ MAX_CONTEXT_CHARS = 800_000
 MAX_KNOWLEDGE_CHARS = 8_000
 # 低嚴重度只放摘要表，不貼行內，降低噪音。
 INLINE_SEVERITIES = {"高", "中"}
+# 這些路徑只做摘要：文件與產物不需要逐行意見。
+SUMMARY_ONLY_PATHS = ("docs/", "downloads/", "README.md", "CHANGELOG.md", ".github/ISSUE_TEMPLATE/")
+# 維護者在 PR 留言 `@ai-review ignore <檔案:行號>` 或 `<關鍵字>` 時，之後不再提同一則。
+IGNORE_RE = re.compile(r"@ai-review\s+ignore\s+(\S+)")
 
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -249,6 +253,40 @@ def finding_key(item: dict) -> str:
     return f"{item.get('file')}::{str(item.get('problem', ''))[:40]}"
 
 
+def load_ignored(repo: str, number: str) -> set[str]:
+    """讀 PR 的一般留言，收集 `@ai-review ignore ...` 的內容。"""
+    if not repo:
+        return set()
+    try:
+        out = run(["gh", "api", f"repos/{repo}/issues/{number}/comments?per_page=100", "--jq", "[.[].body]"])
+    except subprocess.CalledProcessError:
+        return set()
+    try:
+        bodies = json.loads(out)
+    except json.JSONDecodeError:
+        return set()
+    ignored: set[str] = set()
+    for body in bodies:
+        for match in IGNORE_RE.finditer(str(body)):
+            ignored.add(match.group(1).strip())
+    return ignored
+
+
+def is_ignored(item: dict, ignored: set[str]) -> bool:
+    """位置或問題關鍵字被忽略就跳過。"""
+    if not ignored:
+        return False
+    location = f"{item.get('file')}:{item.get('line')}"
+    if location in ignored:
+        return True
+    problem = str(item.get("problem", ""))
+    return any(token in problem for token in ignored if ":" not in token)
+
+
+def is_summary_only(path: str) -> bool:
+    return any(path.startswith(prefix) or path == prefix for prefix in SUMMARY_ONLY_PATHS)
+
+
 def load_previous(number: str) -> dict:
     """從 PR 描述讀出上一輪的狀態。"""
     body = run(["gh", "pr", "view", number, "--json", "body", "--jq", ".body"])
@@ -301,12 +339,12 @@ def render_summary(report: dict, findings: list[dict], resolved: list[dict], inl
     return "\n".join(lines)
 
 
-def post_inline(repo: str, number: str, commit: str, comments: list[dict]) -> int:
-    """逐則建立行內評論，回傳成功數。"""
-    posted = 0
+def post_inline(repo: str, number: str, commit: str, comments: list[dict]) -> dict[str, int]:
+    """逐則建立行內評論，回傳 {finding_key: comment_id}。"""
+    posted: dict[str, int] = {}
     for comment in comments:
         try:
-            subprocess.run(
+            result = subprocess.run(
                 [
                     "gh", "api", "-X", "POST", f"repos/{repo}/pulls/{number}/comments",
                     "-f", f"body={comment['body']}",
@@ -319,11 +357,46 @@ def post_inline(repo: str, number: str, commit: str, comments: list[dict]) -> in
                 capture_output=True,
                 text=True,
             )
-            posted += 1
+            try:
+                data = json.loads(result.stdout)
+                posted[comment["_key"]] = int(data["id"])
+            except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+                pass
         except subprocess.CalledProcessError as error:
             detail = (error.stderr or "")[:200]
             print(f"::warning::行內評論失敗 {comment['path']}:{comment['line']}：{detail}")
     return posted
+
+
+def resolve_threads(repo: str, number: str, comment_ids: set[int]) -> int:
+    """把指定行內評論所屬的 review thread 標記為已解決。"""
+    if not comment_ids or not repo:
+        return 0
+    owner, _, name = repo.partition("/")
+    query = (
+        "query($owner:String!,$name:String!,$number:Int!){"
+        "repository(owner:$owner,name:$name){pullRequest(number:$number){"
+        "reviewThreads(first:100){nodes{id isResolved comments(first:1){nodes{databaseId}}}}}}}"
+    )
+    try:
+        out = run(["gh", "api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}",
+                   "-f", f"name={name}", "-F", f"number={number}"])
+        nodes = json.loads(out)["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]
+    except (subprocess.CalledProcessError, json.JSONDecodeError, KeyError, TypeError):
+        return 0
+    mutation = "mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}"
+    resolved = 0
+    for node in nodes:
+        if node.get("isResolved"):
+            continue
+        comments = (node.get("comments") or {}).get("nodes") or []
+        if comments and comments[0].get("databaseId") in comment_ids:
+            try:
+                run(["gh", "api", "graphql", "-f", f"query={mutation}", "-f", f"id={node['id']}"])
+                resolved += 1
+            except subprocess.CalledProcessError:
+                continue
+    return resolved
 
 
 def update_pr_body(number: str, section: str, state: dict) -> bool:
@@ -397,6 +470,11 @@ def main() -> int:
         item["fix"] = str(item.get("fix", "")).strip()
         raw_findings.append(item)
     findings, resolved = annotate(raw_findings, previous)
+    ignored = load_ignored(repo, number)
+    if ignored:
+        findings = [item for item in findings if not is_ignored(item, ignored)]
+        resolved = [item for item in resolved if not is_ignored(item, ignored)]
+        print(f"      依留言忽略 {len(ignored)} 項", flush=True)
 
     allowed = commentable_lines(diff)
     inline: list[dict] = []
@@ -411,12 +489,17 @@ def main() -> int:
         item["severity"] = str(item.get("severity", "中"))
         item["problem"] = str(item.get("problem", "")).strip()
         item["fix"] = str(item.get("fix", "")).strip()
-        if item["severity"] in INLINE_SEVERITIES and line in allowed.get(path, set()):
+        if (
+            item["severity"] in INLINE_SEVERITIES
+            and not is_summary_only(path)
+            and line in allowed.get(path, set())
+        ):
             inline.append(
                 {
                     "path": path,
                     "line": line,
                     "body": f"**{item['severity']}**（{item['status']}）\n\n{item['problem']}\n\n**建議**：{item['fix']}",
+                    "_key": finding_key(item),
                 }
             )
 
@@ -433,7 +516,11 @@ def main() -> int:
     print(f"[4/5] 張貼行內意見 {len(inline)} 則（低嚴重度與無法定位的只放摘要）…", flush=True)
     commit = run(["gh", "pr", "view", number, "--json", "headRefOid", "--jq", ".headRefOid"]).strip()
     posted = post_inline(repo, number, commit, inline)
-    print(f"      成功 {posted} 則", flush=True)
+    print(f"      成功 {len(posted)} 則", flush=True)
+    resolved_ids = {int(item["comment_id"]) for item in resolved if item.get("comment_id")}
+    if resolved_ids:
+        closed = resolve_threads(repo, number, resolved_ids)
+        print(f"      已收掉 {closed} 條已解決的討論", flush=True)
 
     print("[5/5] 更新 PR 描述…", flush=True)
     state = {
@@ -442,6 +529,7 @@ def main() -> int:
                 "file": item["file"],
                 "line": item["line"],
                 "problem": item["problem"],
+                "comment_id": posted.get(finding_key(item)),
             }
             for item in findings
         ]
