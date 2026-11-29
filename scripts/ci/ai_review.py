@@ -190,24 +190,33 @@ def render_summary(report: dict, inline_count: int, body_only: list[dict]) -> st
     return "\n".join(lines)
 
 
-def post_review(repo: str, number: str, commit: str, summary: str, comments: list[dict]) -> bool:
-    """建立一次 review：摘要當 body，逐則意見當行內評論。"""
-    payload: dict = {"commit_id": commit, "body": summary, "event": "COMMENT"}
-    if comments:
-        payload["comments"] = comments
-    try:
-        subprocess.run(
-            ["gh", "api", "-X", "POST", f"repos/{repo}/pulls/{number}/reviews", "--input", "-"],
-            input=json.dumps(payload, ensure_ascii=False),
-            text=True,
-            check=True,
-            capture_output=True,
-        )
-    except subprocess.CalledProcessError as error:
-        detail = (error.stderr or "")[:300]
-        print(f"::error::建立 review 失敗（{error.returncode}）：{detail}")
-        return False
-    return True
+def post_inline(repo: str, number: str, commit: str, comments: list[dict]) -> int:
+    """逐則建立行內評論，回傳成功數。
+
+    不用 create-review 的 comments 陣列：實測那條路徑會回 200 卻不建立任何行內評論，
+    而單則 /pulls/{n}/comments 是可靠的。逐則處理也讓單一失敗不影響其餘意見。
+    """
+    posted = 0
+    for comment in comments:
+        try:
+            subprocess.run(
+                [
+                    "gh", "api", "-X", "POST", f"repos/{repo}/pulls/{number}/comments",
+                    "-f", f"body={comment['body']}",
+                    "-f", f"path={comment['path']}",
+                    "-F", f"line={comment['line']}",
+                    "-f", "side=RIGHT",
+                    "-f", f"commit_id={commit}",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            posted += 1
+        except subprocess.CalledProcessError as error:
+            detail = (error.stderr or "")[:200]
+            print(f"::warning::行內評論失敗 {comment['path']}:{comment['line']}：{detail}")
+    return posted
 
 
 def update_pr_body(number: str, section: str) -> bool:
@@ -293,10 +302,10 @@ def main() -> int:
             "\n\n<details>\n<summary>模型的思考過程</summary>\n\n" + detail + "\n\n</details>"
         )
 
-    print(f"[3/4] 張貼 review：行內 {len(inline)} 則、摘要 {len(body_only)} 則…", flush=True)
+    print(f"[3/4] 張貼行內意見：{len(inline)} 則（另有 {len(body_only)} 則只在摘要）…", flush=True)
     commit = run(["gh", "pr", "view", number, "--json", "headRefOid", "--jq", ".headRefOid"]).strip()
-    if not post_review(repo, number, commit, summary_md, inline):
-        return 1
+    posted = post_inline(repo, number, commit, inline)
+    print(f"      成功 {posted} 則", flush=True)
     print("[4/4] 更新 PR 描述…", flush=True)
     if not update_pr_body(number, summary_md):
         return 1
