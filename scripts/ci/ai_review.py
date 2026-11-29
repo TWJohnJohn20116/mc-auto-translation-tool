@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import pathlib
 import re
 import subprocess
 import sys
@@ -18,6 +19,12 @@ import urllib.request
 
 MAX_OUTPUT_TOKENS = 32_000
 MAX_DETAIL_CHARS = 40_000
+# 不設 diff 上限，但上下文要避免單檔爆量：整份 repo 的變更檔可能很大。
+MAX_FILE_CHARS = 200_000
+MAX_CONTEXT_CHARS = 800_000
+MAX_KNOWLEDGE_CHARS = 8_000
+# 低嚴重度只放摘要表，不貼行內，降低噪音。
+INLINE_SEVERITIES = {"高", "中"}
 
 DEFAULT_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -26,8 +33,10 @@ DEFAULT_USER_AGENT = (
 
 BODY_START = "<!-- ai-review:start -->"
 BODY_END = "<!-- ai-review:end -->"
+STATE_PREFIX = "<!-- ai-review-state:"
+STATE_RE = re.compile(r"<!-- ai-review-state:(.*?)-->", re.DOTALL)
 
-PROMPT = '''你是程式碼審查者。以下是某個 PR 的 diff。
+PROMPT = '''你是這個倉庫的程式碼審查者。以下是某個 PR 的 diff，以及專案慣例與變更檔案的完整內容。
 
 只輸出一個 JSON 物件，不要有其他文字、不要 markdown 程式碼圍欄：
 {
@@ -44,8 +53,14 @@ PROMPT = '''你是程式碼審查者。以下是某個 PR 的 diff。
 - 只報真正的問題：正確性、邊界條件、資源洩漏、時序錯誤、專案慣例違反。不要格式建議、不要讚美。
 - 沒有問題時 findings 是空陣列 []。
 - 全部用繁體中文。不要輸出分析過程。
-- **不要臆測外部套件或 action 的版本是否存在**：你的知識可能過期，本倉庫已在用
-  actions/checkout@v7、actions/setup-python@v7，它們存在。不要假設 diff 以外的檔案內容。
+- **不要臆測外部套件或 action 的版本是否存在**：你的知識可能過期。
+- **以下面的專案慣例與完整檔案為準**：它們比你的先驗知識可靠。不要回報已被慣例說明排除的問題。
+
+專案慣例（節錄自 AGENTS.md）：
+{knowledge}
+
+變更檔案的完整內容（供判斷上下文；未變更的部分不必逐行審查）：
+{context}
 
 diff：
 {diff}'''
@@ -56,14 +71,51 @@ def run(cmd: list[str], **kwargs) -> str:
     return result.stdout
 
 
-def call_relay(base: str, key: str, model: str, diff: str) -> tuple[str, str]:
+def load_knowledge() -> str:
+    """從 AGENTS.md 抽出與審查相關的兩節，餵給模型減少誤報。"""
+    try:
+        text = pathlib.Path("AGENTS.md").read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    parts = []
+    for title in ("## 修改 CI 的規則", "## 其他專案慣例"):
+        match = re.search(rf"{re.escape(title)}\n(.*?)(?=\n## |\Z)", text, re.DOTALL)
+        if match:
+            parts.append(match.group(1).strip())
+    return "\n\n".join(parts)[:MAX_KNOWLEDGE_CHARS]
+
+
+def changed_files(diff: str) -> list[str]:
+    return re.findall(r"^\+\+\+ b/(.+)$", diff, re.MULTILINE)
+
+
+def load_context(diff: str) -> str:
+    """附上變更檔案的完整內容，讓模型看得到呼叫端與型別。"""
+    blocks: list[str] = []
+    total = 0
+    for path in changed_files(diff):
+        try:
+            text = pathlib.Path(path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if len(text) > MAX_FILE_CHARS:
+            text = text[:MAX_FILE_CHARS] + "\n…（檔案過長，已截斷）"
+        block = f"### {path}\n```\n{text}\n```"
+        if total + len(block) > MAX_CONTEXT_CHARS:
+            blocks.append("（其餘檔案略）")
+            break
+        blocks.append(block)
+        total += len(block)
+    return "\n\n".join(blocks)
+
+
+def call_relay(base: str, key: str, model: str, prompt: str) -> tuple[str, str]:
     """回傳（模型輸出, 思考過程）。用 stream 避免 Cloudflare 的 524 超時。"""
     body = {
         "model": model,
         "max_tokens": MAX_OUTPUT_TOKENS,
         "stream": True,
-        # 不能用 str.format：prompt 內的 JSON 範例含大量 { }，會被當成佔位符而 KeyError。
-        "messages": [{"role": "user", "content": PROMPT.replace("{diff}", diff)}],
+        "messages": [{"role": "user", "content": prompt}],
     }
     request = urllib.request.Request(
         base.rstrip("/") + "/v1/messages",
@@ -169,7 +221,36 @@ def commentable_lines(diff: str) -> dict[str, set[int]]:
     return allowed
 
 
-def render_summary(report: dict, inline_count: int, body_only: list[dict]) -> str:
+def finding_key(item: dict) -> str:
+    """跨輪比對用的鍵：行號可能漂移，所以用檔案＋問題前 40 字。"""
+    return f"{item.get('file')}::{str(item.get('problem', ''))[:40]}"
+
+
+def load_previous(number: str) -> dict:
+    """從 PR 描述讀出上一輪的狀態。"""
+    body = run(["gh", "pr", "view", number, "--json", "body", "--jq", ".body"])
+    match = STATE_RE.search(body)
+    if not match:
+        return {}
+    try:
+        return json.loads(match.group(1))
+    except json.JSONDecodeError:
+        return {}
+
+
+def annotate(findings: list[dict], previous: dict) -> tuple[list[dict], list[dict]]:
+    """標記新增／仍存在，並回傳已解決的清單。"""
+    seen = {finding_key(item) for item in previous.get("findings", [])}
+    current: list[dict] = []
+    for item in findings:
+        item["status"] = "仍存在" if finding_key(item) in seen else "新增"
+        current.append(item)
+    now = {finding_key(item) for item in current}
+    resolved = [item for item in previous.get("findings", []) if finding_key(item) not in now]
+    return current, resolved
+
+
+def render_summary(report: dict, findings: list[dict], resolved: list[dict], inline_count: int) -> str:
     """組出放在 PR 描述底部的摘要區塊。"""
     summary = str(report.get("summary", "")).strip() or "（模型未提供摘要）"
     risk = str(report.get("risk", "")).strip() or "無"
@@ -179,23 +260,26 @@ def render_summary(report: dict, inline_count: int, body_only: list[dict]) -> st
         "| --- | --- |",
         f"| 變更範圍 | {summary} |",
         f"| 主要風險 | {risk} |",
-        f"| 行內意見 | {inline_count} 則 |",
+        f"| 意見 | {len(findings)} 則（行內 {inline_count} 則） |",
     ]
-    if body_only:
-        lines += ["", "### 無法定位到行號的意見", "| 位置 | 嚴重度 | 問題 | 修法 |", "| --- | --- | --- | --- |"]
-        for item in body_only:
-            lines.append(f"| `{item['file']}:{item['line']}` | {item['severity']} | {item['problem']} | {item['fix']} |")
-    if inline_count == 0 and not body_only:
+    if findings:
+        lines += ["", "### 審查意見", "| 位置 | 嚴重度 | 狀態 | 問題 | 修法 |", "| --- | --- | --- | --- | --- |"]
+        for item in findings:
+            lines.append(
+                f"| `{item['file']}:{item['line']}` | {item['severity']} | {item['status']} "
+                f"| {item['problem']} | {item['fix']} |"
+            )
+    else:
         lines += ["", "### 審查意見", "沒有發現問題。"]
+    if resolved:
+        lines += ["", "### 上一輪已解決", "| 位置 | 問題 |", "| --- | --- |"]
+        for item in resolved:
+            lines.append(f"| `{item['file']}:{item.get('line', '?')}` | {item['problem']} |")
     return "\n".join(lines)
 
 
 def post_inline(repo: str, number: str, commit: str, comments: list[dict]) -> int:
-    """逐則建立行內評論，回傳成功數。
-
-    不用 create-review 的 comments 陣列：實測那條路徑會回 200 卻不建立任何行內評論，
-    而單則 /pulls/{n}/comments 是可靠的。逐則處理也讓單一失敗不影響其餘意見。
-    """
+    """逐則建立行內評論，回傳成功數。"""
     posted = 0
     for comment in comments:
         try:
@@ -219,12 +303,13 @@ def post_inline(repo: str, number: str, commit: str, comments: list[dict]) -> in
     return posted
 
 
-def update_pr_body(number: str, section: str) -> bool:
-    """把審查結果附加到 PR 描述最下面，並取代上一次的區塊。"""
+def update_pr_body(number: str, section: str, state: dict) -> bool:
+    """寫回 PR 描述：摘要區塊 + 供下一輪比對的隱藏狀態。"""
     body = run(["gh", "pr", "view", number, "--json", "body", "--jq", ".body"])
     pattern = re.compile(re.escape(BODY_START) + r".*?" + re.escape(BODY_END), re.DOTALL)
-    cleaned = pattern.sub("", body).rstrip()
-    merged = f"{cleaned}\n\n{BODY_START}\n{section}\n{BODY_END}\n"
+    cleaned = STATE_RE.sub("", pattern.sub("", body)).rstrip()
+    state_json = json.dumps(state, ensure_ascii=False)
+    merged = f"{cleaned}\n\n{BODY_START}\n{section}\n{BODY_END}\n{STATE_PREFIX}{state_json}-->"
     try:
         subprocess.run(["gh", "pr", "edit", number, "--body-file", "-"], input=merged, text=True, check=True, capture_output=True)
     except subprocess.CalledProcessError as error:
@@ -244,72 +329,84 @@ def main() -> int:
         print("::warning::沒有 AI_RELAY_KEY／AI_RELAY_BASE（fork PR 或未設定），跳過審查")
         return 0
 
-    print(f"[1/4] 取得 PR #{number} 的 diff…", flush=True)
+    print(f"[1/5] 取得 PR #{number} 的 diff…", flush=True)
     diff = run(["gh", "pr", "diff", number])
     if not diff.strip():
         print("diff 是空的，跳過")
         return 0
-    print(f"      diff {len(diff)} 字元，開始呼叫 {model}（streaming）…", flush=True)
 
+    print("[2/5] 組裝專案慣例與檔案上下文…", flush=True)
+    knowledge = load_knowledge()
+    context = load_context(diff)
+    print(f"      慣例 {len(knowledge)} 字元、上下文 {len(context)} 字元、diff {len(diff)} 字元", flush=True)
+
+    prompt = PROMPT.replace("{knowledge}", knowledge).replace("{context}", context).replace("{diff}", diff)
     try:
-        output, thinking = call_relay(base, key, model, diff)
+        output, thinking = call_relay(base, key, model, prompt)
     except urllib.error.HTTPError as error:
-        print(f"::error::中轉回 HTTP {error.code}：{error.read()[:500]!r}")
+        print(f"::error::中轉回 HTTP {error.code}")
         return 1
     except Exception as error:  # noqa: BLE001
         print(f"::error::呼叫中轉失敗：{type(error).__name__}")
         return 1
 
-    print(f"[2/4] 收到輸出 {len(output)} 字元（思考 {len(thinking)} 字元），解析 JSON…", flush=True)
+    print(f"[3/5] 收到輸出 {len(output)} 字元（思考 {len(thinking)} 字元），解析 JSON…", flush=True)
     report = parse_report(output)
     if report is None:
         print("::error::模型輸出不是預期的 JSON，未張貼任何意見")
         print("::notice::原始輸出前 1500 字：" + output[:1500].replace("\n", " "))
         return 1
 
+    previous = load_previous(number)
+    raw_findings = [item for item in report.get("findings", []) if isinstance(item, dict)]
+    findings, resolved = annotate(raw_findings, previous)
+
     allowed = commentable_lines(diff)
     inline: list[dict] = []
-    body_only: list[dict] = []
-    for item in report.get("findings", []):
+    for item in findings:
         try:
             path = str(item["file"]).strip()
             line = int(item["line"])
         except (KeyError, TypeError, ValueError):
             continue
-        entry = {
-            "file": path,
-            "line": line,
-            "severity": str(item.get("severity", "中")),
-            "problem": str(item.get("problem", "")).strip(),
-            "fix": str(item.get("fix", "")).strip(),
-        }
-        if line in allowed.get(path, set()):
+        item["file"] = path
+        item["line"] = line
+        item["severity"] = str(item.get("severity", "中"))
+        item["problem"] = str(item.get("problem", "")).strip()
+        item["fix"] = str(item.get("fix", "")).strip()
+        if item["severity"] in INLINE_SEVERITIES and line in allowed.get(path, set()):
             inline.append(
                 {
                     "path": path,
                     "line": line,
-                    "side": "RIGHT",
-                    "body": f"**{entry['severity']}**\n\n{entry['problem']}\n\n**建議**：{entry['fix']}",
+                    "body": f"**{item['severity']}**（{item['status']}）\n\n{item['problem']}\n\n**建議**：{item['fix']}",
                 }
             )
-        else:
-            body_only.append(entry)
 
-    summary_md = render_summary(report, len(inline), body_only)
+    summary_md = render_summary(report, findings, resolved, len(inline))
     if thinking:
         detail = thinking[:MAX_DETAIL_CHARS]
-        summary_md += (
-            "\n\n<details>\n<summary>模型的思考過程</summary>\n\n" + detail + "\n\n</details>"
-        )
+        summary_md += "\n\n<details>\n<summary>模型的思考過程</summary>\n\n" + detail + "\n\n</details>"
 
-    print(f"[3/4] 張貼行內意見：{len(inline)} 則（另有 {len(body_only)} 則只在摘要）…", flush=True)
+    print(f"[4/5] 張貼行內意見 {len(inline)} 則（低嚴重度與無法定位的只放摘要）…", flush=True)
     commit = run(["gh", "pr", "view", number, "--json", "headRefOid", "--jq", ".headRefOid"]).strip()
     posted = post_inline(repo, number, commit, inline)
     print(f"      成功 {posted} 則", flush=True)
-    print("[4/4] 更新 PR 描述…", flush=True)
-    if not update_pr_body(number, summary_md):
+
+    print("[5/5] 更新 PR 描述…", flush=True)
+    state = {
+        "findings": [
+            {
+                "file": item["file"],
+                "line": item["line"],
+                "problem": item["problem"],
+            }
+            for item in findings
+        ]
+    }
+    if not update_pr_body(number, summary_md, state):
         return 1
-    print(f"已張貼 {len(inline)} 則行內意見、{len(body_only)} 則摘要意見")
+    print(f"完成：{len(findings)} 則意見、{len(resolved)} 則已解決")
     return 0
 
 

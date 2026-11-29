@@ -35,6 +35,19 @@ jobs:
         with:
           python-version: "3.12"
 
+      # PR 分支可以改 scripts/ci/ai_review.py；直接執行它等於讓 PR 有機會偷 repo secret。
+      # 改成從 base 分支取出腳本執行，PR 只提供 diff 與檔案內容。
+      - name: 取出 base 分支的審查腳本
+        run: |
+          set -euo pipefail
+          base="origin/${{ github.base_ref }}"
+          if git show "${base}:scripts/ci/ai_review.py" > "$RUNNER_TEMP/ai_review.py" 2>/dev/null; then
+            echo "使用 base 分支的審查腳本"
+          else
+            cp scripts/ci/ai_review.py "$RUNNER_TEMP/ai_review.py"
+            echo "::warning::base 分支沒有 scripts/ci/ai_review.py，暫用 PR 分支版本（首次導入時的正常情況）"
+          fi
+
       - name: 執行審查
         env:
           AI_RELAY_BASE: ${{ secrets.AI_RELAY_BASE }}
@@ -45,4 +58,4 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         # -u：Python 的 stdout 預設是 block-buffered，CI 裡要等緩衝滿或程式結束才送出，
         # 那樣 job log 就只看得到一行指令。加 -u 才會逐步顯示進度。
-        run: python -u scripts/ci/ai_review.py
+        run: python -u "$RUNNER_TEMP/ai_review.py"

@@ -39,11 +39,34 @@ class AiReviewTest(unittest.TestCase):
         self.assertRegex(text, re.compile(r"^    name: AI 審查$", re.MULTILINE))
 
     def test_findings_become_inline_review_comments(self):
-        # 行內意見走 review API，摘要才寫進 PR 描述。
+        # 行內意見逐則建立（create-review 的 comments 陣列實測不生效）。
         text = SCRIPT.read_text(encoding="utf-8")
-        self.assertIn("reviews", text)
-        self.assertIn('"side": "RIGHT"', text)
+        self.assertIn("pulls/{number}/comments", text)
+        self.assertIn("side=RIGHT", text)
         self.assertIn("commentable_lines", text)
+
+    def test_review_gets_project_knowledge_and_file_context(self):
+        # 只看 diff 會誤判；要餵 AGENTS.md 的慣例與變更檔案的完整內容。
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("load_knowledge", text)
+        self.assertIn("load_context", text)
+        self.assertIn("AGENTS.md", text)
+
+    def test_findings_are_tracked_across_runs(self):
+        # 狀態存在 PR 描述的隱藏註解，下一輪才能標記「仍存在／已解決」。
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("ai-review-state", text)
+        self.assertIn("annotate", text)
+
+    def test_low_severity_stays_out_of_inline(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("INLINE_SEVERITIES", text)
+
+    def test_workflow_runs_script_from_base_branch(self):
+        # PR 分支的腳本拿不到 secret：必須從 base 分支取。
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("base_ref", text)
+        self.assertIn("RUNNER_TEMP", text)
 
     def test_result_goes_into_pr_body_not_a_new_comment(self):
         # 審查結果寫回 PR 描述（用標記取代舊區塊），不發新留言。
