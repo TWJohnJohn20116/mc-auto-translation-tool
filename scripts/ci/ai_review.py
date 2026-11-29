@@ -62,7 +62,8 @@ def call_relay(base: str, key: str, model: str, diff: str) -> tuple[str, str]:
         "model": model,
         "max_tokens": MAX_OUTPUT_TOKENS,
         "stream": True,
-        "messages": [{"role": "user", "content": PROMPT.format(diff=diff)}],
+        # 不能用 str.format：prompt 內的 JSON 範例含大量 { }，會被當成佔位符而 KeyError。
+        "messages": [{"role": "user", "content": PROMPT.replace("{diff}", diff)}],
     }
     request = urllib.request.Request(
         base.rstrip("/") + "/v1/messages",
