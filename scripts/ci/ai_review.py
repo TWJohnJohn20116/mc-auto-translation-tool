@@ -102,21 +102,45 @@ def call_relay(base: str, key: str, model: str, diff: str) -> tuple[str, str]:
     return "".join(text_parts).strip(), "".join(think_parts).strip()
 
 
+def _iter_json_objects(text: str):
+    """逐一產出 text 中語法上完整的 {...}，字串內的括號不算。"""
+    for start, char in enumerate(text):
+        if char != "{":
+            continue
+        depth = 0
+        in_string = False
+        escaped = False
+        for index in range(start, len(text)):
+            current = text[index]
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif current == "\\":
+                    escaped = True
+                elif current == '"':
+                    in_string = False
+                continue
+            if current == '"':
+                in_string = True
+            elif current == "{":
+                depth += 1
+            elif current == "}":
+                depth -= 1
+                if depth == 0:
+                    yield text[start : index + 1]
+                    break
+
+
 def parse_report(text: str) -> dict | None:
-    """從模型輸出取出 JSON；容忍 markdown 圍欄與前後雜訊。"""
-    fenced = re.search(r"```(?:json)?\s*(.*?)```", text, re.DOTALL)
-    candidate = fenced.group(1) if fenced else text
-    start = candidate.find("{")
-    end = candidate.rfind("}")
-    if start < 0 or end <= start:
-        return None
-    try:
-        data = json.loads(candidate[start : end + 1])
-    except json.JSONDecodeError:
-        return None
-    if not isinstance(data, dict) or "findings" not in data:
-        return None
-    return data
+    """從模型輸出找出含 findings 的 JSON 物件；容忍前後夾雜的推理。"""
+    for chunk in _iter_json_objects(text):
+        try:
+            data = json.loads(chunk)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict) and "findings" in data:
+            return data
+    return None
 
 
 def commentable_lines(diff: str) -> dict[str, set[int]]:
@@ -228,7 +252,7 @@ def main() -> int:
     report = parse_report(output)
     if report is None:
         print("::error::模型輸出不是預期的 JSON，未張貼任何意見")
-        print("::notice::原始輸出：" + output[:500])
+        print("::notice::原始輸出前 1500 字：" + output[:1500].replace("\n", " "))
         return 1
 
     allowed = commentable_lines(diff)
