@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 
 MAX_DIFF_CHARS = 120_000
-MAX_OUTPUT_TOKENS = 4_000
+MAX_OUTPUT_TOKENS = 8_000
 
 # 中轉站前面掛了 Cloudflare：預設的 Python-urllib UA 會被它的 browser-integrity 檢查擋成
 # 403 error code 1010（本機用 curl 打得到，是因為 curl 的 UA 被允許）。這裡固定用一般瀏覽器 UA。
@@ -26,12 +26,15 @@ DEFAULT_USER_AGENT = (
     "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 )
 
-PROMPT = '''你是這個倉庫的程式碼審查者。以下是某個 PR 的 diff。
+PROMPT = '''你是程式碼審查者。以下是某個 PR 的 diff。
 
-只回報真正的問題：正確性、邊界條件、資源洩漏、時序錯誤、專案慣例違反。
-不要列格式建議、不要讚美、不要寫總結。
-每則意見一行，格式：`檔案:行號` — 問題是什麼、為什麼會壞、怎麼修。
-沒有問題就只回覆「沒有發現問題」。用繁體中文。
+規則：
+- 直接輸出最終審查意見。**不要輸出分析過程、不要輸出思考步驟、不要用英文。**
+  （中轉的模型會把推理寫進 thinking block；只要照這裡的規則，text 就會是乾淨的結果。）
+- 每則意見一行：`檔案:行號` — 問題、為什麼會壞、怎麼修。
+- 只報真正的問題：正確性、邊界條件、資源洩漏、時序錯誤、專案慣例違反。
+  不要列格式建議、不要讚美、不要寫總結。
+- 沒有問題就只輸出：沒有發現問題
 
 diff：
 {diff}'''
