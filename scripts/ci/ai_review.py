@@ -965,12 +965,23 @@ def run_multiturn(base: str, key: str, model: str, diff: str, knowledge: str,
 
     fixed_file = FILE_PROMPT.replace("@@KNOWLEDGE@@", knowledge)
 
+    root = pathlib.Path.cwd().resolve()
+
     def review_one(path: str) -> tuple[str, list[dict], str, bool]:
         file_diff = parts.get(path, "")
+        # diff 的路徑來自 PR，只接受解析後仍在工作區內的檔案（與 load_context 一致）。
+        content = ""
         try:
-            content = pathlib.Path(path).read_text(encoding="utf-8", errors="replace")[:MAX_FILE_CHARS]
-        except OSError:
-            content = ""
+            candidate = (root / path).resolve()
+        except (OSError, ValueError):
+            candidate = None
+        if candidate is not None and root in candidate.parents:
+            try:
+                content = candidate.read_text(encoding="utf-8", errors="replace")[:MAX_FILE_CHARS]
+            except OSError:
+                content = ""
+        else:
+            print(f"::warning::跳過工作區外的路徑：{path}", flush=True)
         variable = f"\n\n檔案：{path}\n\n完整內容：\n{content}\n\n該檔 diff：\n{file_diff}"
         try:
             out, think = call_relay(base, key, model, fixed_file, variable)
