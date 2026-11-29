@@ -19,6 +19,13 @@ import urllib.request
 MAX_DIFF_CHARS = 120_000
 MAX_OUTPUT_TOKENS = 4_000
 
+# 中轉站前面掛了 Cloudflare：預設的 Python-urllib UA 會被它的 browser-integrity 檢查擋成
+# 403 error code 1010（本機用 curl 打得到，是因為 curl 的 UA 被允許）。這裡固定用一般瀏覽器 UA。
+DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+)
+
 PROMPT = '''你是這個倉庫的程式碼審查者。以下是某個 PR 的 diff。
 
 只回報真正的問題：正確性、邊界條件、資源洩漏、時序錯誤、專案慣例違反。
@@ -48,6 +55,7 @@ def call_relay(base: str, key: str, model: str, diff: str) -> str:
             "x-api-key": key,
             "anthropic-version": "2023-06-01",
             "content-type": "application/json",
+            "user-agent": os.environ.get("AI_RELAY_USER_AGENT", DEFAULT_USER_AGENT),
         },
         method="POST",
     )
