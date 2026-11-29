@@ -18,6 +18,10 @@ summary_only_paths = [
 # 額外跑一輪安全專項審查（secrets、注入、路徑穿越、反序列化、權限提升）。
 security_scan = true
 
+# 是否貼一則「正在審查」的留言（完成後原地更新）。預設關閉：
+# 審查結果寫在 PR 描述，不需要額外留言佔版面。
+progress_comment = false
+
 # 依變更路徑自動加的 PR 標籤。
 [labels]
 "platforms/fabric/" = "platform/fabric"

@@ -69,6 +69,16 @@ jobs:
         # 那樣 job log 就只看得到一行指令。加 -u 才會逐步顯示進度。
         run: python -u "$RUNNER_TEMP/ai_review.py"
 
+      # 每輪的意見數、耗時、影響範圍，累積起來可以算誤報率與調整 prompt。
+      - name: 上傳審查統計
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ai-review-stats
+          path: review-stats.json
+          retention-days: 30
+          if-no-files-found: ignore
+
   chat:
     name: 對話回覆
     # 只處理 PR 上的留言，且必須提到 @ai-review。

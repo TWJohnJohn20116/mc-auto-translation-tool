@@ -106,6 +106,35 @@ class AiReviewTest(unittest.TestCase):
         self.assertIn("issue_comment", workflow)
         self.assertIn("對話回覆", workflow)
 
+    def test_rule_based_analyses_exist(self):
+        # 影響分析、版本一致性、破壞性變更、大小、歷史都是規則判定，不靠模型。
+        text = SCRIPT.read_text(encoding="utf-8")
+        for name in ("load_platform_map", "impact_analysis", "version_consistency",
+                     "breaking_changes", "size_warning", "file_history"):
+            with self.subTest(name=name):
+                self.assertIn(name, text)
+
+    def test_findings_have_category(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("CATEGORY_LABELS", text)
+        self.assertIn('"category"', text)
+
+    def test_only_new_findings_are_listed_first(self):
+        # 舊意見收進 details，避免同一批每輪重複佔版面。
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("carried", text)
+
+    def test_progress_and_stats_are_wired(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("post_progress", text)
+        self.assertIn("review-stats.json", text)
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("upload-artifact", workflow)
+
+    def test_create_issue_command(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("create-issue", text)
+
     def test_workflow_runs_script_from_base_branch(self):
         # PR 分支的腳本拿不到 secret：必須從 base 分支取。
         text = WORKFLOW.read_text(encoding="utf-8")
