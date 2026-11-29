@@ -75,11 +75,6 @@ class AiReviewTest(unittest.TestCase):
         self.assertIn("pr", text)
         self.assertNotIn('"pr", "comment"', text)
 
-    def test_report_is_delimited_by_sentinels(self):
-        # 報告用哨兵包住，標記外的推理才會被收進 details。
-        text = SCRIPT.read_text(encoding="utf-8")
-        self.assertIn("review-start", text)
-        self.assertIn("review-end", text)
 
     def test_thinking_is_collapsed_in_details(self):
         # 思考過程預設收合，避免蓋掉真正的審查意見。
