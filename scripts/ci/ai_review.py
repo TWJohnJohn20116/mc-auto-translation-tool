@@ -54,6 +54,10 @@ PROMPT = '''你是程式碼審查者。以下是某個 PR 的 diff。
 diff：
 {diff}'''
 
+# PR 描述裡的審查區塊用這兩個標記界定，每次取代上一次的內容，不會愈積愈長。
+BODY_START = "<!-- ai-review:start -->"
+BODY_END = "<!-- ai-review:end -->"
+
 # 報告用哨兵標記包住：中間可以放表格與排版，標記外的推理一律收進 details。
 REPORT_RE = re.compile(r"<!--\s*review-start\s*-->(.*?)<!--\s*review-end\s*-->", re.DOTALL)
 # 模型沒遵守標記時的退路：抽「檔案:行號」開頭的行。
@@ -126,6 +130,15 @@ def extract_report(text: str) -> tuple[str, str]:
     return "", text
 
 
+def update_pr_body(number: str, section: str) -> None:
+    """把審查結果附加到 PR 描述最下面，並取代上一次的區塊。"""
+    body = run(["gh", "pr", "view", number, "--json", "body", "--jq", ".body"])
+    pattern = re.compile(re.escape(BODY_START) + r".*?" + re.escape(BODY_END), re.DOTALL)
+    cleaned = pattern.sub("", body).rstrip()
+    merged = f"{cleaned}\n\n{BODY_START}\n{section}\n{BODY_END}\n"
+    subprocess.run(["gh", "pr", "edit", number, "--body-file", "-"], input=merged, text=True, check=True)
+
+
 def main() -> int:
     key = os.environ.get("AI_RELAY_KEY", "").strip()
     base = os.environ.get("AI_RELAY_BASE", "").strip()
@@ -156,15 +169,14 @@ def main() -> int:
     if not findings:
         findings = "（模型的輸出沒有 `review-start` 標記，也未符合 `檔案:行號` 格式，原始內容收在下方）"
 
-    note = "<!-- ai-relay-review -->\n\n"
-    note += f"### AI 審查（{model}）\n\n{findings}\n"
+    section = f"### AI 審查（{model}）\n\n{findings}\n"
     detail = "\n\n".join(part for part in (noise, thinking) if part)
     if detail:
         # 推理過程預設收合：它可能很長，展開會蓋掉真正的意見。
-        note += "\n<details>\n<summary>模型的思考過程與原始輸出</summary>\n\n" + detail + "\n\n</details>\n"
+        section += "\n<details>\n<summary>模型的思考過程與原始輸出</summary>\n\n" + detail + "\n\n</details>\n"
 
-    subprocess.run(["gh", "pr", "comment", number, "--body-file", "-"], input=note, text=True, check=True)
-    print("已張貼審查留言")
+    update_pr_body(number, section)
+    print("已更新 PR 描述")
     return 0
 
 

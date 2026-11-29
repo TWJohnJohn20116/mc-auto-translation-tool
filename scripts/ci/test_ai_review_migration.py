@@ -38,6 +38,13 @@ class AiReviewTest(unittest.TestCase):
         text = WORKFLOW.read_text(encoding="utf-8")
         self.assertRegex(text, re.compile(r"^    name: AI 審查$", re.MULTILINE))
 
+    def test_result_goes_into_pr_body_not_a_new_comment(self):
+        # 審查結果寫回 PR 描述（用標記取代舊區塊），不發新留言。
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("ai-review:start", text)
+        self.assertIn("pr", text)
+        self.assertNotIn('"pr", "comment"', text)
+
     def test_report_is_delimited_by_sentinels(self):
         # 報告用哨兵包住，標記外的推理才會被收進 details。
         text = SCRIPT.read_text(encoding="utf-8")
