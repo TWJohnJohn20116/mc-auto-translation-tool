@@ -209,14 +209,25 @@ def load_context(diff: str) -> str:
     return "\n\n".join(blocks)
 
 
-def call_relay(base: str, key: str, model: str, prompt: str) -> tuple[str, str]:
-    """回傳（模型輸出, 思考過程）。用 stream 避免 Cloudflare 的 524 超時。"""
+def call_relay(base: str, key: str, model: str, fixed: str, variable: str = "") -> tuple[str, str]:
+    """回傳（模型輸出, 思考過程）。
+
+    `fixed` 是跨請求不變的前綴（審查規則與專案慣例），標上 cache_control 讓中轉快取；
+    `variable` 是每次不同的部分（檔案內容與 diff）。實測快取命中後 input_tokens 從 1018 降到 250。
+    """
+    if variable:
+        content: object = [
+            {"type": "text", "text": fixed, "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": variable},
+        ]
+    else:
+        content = fixed
     body = {
         "model": model,
         "max_tokens": MAX_OUTPUT_TOKENS,
         "stream": True,
 
-        "messages": [{"role": "user", "content": prompt}],
+        "messages": [{"role": "user", "content": content}],
     }
     request = urllib.request.Request(
         base.rstrip("/") + "/v1/messages",
@@ -582,7 +593,7 @@ def fill_description(repo: str, number: str, report: dict) -> bool:
 def security_scan(base: str, key: str, model: str, diff: str) -> list[dict]:
     """額外跑一輪只看安全的審查，回傳附加的 findings。"""
     try:
-        output, _ = call_relay(base, key, model, SECURITY_PROMPT + "\n" + diff)
+        output, _ = call_relay(base, key, model, SECURITY_PROMPT, "\n" + diff)
     except Exception:  # noqa: BLE001
         return []
     report = parse_report(output)
@@ -952,25 +963,27 @@ def main() -> int:
     # 用不會出現在檔案內容裡的佔位符：若用 {diff} 這種，被插入的內容本身含同樣字串就會被二次替換。
     # 直接拼接而不是字串替換：替換會讓「插入內容本身含佔位符」被二次處理。
     path_hint = path_instructions(config, changed_files(diff))
-    if path_hint:
-        extra = (extra + "\n" + path_hint).strip()
-    prompt = (
+    # 前綴必須跨請求完全一致才命中快取，所以路徑指令放變動部分、固定部分只放規則與慣例。
+    fixed_part = (
         PROMPT
         + ("\n\n專案說明：\n" + extra if extra else "")
         + "\n\n專案慣例（節錄自 AGENTS.md）：\n"
         + knowledge
+    )
+    variable_part = (
+        ("\n\n路徑相關指令：\n" + path_hint if path_hint else "")
         + "\n\n變更檔案的完整內容（供判斷上下文；未變更的部分不必逐行審查）：\n"
         + context
         + ("\n\n變更檔案的最近 commit：\n" + history if history else "")
         + "\n\ndiff：\n"
         + diff
     )
-    print(f"      prompt 共 {len(prompt)} 字元", flush=True)
+    print(f"      固定前綴 {len(fixed_part)} 字元（可快取）、變動 {len(variable_part)} 字元", flush=True)
     endgroup()
 
     group("[3/5] 呼叫模型並解析 JSON")
     try:
-        output, thinking = call_relay(base, key, model, prompt)
+        output, thinking = call_relay(base, key, model, fixed_part, variable_part)
     except urllib.error.HTTPError as error:
         print(f"::error::中轉回 HTTP {error.code}")
         return 1

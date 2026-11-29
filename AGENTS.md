@@ -487,6 +487,10 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
 - **base 分支沒有腳本時跳過審查**：首次導入時 main 還沒有 `scripts/ci/ai_review.py`，
   workflow 印 warning 後**跳過**，**不要** fallback 到 PR 分支的版本——那等於讓 PR 提供
   要執行的程式碼，能偷 secret。合併後 main 有了腳本，之後的 PR 才會真的被審。
+- **prompt 分成固定前綴與變動部分**（2026-11-29）：`call_relay(base, key, model, fixed, variable)`，
+  `fixed`（審查規則＋AGENTS.md 慣例）標 `cache_control: ephemeral` 讓中轉快取，
+  `variable`（檔案內容＋diff）每次不同。實測命中後 `input_tokens` 從 1018 降到 250。
+  **前綴必須跨請求完全一致**才命中：動態內容（`path_instructions`、檔案內容）一律放變動部分。
 - **錯誤訊息只印型別、不印 URL**：urllib 的例外字串帶完整端點，而 log 是公開的。
 - **改審查邏輯或 prompt 只改 `scripts/ci/ai_review.py`**，不要回到「workflow 裡塞一長串 bash」。
 - 驗證端點與模型：在本機用環境變數跑
