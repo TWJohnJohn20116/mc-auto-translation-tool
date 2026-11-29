@@ -22,6 +22,11 @@ security_scan = true
 # 審查結果寫在 PR 描述，不需要額外留言佔版面。
 progress_comment = false
 
+# 逐檔審查的並行數與每批檔案數。並行太高可能撞中轉限流；
+# 檔案數超過 batch_size 會分批跑，不會像之前那樣靜默丟掉。
+max_workers = 4
+batch_size = 8
+
 # 附加到 prompt 的專案說明。
 # 注意：TOML 的純量鍵必須放在所有 [表格] 之前，否則會被解析成該表格的成員。
 extra_instructions = """

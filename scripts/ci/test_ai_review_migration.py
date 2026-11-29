@@ -221,6 +221,22 @@ class AiReviewTest(unittest.TestCase):
         self.assertIn("+y", parts["a.py"])
         self.assertNotIn("+q", parts["a.py"])
 
+    def test_multiturn_batches_and_reports_failures(self):
+        # 超過上限要分批、失敗要回報，不能靜默丟棄。
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("batch_size", text)
+        self.assertIn("failed", text)
+        self.assertIn("added_lines", text)
+        self.assertIn("contract_scan", text)
+        cfg = (ROOT / ".ai-review.toml").read_text(encoding="utf-8")
+        self.assertIn("max_workers", cfg)
+        self.assertIn("batch_size", cfg)
+
+    def test_added_lines_counts_only_additions(self):
+        module = self._load_script()
+        part = "+++ b/a.py\n@@ -1 +1 @@\n-x\n+y\n+x\n context\n"
+        self.assertEqual(module.added_lines(part), 2)
+
     def test_workflow_runs_script_from_base_branch(self):
         # PR 分支的腳本拿不到 secret：必須從 base 分支取。
         text = WORKFLOW.read_text(encoding="utf-8")

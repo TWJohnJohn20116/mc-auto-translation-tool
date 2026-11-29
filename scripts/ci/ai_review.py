@@ -383,6 +383,36 @@ def is_ignored(item: dict, ignored: set[str]) -> bool:
 
 SEVERITY_ORDER = {"高": 3, "中": 2, "低": 1}
 
+# 被刪除的 public／protected 方法簽名。
+SIGNATURE_RE = re.compile(r"^-\s*(?:public|protected)\s+(?:static\s+)?(?:final\s+)?[\w<>\[\], .]+\s+(\w+)\s*\(")
+
+
+def contract_scan(diff: str) -> list[str]:
+    """被刪除的方法簽名、但 repo 其他檔案還在呼叫 → 可能是漏改的呼叫端。"""
+    hits: list[str] = []
+    checked = 0
+    for line in diff.splitlines():
+        if line.startswith("---"):
+            continue
+        match = SIGNATURE_RE.match(line)
+        if not match:
+            continue
+        checked += 1
+        if checked > 20:
+            break
+        name = match.group(1)
+        try:
+            found = subprocess.run(
+                ["grep", "-rln", f"{name}(", "--include=*.java", "."],
+                capture_output=True, text=True, timeout=20,
+            ).stdout.strip()
+        except (subprocess.SubprocessError, OSError):
+            continue
+        callers = [item for item in found.splitlines() if item.strip()]
+        if len(callers) > 1:
+            hits.append(f"`{name}()`：仍有 {len(callers)} 個檔案引用")
+    return sorted(set(hits))[:10]
+
 
 def grade(findings: list[dict]) -> str:
     """A（無問題）到 D（多個高嚴重度）。"""
@@ -516,6 +546,17 @@ def render_summary(report: dict, findings: list[dict], resolved: list[dict],
         lines += ["", "### 相依性版本變更", "| 項目 |", "| --- |"]
         for dep in deps:
             lines.append(f"| {dep} |")
+    contracts = extras.get("contracts") or []
+    if contracts:
+        lines += ["", "### 可能的漏改呼叫端", "| 簽名 |", "| --- |"]
+        for item in contracts:
+            lines.append(f"| {item} |")
+    failed = extras.get("failed") or []
+    if failed:
+        lines += ["", "### 未完成審查的檔案", "| 檔案 |", "| --- |"]
+        for path in failed:
+            lines.append(f"| `{path}` |")
+        lines += ["", "> 這些檔案呼叫失敗或輸出格式錯誤，**不代表沒有問題**。"]
     title = str(report.get("title_suggestion", "")).strip()
     if title:
         lines += ["", "### 建議的 PR 標題", f"`{title}`"]
@@ -897,29 +938,34 @@ def split_diff_by_file(diff: str) -> dict[str, str]:
     return parts
 
 
-def run_multiturn(base: str, key: str, model: str, diff: str, knowledge: str) -> tuple[dict, list[dict], str]:
-    """多輪審查：先整體規劃，再逐檔深入（並行），最後合併。
+def added_lines(part: str) -> int:
+    """該檔在 diff 中的新增行數，用來排序重要性。"""
+    return sum(1 for line in part.splitlines() if line.startswith("+") and not line.startswith("+++"))
 
-    單次大呼叫的問題是上下文太大、模型思考失控把輸出配額吃光；拆成多輪後每輪輸入都小，
-    而且逐檔那幾輪的固定前綴完全相同，能連續命中快取。
+
+def run_multiturn(base: str, key: str, model: str, diff: str, knowledge: str,
+                  max_workers: int = 4, batch_size: int = 8) -> tuple[dict, list[dict], str, list[str]]:
+    """多輪審查：先規劃，再逐檔分批並行，最後合併去重。
+
+    回傳 (plan, findings, thinking, failed_files)。
     """
     plan_output, plan_thinking = call_relay(base, key, model, PLAN_PROMPT, "\n\ndiff：\n" + diff)
     plan = parse_report(plan_output) or {}
     print(f"      規劃階段：輸出 {len(plan_output)} 字元（思考 {len(plan_thinking)} 字元）", flush=True)
 
     parts = split_diff_by_file(diff)
-    focus = plan.get("focus") or []
-    targets = [str(entry.get("file")) for entry in focus if isinstance(entry, dict) and entry.get("file")]
-    # 模型沒指定就自己挑：最多 8 個，避免呼叫次數失控。
-    if not targets:
-        targets = list(parts)[:8]
-    else:
-        targets = targets[:8]
-    print(f"      逐檔審查：{len(targets)} 個檔案", flush=True)
+    focus = [str(entry.get("file")) for entry in (plan.get("focus") or [])
+             if isinstance(entry, dict) and entry.get("file")]
+    candidates = [path for path in (focus or list(parts)) if path in parts]
+    # 按新增行數排序：重要的先審，避免被批次順序擠掉。
+    ordered = sorted(set(candidates), key=lambda path: -added_lines(parts[path]))
+    if not ordered:
+        ordered = sorted(parts, key=lambda path: -added_lines(parts[path]))
+    print(f"      逐檔審查：{len(ordered)} 個檔案（每批 {batch_size}、並行 {max_workers}）", flush=True)
 
     fixed_file = FILE_PROMPT.replace("@@KNOWLEDGE@@", knowledge)
 
-    def review_one(path: str) -> tuple[list[dict], str]:
+    def review_one(path: str) -> tuple[str, list[dict], str, bool]:
         file_diff = parts.get(path, "")
         try:
             content = pathlib.Path(path).read_text(encoding="utf-8", errors="replace")[:MAX_FILE_CHARS]
@@ -929,21 +975,43 @@ def run_multiturn(base: str, key: str, model: str, diff: str, knowledge: str) ->
         try:
             out, think = call_relay(base, key, model, fixed_file, variable)
         except Exception:  # noqa: BLE001
-            return [], ""
-        parsed = parse_report(out) or {}
-        items = [entry for entry in parsed.get("findings", []) if isinstance(entry, dict)]
+            print(f"      {path}：呼叫失敗", flush=True)
+            return path, [], "", False
+        parsed = parse_report(out)
+        if parsed is None:
+            print(f"      {path}：輸出不是 JSON", flush=True)
+            return path, [], "", False
+        items = [item for item in parsed.get("findings", []) if isinstance(item, dict)]
         print(f"      {path}：{len(items)} 則意見", flush=True)
-        return items, think
+        return path, items, think, True
 
     findings: list[dict] = []
     thoughts: list[str] = [plan_thinking]
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        for items, think in pool.map(review_one, targets):
-            findings.extend(items)
-            if think:
-                thoughts.append(think)
+    failed: list[str] = []
+    for start in range(0, len(ordered), batch_size):
+        batch = ordered[start:start + batch_size]
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            for path, items, think, ok in pool.map(review_one, batch):
+                if not ok:
+                    failed.append(path)
+                    continue
+                findings.extend(items)
+                if think:
+                    thoughts.append(f"{path}：{think[:500]}")
 
-    return plan, findings, "\n\n".join(thoughts)
+    unique: list[dict] = []
+    seen: set[str] = set()
+    for item in findings:
+        key = f"{item.get('file')}:{item.get('line')}:{str(item.get('problem', ''))[:30]}"
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(item)
+
+    if failed:
+        print(f"::warning::{len(failed)} 個檔案審查失敗：{'、'.join(failed[:5])}", flush=True)
+
+    return plan, unique, "\n\n".join(filter(None, thoughts)), failed
 
 
 def build_section(model: str, summary_md: str, findings: int, resolved: int, thinking: str) -> str:
@@ -1050,6 +1118,8 @@ def main() -> int:
     extra = str(config.get("extra_instructions", "")).strip()
     threshold = str(config.get("severity_threshold", "中"))
     summary_paths = tuple(config.get("summary_only_paths") or SUMMARY_ONLY_PATHS)
+    max_workers = int(config.get("max_workers", 4))
+    batch_size = int(config.get("batch_size", 8))
 
     if has_label(repo, number, "ai-review:paused"):
         print("已暫停（ai-review:paused），跳過審查")
@@ -1104,8 +1174,11 @@ def main() -> int:
     report: dict = {}
     multi_findings: list[dict] = []
     thinking = ""
+    failed_files: list[str] = []
     try:
-        report, multi_findings, thinking = run_multiturn(base, key, model, diff, knowledge)
+        report, multi_findings, thinking, failed_files = run_multiturn(
+            base, key, model, diff, knowledge, max_workers, batch_size
+        )
     except Exception as error:  # noqa: BLE001
         print(f"::warning::多輪審查失敗（{type(error).__name__}），改用單次呼叫", flush=True)
 
@@ -1126,6 +1199,8 @@ def main() -> int:
     report.setdefault("findings", [])
     report["findings"] = multi_findings
     print(f"[3/5] 共 {len(multi_findings)} 則意見、思考 {len(thinking)} 字元", flush=True)
+    if failed_files:
+        print(f"::warning::未審到的檔案：{'、'.join(failed_files[:8])}", flush=True)
     if fill_description(repo, number, report):
         print("      PR 描述原本過短，已補上摘要骨架", flush=True)
 
@@ -1234,6 +1309,8 @@ def main() -> int:
         "size": size_warning(diff),
         "dependencies": dependency_changes(diff),
         "grade": grade(findings),
+        "failed": failed_files,
+        "contracts": contract_scan(diff),
     }
     summary_md = build_section(
         model,
