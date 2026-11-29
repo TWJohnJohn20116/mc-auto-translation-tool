@@ -470,12 +470,13 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
   `scripts/ci/test_ai_review_migration.py` 會擋 sk- 形式與 https://api.* 位址出現在 workflow／腳本裡。
   要換端點就改 secret，不要改檔案。
 - **`AI 審查` 是分支保護的必要檢查**：它紅了就不能合併。因此**不要**給這個 workflow 加
-  `paths`／`paths-ignore`——檢查沒出現，PR 會永遠卡在 waiting。草稿用 job 層 if 排除是刻意的：
-  草稿不能合併，沒有擋的意義，也省 token。
+  `paths`／`paths-ignore`——檢查沒出現，PR 會永遠卡在 waiting。草稿也照樣審（沒有 job 層 if）：
+  草稿轉正式時不會補跑，漏審反而更麻煩。
 - **fork PR 不審查**：fork 拿不到 repo secret，腳本印 warning 後 exit 0。這是刻意取捨——fork PR
   本來就不會自動合併。
-- **成本控制**：`scripts/ci/ai_review.py` 的 `MAX_DIFF_CHARS` 截斷過大的 diff 並在留言註明「只審
-  前段」；`MAX_OUTPUT_TOKENS` 限制回覆長度。要調成本就改這兩個常數。
+- **不做成本控制**（2026-11-29 依維護者要求）：diff 不截斷、`MAX_OUTPUT_TOKENS` 拉到 32000、
+  同一個 PR 的每次 push 都完整審查（沒有 concurrency 取消）、草稿也審。代價是 token 用量隨 PR
+  大小與推送次數線性成長——要省就自己控制推送頻率，**不要**回來加 diff 上限或 draft 跳過。
 - **錯誤訊息只印型別、不印 URL**：urllib 的例外字串帶完整端點，而 log 是公開的。
 - **改審查邏輯或 prompt 只改 `scripts/ci/ai_review.py`**，不要回到「workflow 裡塞一長串 bash」。
 - 驗證端點與模型：在本機用環境變數跑

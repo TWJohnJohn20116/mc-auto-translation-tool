@@ -16,8 +16,9 @@ import sys
 import urllib.error
 import urllib.request
 
-MAX_DIFF_CHARS = 120_000
-MAX_OUTPUT_TOKENS = 8_000
+# 不設 diff 上限、輸出上限拉到模型允許的範圍：維護者明確要求不做成本控制。
+# 代價是 token 用量隨 PR 大小線性成長。
+MAX_OUTPUT_TOKENS = 32_000
 
 # 中轉站前面掛了 Cloudflare：預設的 Python-urllib UA 會被它的 browser-integrity 檢查擋成
 # 403 error code 1010（本機用 curl 打得到，是因為 curl 的 UA 被允許）。這裡固定用一般瀏覽器 UA。
@@ -85,9 +86,6 @@ def main() -> int:
         print("diff 是空的，跳過")
         return 0
 
-    truncated = len(diff) > MAX_DIFF_CHARS
-    if truncated:
-        diff = diff[:MAX_DIFF_CHARS]
 
     try:
         review = call_relay(base, key, model, diff)
@@ -106,8 +104,6 @@ def main() -> int:
 
     note = "<!-- ai-relay-review -->\n\n"
     note += f"### AI 審查（{model}）\n\n{review}\n"
-    if truncated:
-        note += f"\n> diff 超過 {MAX_DIFF_CHARS} 字元，只審了前段。\n"
 
     subprocess.run(["gh", "pr", "comment", number, "--body-file", "-"], input=note, text=True, check=True)
     print("已張貼審查留言")

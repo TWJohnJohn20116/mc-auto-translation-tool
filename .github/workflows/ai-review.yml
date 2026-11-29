@@ -15,15 +15,11 @@ permissions:
   contents: read
   pull-requests: write
 
-concurrency:
-  group: ai-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 
 jobs:
   review:
     name: AI 審查
-    # 草稿不審：draft PR 不能合併，沒有擋合併的意義，也省 token。
-    if: github.event.pull_request.draft == false
+    # 草稿也審：不做成本控制，且草稿轉正式時不會補跑，漏審反而麻煩。
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

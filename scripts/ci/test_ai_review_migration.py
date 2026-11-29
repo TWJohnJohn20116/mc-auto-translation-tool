@@ -43,10 +43,10 @@ class AiReviewTest(unittest.TestCase):
         self.assertIn("/v1/messages", text)
         self.assertIn("anthropic-version", text)
 
-    def test_script_bounds_the_diff(self):
-        # 沒有上限的話，一個大 PR 就能把 token 預算吃光。
+    def test_script_does_not_truncate_the_diff(self):
+        # 維護者明確要求不做成本控制：diff 不截斷，避免大 PR 只審到前段。
         text = SCRIPT.read_text(encoding="utf-8")
-        self.assertRegex(text, r"MAX_DIFF_CHARS\s*=\s*\d[\d_]*")
+        self.assertNotIn("MAX_DIFF_CHARS", text)
 
     def test_coderabbit_config_is_gone(self):
         self.assertFalse((ROOT / ".coderabbit.yaml").exists(), "CodeRabbit 不支援 BYOK，已改用自架")
