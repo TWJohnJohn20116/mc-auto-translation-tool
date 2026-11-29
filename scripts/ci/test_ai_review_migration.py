@@ -71,6 +71,41 @@ class AiReviewTest(unittest.TestCase):
         script = ROOT / "scripts" / "ci" / "ci_failure_analysis.py"
         self.assertTrue(script.exists())
 
+    def test_project_config_files_exist(self):
+        # 審查設定與 ignore 清單獨立於 AGENTS.md，PR 可改但會從 base 讀。
+        self.assertTrue((ROOT / ".ai-review.toml").exists())
+        self.assertTrue((ROOT / ".ai-reviewignore").exists())
+
+    def test_script_reads_project_config(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("load_config", text)
+        self.assertIn("load_ignore", text)
+        self.assertIn("tomllib", text)
+
+    def test_walkthrough_effort_and_tests_are_rendered(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("walkthrough", text)
+        self.assertIn("effort", text)
+        self.assertIn("suggested_tests", text)
+
+    def test_labels_and_commit_convention(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("apply_labels", text)
+        self.assertIn("check_commits", text)
+        self.assertIn("CONVENTIONAL_RE", text)
+
+    def test_security_scan_exists(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("security_scan", text)
+        self.assertIn("SECURITY_PROMPT", text)
+
+    def test_chat_mode_is_wired(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("chat_main", text)
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("issue_comment", workflow)
+        self.assertIn("對話回覆", workflow)
+
     def test_workflow_runs_script_from_base_branch(self):
         # PR 分支的腳本拿不到 secret：必須從 base 分支取。
         text = WORKFLOW.read_text(encoding="utf-8")
@@ -81,8 +116,7 @@ class AiReviewTest(unittest.TestCase):
         # 審查結果寫回 PR 描述（用標記取代舊區塊），不發新留言。
         text = SCRIPT.read_text(encoding="utf-8")
         self.assertIn("ai-review:start", text)
-        self.assertIn("pr", text)
-        self.assertNotIn('"pr", "comment"', text)
+        self.assertIn("update_pr_body", text)
 
 
     def _load_script(self):

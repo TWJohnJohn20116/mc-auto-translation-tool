@@ -10,10 +10,15 @@ name: AI 程式審查
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  # 對話追問：維護者在 PR 留言提到 @ai-review 時回答（只處理 PR，不處理 issue）。
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: read
   pull-requests: write
+  # 自動標籤需要寫 issue 權限。
+  issues: write
 
 
 jobs:
@@ -63,3 +68,35 @@ jobs:
         # -u：Python 的 stdout 預設是 block-buffered，CI 裡要等緩衝滿或程式結束才送出，
         # 那樣 job log 就只看得到一行指令。加 -u 才會逐步顯示進度。
         run: python -u "$RUNNER_TEMP/ai_review.py"
+
+  chat:
+    name: 對話回覆
+    # 只處理 PR 上的留言，且必須提到 @ai-review。
+    if: |
+      github.event_name == 'issue_comment'
+      && github.event.issue.pull_request
+      && contains(github.event.comment.body, '@ai-review')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # 直接 checkout 預設分支：對話模式只需要腳本，不需要 PR 的程式碼。
+      - name: 取出原始碼
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: 設定 Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: 回答追問
+        env:
+          AI_RELAY_BASE: ${{ secrets.AI_RELAY_BASE }}
+          AI_RELAY_KEY: ${{ secrets.AI_RELAY_KEY }}
+          AI_RELAY_MODEL: deepseek-v4.1-flash
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python -u scripts/ci/ai_review.py chat

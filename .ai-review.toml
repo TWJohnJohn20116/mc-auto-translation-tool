@@ -1,0 +1,38 @@
+# AI 審查的專案設定。
+#
+# 與 AGENTS.md 分開：那份是給 coding agent 的規則，這份只給審查機器人。
+# 用 TOML 是因為 Python 3.12 內建 tomllib，CI 不需要額外安裝套件。
+
+# 低於此嚴重度只放摘要表，不貼行內。可選：高 / 中 / 低
+severity_threshold = "中"
+
+# 只做摘要、不逐行報意見的路徑前綴。
+summary_only_paths = [
+  "docs/",
+  "downloads/",
+  "README.md",
+  "CHANGELOG.md",
+  ".github/ISSUE_TEMPLATE/",
+]
+
+# 額外跑一輪安全專項審查（secrets、注入、路徑穿越、反序列化、權限提升）。
+security_scan = true
+
+# 依變更路徑自動加的 PR 標籤。
+[labels]
+"platforms/fabric/" = "platform/fabric"
+"platforms/forge/" = "platform/forge"
+"platforms/neoforge/" = "platform/neoforge"
+"translator-core/" = "core"
+".github/" = "ci"
+"scripts/" = "ci"
+"website/" = "website"
+"docs/" = "docs"
+
+# 附加到 prompt 的專案說明。
+extra_instructions = """
+這是 Minecraft 模組，同一份程式碼以 srcDir 掛進數十個平台目標。
+審查時注意：共用常量（LogMessages／UiTextKeys／UiLimits）不要重複定義；
+內容面開關的唯一判定點是 config.allows(TextKind)，runtime 不要重複判斷；
+platforms/*/versions/ 目錄在建置時才建立，不在版控裡，不要回報它不存在。
+"""

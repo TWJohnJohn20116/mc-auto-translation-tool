@@ -8,12 +8,14 @@
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import pathlib
 import re
 import subprocess
 import sys
+import tomllib
 import urllib.error
 import urllib.request
 
@@ -46,10 +48,22 @@ PROMPT = '''你是這個倉庫的程式碼審查者。以下是某個 PR 的 dif
 {
   "summary": "一兩句話說明這個 PR 做了什麼",
   "risk": "一兩句話說明主要風險，沒有就寫「無」",
+  "effort": 3,
+  "minutes": 20,
+  "walkthrough": [
+    {"file": "相對路徑", "summary": "這個檔案改了什麼，一句話"}
+  ],
   "findings": [
     {"file": "相對路徑", "line": 123, "severity": "高", "problem": "問題", "fix": "怎麼修"}
-  ]
+  ],
+  "suggested_tests": ["具體的測試案例；沒有就空陣列"]
 }
+
+欄位說明：
+- `effort` 是 1 到 5 的整數（1 很簡單、5 很複雜）。
+- `minutes` 是估計的審查時間（整數，分鐘）。
+- `walkthrough` 逐檔說明變更，每個變更檔案一項；只寫「改了什麼」，不要評價。
+- `suggested_tests` 只在變更涉及邏輯但沒有對應測試時提出；沒有就空陣列。
 
 規則：
 - `line` 必須是**新檔案**的行號（diff 中 + 那一側），指到真正有問題的那一行。
@@ -66,6 +80,48 @@ PROMPT = '''你是這個倉庫的程式碼審查者。以下是某個 PR 的 dif
 def run(cmd: list[str], **kwargs) -> str:
     result = subprocess.run(cmd, capture_output=True, text=True, check=True, **kwargs)
     return result.stdout
+
+
+def read_base_file(name: str) -> str:
+    """優先讀 base 分支的檔案：PR 可以改它，不能讓它自己寫規則。"""
+    base_ref = os.environ.get("BASE_REF", "").strip()
+    if base_ref:
+        try:
+            return run(["git", "show", f"origin/{base_ref}:{name}"])
+        except subprocess.CalledProcessError:
+            pass
+    try:
+        return pathlib.Path(name).read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def load_config() -> dict:
+    """讀 .ai-review.toml；壞掉時回空 dict，讓預設值接手。"""
+    text = read_base_file(".ai-review.toml")
+    if not text:
+        return {}
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        print("::warning::.ai-review.toml 解析失敗，使用預設值")
+        return {}
+
+
+def load_ignore() -> list[str]:
+    """讀 .ai-reviewignore（gitignore 語法，只支援 * 與 **）。"""
+    text = read_base_file(".ai-reviewignore")
+    patterns: list[str] = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        patterns.append(line)
+    return patterns
+
+
+def is_ignored_path(path: str, patterns: list[str]) -> bool:
+    return any(fnmatch.fnmatch(path, pattern) for pattern in patterns)
 
 
 def load_knowledge() -> str:
@@ -276,8 +332,16 @@ def is_ignored(item: dict, ignored: set[str]) -> bool:
     return any(token in problem for token in ignored if ":" not in token)
 
 
-def is_summary_only(path: str) -> bool:
-    return any(path.startswith(prefix) or path == prefix for prefix in SUMMARY_ONLY_PATHS)
+SEVERITY_ORDER = {"高": 3, "中": 2, "低": 1}
+
+
+def meets_threshold(severity: str, threshold: str) -> bool:
+    """嚴重度是否達到貼行內的門檻。"""
+    return SEVERITY_ORDER.get(severity, 0) >= SEVERITY_ORDER.get(threshold, 2)
+
+
+def is_summary_only(path: str, paths: tuple[str, ...] = SUMMARY_ONLY_PATHS) -> bool:
+    return any(path.startswith(prefix) or path == prefix for prefix in paths)
 
 
 def load_previous(number: str) -> dict:
@@ -316,6 +380,16 @@ def render_summary(report: dict, findings: list[dict], resolved: list[dict], inl
         f"| 主要風險 | {risk} |",
         f"| 意見 | {len(findings)} 則（行內 {inline_count} 則） |",
     ]
+    effort = report.get("effort")
+    minutes = report.get("minutes")
+    if isinstance(effort, int) and 1 <= effort <= 5:
+        lines.append(f"| 審查工作量 | {effort}/5（約 {minutes if isinstance(minutes, int) else '?'} 分鐘） |")
+    walkthrough = report.get("walkthrough")
+    if isinstance(walkthrough, list) and walkthrough:
+        lines += ["", "### 逐檔說明", "| 檔案 | 變更 |", "| --- | --- |"]
+        for entry in walkthrough:
+            if isinstance(entry, dict) and entry.get("file"):
+                lines.append(f"| `{entry['file']}` | {entry.get('summary', '')} |")
     if findings:
         lines += ["", "### 審查意見", "| 位置 | 嚴重度 | 狀態 | 問題 | 修法 |", "| --- | --- | --- | --- | --- |"]
         for item in findings:
@@ -329,7 +403,104 @@ def render_summary(report: dict, findings: list[dict], resolved: list[dict], inl
         lines += ["", "### 上一輪已解決", "| 位置 | 問題 |", "| --- | --- |"]
         for item in resolved:
             lines.append(f"| `{item['file']}:{item.get('line', '?')}` | {item['problem']} |")
+    tests = report.get("suggested_tests")
+    if isinstance(tests, list) and tests:
+        lines += ["", "### 建議補的測試"]
+        for test in tests:
+            lines.append(f"- {test}")
     return "\n".join(lines)
+
+
+CONVENTIONAL_RE = re.compile(r"^(feat|fix|chore|docs|test|refactor|perf|build|ci)(\([^)]+\))?: .+")
+
+SECURITY_PROMPT = """你是安全審查者。以下是某個 PR 的 diff。
+
+只看安全問題：硬編碼的憑證或金鑰、注入（命令／SQL／模板）、路徑穿越、不安全的反序列化、
+權限提升、未驗證的輸入、競態條件、資訊洩漏（把敏感值寫進 log 或錯誤訊息）。
+不要提一般程式碼風格或可讀性。
+
+只輸出 JSON：
+{"findings": [{"file": "相對路徑", "line": 123, "severity": "高", "problem": "問題", "fix": "修法"}]}
+沒有安全問題時 findings 是空陣列。全部用繁體中文。
+
+diff：
+"""
+
+
+def apply_labels(repo: str, number: str, diff: str, mapping: dict) -> list[str]:
+    """依變更路徑加 PR 標籤。"""
+    if not mapping:
+        return []
+    files = changed_files(diff)
+    labels = sorted({str(label) for prefix, label in mapping.items()
+                     if any(path.startswith(prefix) for path in files)})
+    if not labels:
+        return []
+    args = ["gh", "api", "-X", "POST", f"repos/{repo}/issues/{number}/labels"]
+    for label in labels:
+        args += ["-f", f"labels[]={label}"]
+    try:
+        subprocess.run(args, check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as error:
+        print(f"::warning::加標籤失敗：{(error.stderr or '')[:150]}")
+        return []
+    return labels
+
+
+def check_commits(repo: str, number: str) -> list[str]:
+    """回傳不符合 Conventional Commits 的 commit 標題。"""
+    try:
+        out = run(["gh", "pr", "view", number, "--repo", repo, "--json", "commits"])
+        commits = json.loads(out).get("commits", [])
+    except (subprocess.CalledProcessError, json.JSONDecodeError):
+        return []
+    bad: list[str] = []
+    for commit in commits:
+        title = str(commit.get("messageHeadline", "")).strip()
+        if title and not CONVENTIONAL_RE.match(title):
+            bad.append(title)
+    return bad
+
+
+def fill_description(repo: str, number: str, report: dict) -> bool:
+    """PR 描述幾乎空白時，用摘要補一份骨架；有內容就不動。"""
+    try:
+        body = run(["gh", "pr", "view", number, "--repo", repo, "--json", "body", "--jq", ".body"]).strip()
+    except subprocess.CalledProcessError:
+        return False
+    if len(body) > 80:
+        return False
+    summary = str(report.get("summary", "")).strip()
+    if not summary:
+        return False
+    filled = (
+        f"## 變更\n\n{summary}\n\n"
+        "<sub>由 AI 審查自動補上；原始描述保留在下方。</sub>\n\n"
+        f"<details>\n<summary>原始描述</summary>\n\n{body or '（空白）'}\n\n</details>"
+    )
+    try:
+        subprocess.run(["gh", "pr", "edit", number, "--repo", repo, "--body", filled],
+                       check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError:
+        return False
+    return True
+
+
+def security_scan(base: str, key: str, model: str, diff: str) -> list[dict]:
+    """額外跑一輪只看安全的審查，回傳附加的 findings。"""
+    try:
+        output, _ = call_relay(base, key, model, SECURITY_PROMPT + "\n" + diff)
+    except Exception:  # noqa: BLE001
+        return []
+    report = parse_report(output)
+    if not report:
+        return []
+    extra: list[dict] = []
+    for item in report.get("findings", []):
+        if isinstance(item, dict) and item.get("file"):
+            item["problem"] = "（安全）" + str(item.get("problem", ""))
+            extra.append(item)
+    return extra
 
 
 def build_section(model: str, summary_md: str, findings: int, resolved: int, thinking: str) -> str:
@@ -430,6 +601,12 @@ def main() -> int:
         print("::warning::沒有 AI_RELAY_KEY／AI_RELAY_BASE（fork PR 或未設定），跳過審查")
         return 0
 
+    config = load_config()
+    ignore_patterns = load_ignore()
+    extra = str(config.get("extra_instructions", "")).strip()
+    threshold = str(config.get("severity_threshold", "中"))
+    summary_paths = tuple(config.get("summary_only_paths") or SUMMARY_ONLY_PATHS)
+
     print(f"[1/5] 取得 PR #{number} 的 diff…", flush=True)
     diff = run(["gh", "pr", "diff", number])
     if not diff.strip():
@@ -440,11 +617,15 @@ def main() -> int:
     knowledge = load_knowledge()
     context = load_context(diff)
     print(f"      慣例 {len(knowledge)} 字元、上下文 {len(context)} 字元、diff {len(diff)} 字元", flush=True)
+    labels = apply_labels(repo, number, diff, config.get("labels") or {})
+    if labels:
+        print(f"      加上標籤：{'、'.join(labels)}", flush=True)
 
     # 用不會出現在檔案內容裡的佔位符：若用 {diff} 這種，被插入的內容本身含同樣字串就會被二次替換。
     # 直接拼接而不是字串替換：替換會讓「插入內容本身含佔位符」被二次處理。
     prompt = (
         PROMPT
+        + ("\n\n專案說明：\n" + extra if extra else "")
         + "\n\n專案慣例（節錄自 AGENTS.md）：\n"
         + knowledge
         + "\n\n變更檔案的完整內容（供判斷上下文；未變更的部分不必逐行審查）：\n"
@@ -468,6 +649,16 @@ def main() -> int:
         print("::notice::原始輸出前 1500 字：" + output[:1500].replace("\n", " "))
         return 1
 
+    if fill_description(repo, number, report):
+        print("      PR 描述原本過短，已補上摘要骨架", flush=True)
+
+    if config.get("security_scan"):
+        print("[3.5/5] 安全專項掃描…", flush=True)
+        sec = security_scan(base, key, model, diff)
+        if sec:
+            report.setdefault("findings", []).extend(sec)
+            print(f"      安全意見 {len(sec)} 則", flush=True)
+
     previous = load_previous(number)
     # 先剔除缺 file/line 的項目，否則它們會留在 findings 裡讓後面的摘要 KeyError。
     raw_findings: list[dict] = []
@@ -484,11 +675,27 @@ def main() -> int:
         item["fix"] = str(item.get("fix", "")).strip()
         raw_findings.append(item)
     findings, resolved = annotate(raw_findings, previous)
+    for title in check_commits(repo, number):
+        findings.append(
+            {
+                "file": "（commit）",
+                "line": 0,
+                "severity": "低",
+                "problem": f"commit 標題不符合 Conventional Commits：{title}",
+                "fix": "改用 feat: ／ fix: ／ chore: 等前綴",
+                "status": "新增",
+            }
+        )
     ignored = load_ignored(repo, number)
     if ignored:
         findings = [item for item in findings if not is_ignored(item, ignored)]
         resolved = [item for item in resolved if not is_ignored(item, ignored)]
         print(f"      依留言忽略 {len(ignored)} 項", flush=True)
+    if ignore_patterns:
+        before = len(findings)
+        findings = [item for item in findings if not is_ignored_path(str(item.get("file", "")), ignore_patterns)]
+        if len(findings) != before:
+            print(f"      依 .ai-reviewignore 略過 {before - len(findings)} 則", flush=True)
 
     allowed = commentable_lines(diff)
     inline: list[dict] = []
@@ -504,8 +711,8 @@ def main() -> int:
         item["problem"] = str(item.get("problem", "")).strip()
         item["fix"] = str(item.get("fix", "")).strip()
         if (
-            item["severity"] in INLINE_SEVERITIES
-            and not is_summary_only(path)
+            meets_threshold(item["severity"], threshold)
+            and not is_summary_only(path, summary_paths)
             and line in allowed.get(path, set())
         ):
             inline.append(
@@ -553,5 +760,47 @@ def main() -> int:
     return 0
 
 
+def chat_main() -> int:
+    """回答維護者對審查結果的追問（由 issue_comment 觸發）。"""
+    key = os.environ.get("AI_RELAY_KEY", "").strip()
+    base = os.environ.get("AI_RELAY_BASE", "").strip()
+    model = os.environ.get("AI_RELAY_MODEL", "deepseek-v4.1-flash").strip()
+    number = os.environ.get("PR_NUMBER", "").strip()
+    question = os.environ.get("COMMENT_BODY", "").strip()
+    if not key or not base or not number or not question:
+        print("::warning::缺少設定或留言為空，跳過對話")
+        return 0
+
+    print("[1/3] 取得先前的審查與 diff…", flush=True)
+    body = run(["gh", "pr", "view", number, "--json", "body", "--jq", ".body"])
+    match = re.search(re.escape(BODY_START) + r"(.*?)" + re.escape(BODY_END), body, re.DOTALL)
+    context = match.group(1)[:20000] if match else "（尚無審查結果）"
+    diff = run(["gh", "pr", "diff", number])[:20000]
+
+    print("[2/3] 呼叫模型回答…", flush=True)
+    prompt = (
+        "你是這個 PR 的審查者。維護者對先前的審查提出問題，請根據審查結果與 diff 回答。\n"
+        "直接回答、用繁體中文、不要客套，也不要重述整份審查。\n\n"
+        "先前的審查：\n" + context + "\n\nPR diff：\n" + diff + "\n\n問題：\n" + question
+    )
+    try:
+        answer, _ = call_relay(base, key, model, prompt)
+    except Exception as error:  # noqa: BLE001
+        print(f"::error::呼叫中轉失敗：{type(error).__name__}")
+        return 1
+    if not answer:
+        print("::error::模型沒有輸出")
+        return 1
+
+    print("[3/3] 回覆留言…", flush=True)
+    note = "<!-- ai-review-chat -->\n\n" + answer
+    subprocess.run(["gh", "pr", "comment", number, "--body-file", "-"],
+                   input=note, text=True, check=True)
+    print("已回覆")
+    return 0
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "chat":
+        sys.exit(chat_main())
     sys.exit(main())
