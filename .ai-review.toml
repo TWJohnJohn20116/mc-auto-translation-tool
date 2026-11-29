@@ -33,6 +33,13 @@ progress_comment = false
 "website/" = "website"
 "docs/" = "docs"
 
+# 依路徑給不同的審查指令：命中該前綴的變更檔案時附加到 prompt。
+[path_instructions]
+"platforms/neoforge/" = "注意 mixin 註冊、neoforge.mods.toml 的必填欄位，以及 Forge 層的版本對應。"
+"platforms/fabric/" = "注意 fabric.mod.json 每棵樹只有一份模板，不要在 versions/ 下另建。"
+"translator-core/" = "注意共用常量不要重複定義；config.allows(TextKind) 是唯一判定點。"
+"scripts/" = "注意錯誤訊息不要洩漏端點或金鑰；Actions log 是公開的。"
+
 # 附加到 prompt 的專案說明。
 extra_instructions = """
 這是 Minecraft 模組，同一份程式碼以 srcDir 掛進數十個平台目標。

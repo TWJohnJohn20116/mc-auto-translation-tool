@@ -135,6 +135,38 @@ class AiReviewTest(unittest.TestCase):
         text = SCRIPT.read_text(encoding="utf-8")
         self.assertIn("create-issue", text)
 
+    def test_suggestion_and_grading(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("```suggestion", text)
+        self.assertIn("def grade(", text)
+        self.assertIn("title_suggestion", text)
+        self.assertIn("changelog", text)
+
+    def test_review_commands_and_pause(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("apply_label", text)
+        self.assertIn("ai-review:paused", text)
+
+    def test_verdict_and_cache(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("post_verdict", text)
+        self.assertIn("REQUEST_CHANGES", text)
+        self.assertIn("head_sha", text)
+
+    def test_path_instructions_and_deps(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("path_instructions", text)
+        self.assertIn("dependency_changes", text)
+        self.assertIn("template_issues", text)
+        cfg = (ROOT / ".ai-review.toml").read_text(encoding="utf-8")
+        self.assertIn("[path_instructions]", cfg)
+
+    def test_draft_uses_high_threshold(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("IS_DRAFT", text)
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("IS_DRAFT", workflow)
+
     def test_workflow_runs_script_from_base_branch(self):
         # PR 分支的腳本拿不到 secret：必須從 base 分支取。
         text = WORKFLOW.read_text(encoding="utf-8")

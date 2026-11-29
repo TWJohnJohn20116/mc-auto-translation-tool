@@ -58,9 +58,11 @@ PROMPT = '''你是這個倉庫的程式碼審查者。以下是某個 PR 的 dif
     {"file": "相對路徑", "summary": "這個檔案改了什麼，一句話"}
   ],
   "findings": [
-    {"file": "相對路徑", "line": 123, "severity": "高", "category": "bug", "problem": "問題", "fix": "怎麼修"}
+    {"file": "相對路徑", "line": 123, "severity": "高", "category": "bug", "problem": "問題", "fix": "怎麼修", "suggestion": "可直接取代該行的程式碼；不適合就空字串"}
   ],
-  "suggested_tests": ["具體的測試案例；沒有就空陣列"]
+  "suggested_tests": ["具體的測試案例；沒有就空陣列"],
+  "title_suggestion": "PR 標題不清楚時給一個更好的；清楚就空字串",
+  "changelog": "一行 CHANGELOG 條目（例如「- 修正 X 在 Y 情況下的行為」）；不值得記就空字串"
 }
 
 欄位說明：
@@ -68,6 +70,10 @@ PROMPT = '''你是這個倉庫的程式碼審查者。以下是某個 PR 的 dif
 - `minutes` 是估計的審查時間（整數，分鐘）。
 - `walkthrough` 逐檔說明變更，每個變更檔案一項；只寫「改了什麼」，不要評價。
 - `suggested_tests` 只在變更涉及邏輯但沒有對應測試時提出；沒有就空陣列。
+- `suggestion` 是**可直接取代該行的完整程式碼**（含縮排），GitHub 會渲染成可一鍵套用的建議。
+  只有當你確定整行該怎麼寫時才填；需要改多行、或只是方向性建議，就留空字串。
+- `title_suggestion` 只在 PR 標題少於 10 字、或只是 fix／update 這種空泛標題時填。
+- `changelog` 是給使用者看的那一行，不要寫內部重構。
 
 規則：
 - `line` 必須是**新檔案**的行號（diff 中 + 那一側），指到真正有問題的那一行。
@@ -345,6 +351,19 @@ def is_ignored(item: dict, ignored: set[str]) -> bool:
 SEVERITY_ORDER = {"高": 3, "中": 2, "低": 1}
 
 
+def grade(findings: list[dict]) -> str:
+    """A（無問題）到 D（多個高嚴重度）。"""
+    high = sum(1 for item in findings if item.get("severity") == "高")
+    mid = sum(1 for item in findings if item.get("severity") == "中")
+    if high >= 2:
+        return "D"
+    if high == 1 or mid >= 3:
+        return "C"
+    if mid:
+        return "B"
+    return "A"
+
+
 def meets_threshold(severity: str, threshold: str) -> bool:
     """嚴重度是否達到貼行內的門檻。"""
     return SEVERITY_ORDER.get(severity, 0) >= SEVERITY_ORDER.get(threshold, 2)
@@ -399,6 +418,7 @@ def render_summary(report: dict, findings: list[dict], resolved: list[dict],
         f"| 變更範圍 | {summary} |",
         f"| 主要風險 | {risk} |",
         f"| 意見 | {len(findings)} 則（行內 {inline_count} 則） |",
+        f"| 評級 | {extras.get('grade', 'A')} |",
     ]
     effort = report.get("effort")
     minutes = report.get("minutes")
@@ -452,6 +472,17 @@ def render_summary(report: dict, findings: list[dict], resolved: list[dict],
         lines += ["", "### 版本一致性", "| 問題 |", "| --- |"]
         for issue in version_issues:
             lines.append(f"| {issue} |")
+    deps = extras.get("dependencies") or []
+    if deps:
+        lines += ["", "### 相依性版本變更", "| 項目 |", "| --- |"]
+        for dep in deps:
+            lines.append(f"| {dep} |")
+    title = str(report.get("title_suggestion", "")).strip()
+    if title:
+        lines += ["", "### 建議的 PR 標題", f"`{title}`"]
+    changelog = str(report.get("changelog", "")).strip()
+    if changelog:
+        lines += ["", "### 建議的 CHANGELOG 條目", "```", changelog, "```"]
     return "\n".join(lines)
 
 
@@ -661,6 +692,88 @@ def finish_progress(repo: str, comment_id: int | None, body: str) -> None:
         pass
 
 
+DEP_PREFIXES = ("minecraft_", "loader_", "fabric_api_", "yarn_", "forge_version", "neoforge_version")
+
+
+def path_instructions(config: dict, files: list[str]) -> str:
+    """依變更路徑挑出對應的審查指令。"""
+    table = config.get("path_instructions") or {}
+    hits: list[str] = []
+    for prefix, instruction in table.items():
+        if any(path.startswith(prefix) for path in files):
+            hits.append(f"- {prefix}：{instruction}")
+    return "\n".join(hits)
+
+
+def dependency_changes(diff: str) -> list[str]:
+    """gradle.properties 之類的版本鍵變更（可能影響多個平台）。"""
+    hits: list[str] = []
+    for line in diff.splitlines():
+        if line.startswith(("+++", "---")) or not line.startswith(("+", "-")):
+            continue
+        body = line[1:].strip()
+        if body.startswith(DEP_PREFIXES):
+            hits.append(body)
+    return hits[:10]
+
+
+def template_issues(repo: str, number: str) -> list[str]:
+    """PR 描述有內容但缺關鍵區段。"""
+    try:
+        body = run(["gh", "pr", "view", number, "--repo", repo, "--json", "body", "--jq", ".body"]).strip()
+    except subprocess.CalledProcessError:
+        return []
+    if len(body) < 80:
+        return []
+    missing = [section for section in ("## 變更", "## 測試") if section not in body]
+    return [f"PR 描述缺少「{section}」區段" for section in missing]
+
+
+def post_verdict(repo: str, number: str, commit: str, summary: str, blocking: bool) -> None:
+    """有阻擋性問題時送 REQUEST_CHANGES；單人 repo 可能被拒，退回不送。"""
+    if not blocking or not repo:
+        return
+    payload = {"commit_id": commit, "body": summary, "event": "REQUEST_CHANGES"}
+    try:
+        subprocess.run(
+            ["gh", "api", "-X", "POST", f"repos/{repo}/pulls/{number}/reviews", "--input", "-"],
+            input=json.dumps(payload, ensure_ascii=False), text=True, check=True, capture_output=True,
+        )
+    except subprocess.CalledProcessError as error:
+        detail = (error.stderr or "")[:160]
+        print(f"::notice::REQUEST_CHANGES 送出失敗（自己的 PR 不允許），維持 COMMENT：{detail}")
+
+
+def apply_label(repo: str, number: str, label: str, add: bool) -> None:
+    """加上或移除標籤。"""
+    if not repo:
+        return
+    if add:
+        args = ["gh", "api", "-X", "POST", f"repos/{repo}/issues/{number}/labels", "-f", f"labels[]={label}"]
+    else:
+        args = ["gh", "api", "-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{label}"]
+    try:
+        subprocess.run(args, check=True, capture_output=True, text=True)
+        print(('已加上' if add else '已移除') + f'標籤 {label}')
+    except subprocess.CalledProcessError:
+        print(f"::warning::標籤操作失敗：{label}")
+
+
+def has_label(repo: str, number: str, label: str) -> bool:
+    """PR 是否帶有指定標籤（用來表達 pause）。"""
+    if not repo:
+        return False
+    try:
+        out = run(["gh", "pr", "view", number, "--repo", repo, "--json", "labels", "--jq", "[.labels[].name]"])
+        return label in json.loads(out)
+    except (subprocess.CalledProcessError, json.JSONDecodeError):
+        return False
+
+
+def has_blocking(findings: list[dict], threshold: str = "高") -> bool:
+    return any(item.get("severity") == threshold for item in findings)
+
+
 def build_section(model: str, summary_md: str, findings: int, resolved: int, thinking: str) -> str:
     """把摘要與思考過程包成一個可收合的 details 區塊。
 
@@ -766,6 +879,19 @@ def main() -> int:
     threshold = str(config.get("severity_threshold", "中"))
     summary_paths = tuple(config.get("summary_only_paths") or SUMMARY_ONLY_PATHS)
 
+    if has_label(repo, number, "ai-review:paused"):
+        print("已暫停（ai-review:paused），跳過審查")
+        return 0
+    if os.environ.get("IS_DRAFT", "").lower() == "true":
+        threshold = "高"
+        print("      草稿 PR：只報高嚴重度", flush=True)
+
+    previous = load_previous(number)
+    head_sha = run(["gh", "pr", "view", number, "--json", "headRefOid", "--jq", ".headRefOid"]).strip()
+    if previous.get("head_sha") == head_sha:
+        print("同一個 commit 已審過，跳過（避免同一份 diff 產生兩套意見）")
+        return 0
+
     print(f"[1/5] 取得 PR #{number} 的 diff…", flush=True)
     diff = run(["gh", "pr", "diff", number])
     if not diff.strip():
@@ -784,6 +910,9 @@ def main() -> int:
 
     # 用不會出現在檔案內容裡的佔位符：若用 {diff} 這種，被插入的內容本身含同樣字串就會被二次替換。
     # 直接拼接而不是字串替換：替換會讓「插入內容本身含佔位符」被二次處理。
+    path_hint = path_instructions(config, changed_files(diff))
+    if path_hint:
+        extra = (extra + "\n" + path_hint).strip()
     prompt = (
         PROMPT
         + ("\n\n專案說明：\n" + extra if extra else "")
@@ -821,7 +950,6 @@ def main() -> int:
             report.setdefault("findings", []).extend(sec)
             print(f"      安全意見 {len(sec)} 則", flush=True)
 
-    previous = load_previous(number)
     # 先剔除缺 file/line 的項目，否則它們會留在 findings 裡讓後面的摘要 KeyError。
     raw_findings: list[dict] = []
     for item in report.get("findings", []):
@@ -838,6 +966,17 @@ def main() -> int:
         item["fix"] = str(item.get("fix", "")).strip()
         raw_findings.append(item)
     # commit 意見要在 annotate 之前加入，否則下一輪會同時被算成「新增」與「已解決」。
+    for issue in template_issues(repo, number):
+        raw_findings.append(
+            {
+                "file": "（PR 描述）",
+                "line": 0,
+                "severity": "低",
+                "category": "nitpick",
+                "problem": issue,
+                "fix": "補上對應區段，說明變更內容與測試方式",
+            }
+        )
     for title in check_commits(repo, number):
         raw_findings.append(
             {
@@ -880,11 +1019,18 @@ def main() -> int:
             and not is_summary_only(path, summary_paths)
             and line in allowed.get(path, set())
         ):
+            suggestion = str(item.get("suggestion", "")).strip()
+            body = f"**{item['severity']}**（{item['status']}）\n\n{item['problem']}"
+            if suggestion:
+                # GitHub 會把 suggestion 區塊渲染成「Commit suggestion」按鈕，一鍵套用。
+                body += "\n\n```suggestion\n" + suggestion + "\n```"
+            else:
+                body += "\n\n**建議**：" + item["fix"]
             inline.append(
                 {
                     "path": path,
                     "line": line,
-                    "body": f"**{item['severity']}**（{item['status']}）\n\n{item['problem']}\n\n**建議**：{item['fix']}",
+                    "body": body,
                     "_key": finding_key(item),
                 }
             )
@@ -895,6 +1041,8 @@ def main() -> int:
         "version_issues": version_consistency(),
         "breaking": breaking_changes(diff),
         "size": size_warning(diff),
+        "dependencies": dependency_changes(diff),
+        "grade": grade(findings),
     }
     summary_md = build_section(
         model,
@@ -915,6 +1063,7 @@ def main() -> int:
 
     print("[5/5] 更新 PR 描述…", flush=True)
     state = {
+        "head_sha": head_sha,
         "findings": [
             {
                 "file": item["file"],
@@ -927,6 +1076,7 @@ def main() -> int:
     }
     if not update_pr_body(number, summary_md, state):
         return 1
+    post_verdict(repo, number, commit, summary_md, has_blocking(findings))
     finish_progress(repo, progress_id, "<!-- ai-review-progress -->\n\n### AI 審查\n\n" + summary_md)
     stats = {
         "pr": number,
@@ -952,12 +1102,19 @@ def chat_main() -> int:
     key = os.environ.get("AI_RELAY_KEY", "").strip()
     base = os.environ.get("AI_RELAY_BASE", "").strip()
     model = os.environ.get("AI_RELAY_MODEL", "deepseek-v4.1-flash").strip()
+    repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
     number = os.environ.get("PR_NUMBER", "").strip()
     question = os.environ.get("COMMENT_BODY", "").strip()
     if not key or not base or not number or not question:
         print("::warning::缺少設定或留言為空，跳過對話")
         return 0
 
+    if re.search(r"@ai-review\s+pause\b", question):
+        apply_label(repo, number, "ai-review:paused", True)
+        return 0
+    if re.search(r"@ai-review\s+resume\b", question):
+        apply_label(repo, number, "ai-review:paused", False)
+        return 0
     if "create-issue" in question:
         title = re.sub(r".*create-issue\s*", "", question).strip()[:80] or "AI 審查建議"
         issue_body = "由 AI 審查的對話建立。\n\n" + question
