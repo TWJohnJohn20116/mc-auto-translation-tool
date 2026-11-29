@@ -38,6 +38,12 @@ class AiReviewTest(unittest.TestCase):
         text = WORKFLOW.read_text(encoding="utf-8")
         self.assertRegex(text, re.compile(r"^    name: AI 審查$", re.MULTILINE))
 
+    def test_thinking_is_collapsed_in_details(self):
+        # 思考過程預設收合，避免蓋掉真正的審查意見。
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("<details>", text)
+        self.assertIn("thinking", text)
+
     def test_script_calls_the_messages_endpoint(self):
         text = SCRIPT.read_text(encoding="utf-8")
         self.assertIn("/v1/messages", text)

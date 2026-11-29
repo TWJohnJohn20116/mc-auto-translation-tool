@@ -46,7 +46,8 @@ def run(cmd: list[str], **kwargs) -> str:
     return result.stdout
 
 
-def call_relay(base: str, key: str, model: str, diff: str) -> str:
+def call_relay(base: str, key: str, model: str, diff: str) -> tuple[str, str]:
+    """回傳（最終意見, 思考過程）。思考過程由呼叫端收進 <details>。"""
     body = {
         "model": model,
         "max_tokens": MAX_OUTPUT_TOKENS,
@@ -65,9 +66,10 @@ def call_relay(base: str, key: str, model: str, diff: str) -> str:
     )
     with urllib.request.urlopen(request, timeout=600) as response:
         payload = json.load(response)
-    # 中轉可能回 thinking block，只取 text。
-    parts = [block.get("text", "") for block in payload.get("content", []) if block.get("type") == "text"]
-    return "".join(parts).strip()
+    content = payload.get("content", [])
+    text = "".join(b.get("text", "") for b in content if b.get("type") == "text").strip()
+    thinking = "".join(b.get("thinking", "") for b in content if b.get("type") == "thinking").strip()
+    return text, thinking
 
 
 def main() -> int:
@@ -88,7 +90,7 @@ def main() -> int:
 
 
     try:
-        review = call_relay(base, key, model, diff)
+        review, thinking = call_relay(base, key, model, diff)
     except urllib.error.HTTPError as error:
         print(f"::error::中轉回 HTTP {error.code}：{error.read()[:500]!r}")
         return 1
@@ -104,6 +106,9 @@ def main() -> int:
 
     note = "<!-- ai-relay-review -->\n\n"
     note += f"### AI 審查（{model}）\n\n{review}\n"
+    # 思考過程預設收合：它可能很長且多半是英文推理，展開會蓋掉真正的意見。
+    if thinking:
+        note += "\n<details>\n<summary>模型的思考過程</summary>\n\n" + thinking + "\n\n</details>\n"
 
     subprocess.run(["gh", "pr", "comment", number, "--body-file", "-"], input=note, text=True, check=True)
     print("已張貼審查留言")
