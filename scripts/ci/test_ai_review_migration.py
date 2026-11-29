@@ -62,6 +62,15 @@ class AiReviewTest(unittest.TestCase):
         text = SCRIPT.read_text(encoding="utf-8")
         self.assertIn("INLINE_SEVERITIES", text)
 
+    def test_failure_analysis_workflow_exists(self):
+        # CI 紅燈時自動分析：取失敗 job 的 log 與 PR diff，判斷是否與變更相關。
+        path = ROOT / ".github" / "workflows" / "ci-failure-analysis.yml"
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("workflow_run", text)
+        self.assertIn("conclusion == 'failure'", text)
+        script = ROOT / "scripts" / "ci" / "ci_failure_analysis.py"
+        self.assertTrue(script.exists())
+
     def test_workflow_runs_script_from_base_branch(self):
         # PR 分支的腳本拿不到 secret：必須從 base 分支取。
         text = WORKFLOW.read_text(encoding="utf-8")
