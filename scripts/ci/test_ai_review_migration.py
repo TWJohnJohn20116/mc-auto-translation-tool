@@ -38,6 +38,13 @@ class AiReviewTest(unittest.TestCase):
         text = WORKFLOW.read_text(encoding="utf-8")
         self.assertRegex(text, re.compile(r"^    name: AI 審查$", re.MULTILINE))
 
+    def test_findings_become_inline_review_comments(self):
+        # 行內意見走 review API，摘要才寫進 PR 描述。
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("reviews", text)
+        self.assertIn('"side": "RIGHT"', text)
+        self.assertIn("commentable_lines", text)
+
     def test_result_goes_into_pr_body_not_a_new_comment(self):
         # 審查結果寫回 PR 描述（用標記取代舊區塊），不發新留言。
         text = SCRIPT.read_text(encoding="utf-8")
