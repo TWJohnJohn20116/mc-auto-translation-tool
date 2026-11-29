@@ -421,9 +421,14 @@ def main() -> int:
             )
 
     summary_md = render_summary(report, findings, resolved, len(inline))
+    # 整個審查區塊收進 details：摘要與意見表加起來可能很長，預設展開會把 PR 描述撐爆。
+    inner = summary_md
     if thinking:
-        detail = thinking[:MAX_DETAIL_CHARS]
-        summary_md += "\n\n<details>\n<summary>模型的思考過程</summary>\n\n" + detail + "\n\n</details>"
+        inner += "\n\n---\n\n**模型的思考過程**\n\n" + thinking[:MAX_DETAIL_CHARS]
+    summary_md = (
+        f"<details>\n<summary>AI 審查（{model}）：{len(findings)} 則意見、{len(resolved)} 則已解決</summary>"
+        f"\n\n{inner}\n\n</details>"
+    )
 
     print(f"[4/5] 張貼行內意見 {len(inline)} 則（低嚴重度與無法定位的只放摘要）…", flush=True)
     commit = run(["gh", "pr", "view", number, "--json", "headRefOid", "--jq", ".headRefOid"]).strip()
