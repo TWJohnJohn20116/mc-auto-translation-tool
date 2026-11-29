@@ -92,6 +92,15 @@ PROMPT = '''你是這個倉庫的程式碼審查者。以下是某個 PR 的 dif
 '''
 
 
+def group(title: str) -> None:
+    """GitHub Actions 的可折疊區塊。"""
+    print(f"::group::{title}", flush=True)
+
+
+def endgroup() -> None:
+    print("::endgroup::", flush=True)
+
+
 def run(cmd: list[str], **kwargs) -> str:
     result = subprocess.run(cmd, capture_output=True, text=True, check=True, **kwargs)
     return result.stdout
@@ -223,6 +232,8 @@ def call_relay(base: str, key: str, model: str, prompt: str) -> tuple[str, str]:
     )
     text_parts: list[str] = []
     think_parts: list[str] = []
+    received = 0
+    reported = 0
     with urllib.request.urlopen(request, timeout=1800) as response:
         for raw in response:
             line = raw.decode("utf-8", "replace").strip()
@@ -240,9 +251,16 @@ def call_relay(base: str, key: str, model: str, prompt: str) -> tuple[str, str]:
             delta = event.get("delta", {})
             kind = delta.get("type")
             if kind == "text_delta":
-                text_parts.append(delta.get("text", ""))
+                chunk = delta.get("text", "")
+                text_parts.append(chunk)
+                received += len(chunk)
             elif kind == "thinking_delta":
-                think_parts.append(delta.get("thinking", ""))
+                chunk = delta.get("thinking", "")
+                think_parts.append(chunk)
+                received += len(chunk)
+            if received - reported >= 20000:
+                print(f"      串流中：已接收 {received} 字元…", flush=True)
+                reported = received
     return "".join(text_parts).strip(), "".join(think_parts).strip()
 
 
@@ -898,6 +916,7 @@ def main() -> int:
         print("diff 是空的，跳過")
         return 0
 
+    group("[2/5] 組裝專案慣例與檔案上下文")
     print("[2/5] 組裝專案慣例與檔案上下文…", flush=True)
     knowledge = load_knowledge()
     context = load_context(diff)
@@ -924,6 +943,10 @@ def main() -> int:
         + "\n\ndiff：\n"
         + diff
     )
+    print(f"      prompt 共 {len(prompt)} 字元", flush=True)
+    endgroup()
+
+    group("[3/5] 呼叫模型並解析 JSON")
     try:
         output, thinking = call_relay(base, key, model, prompt)
     except urllib.error.HTTPError as error:
@@ -933,7 +956,7 @@ def main() -> int:
         print(f"::error::呼叫中轉失敗：{type(error).__name__}")
         return 1
 
-    print(f"[3/5] 收到輸出 {len(output)} 字元（思考 {len(thinking)} 字元），解析 JSON…", flush=True)
+    print(f"[3/5] 收到輸出 {len(output)} 字元（思考 {len(thinking)} 字元）", flush=True)
     report = parse_report(output)
     if report is None:
         print("::error::模型輸出不是預期的 JSON，未張貼任何意見")
@@ -1052,6 +1075,8 @@ def main() -> int:
         thinking,
     )
 
+    endgroup()
+    group("[4/5] 張貼意見")
     print(f"[4/5] 張貼行內意見 {len(inline)} 則（低嚴重度與無法定位的只放摘要）…", flush=True)
     commit = run(["gh", "pr", "view", number, "--json", "headRefOid", "--jq", ".headRefOid"]).strip()
     posted = post_inline(repo, number, commit, inline)
@@ -1061,6 +1086,8 @@ def main() -> int:
         closed = resolve_threads(repo, number, resolved_ids)
         print(f"      已收掉 {closed} 條已解決的討論", flush=True)
 
+    endgroup()
+    group("[5/5] 更新 PR 描述")
     print("[5/5] 更新 PR 描述…", flush=True)
     state = {
         "head_sha": head_sha,
@@ -1093,6 +1120,7 @@ def main() -> int:
         )
     except OSError:
         pass
+    endgroup()
     print(f"完成：{len(findings)} 則意見、{len(resolved)} 則已解決")
     return 0
 
