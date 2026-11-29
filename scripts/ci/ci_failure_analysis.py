@@ -15,7 +15,7 @@ import urllib.request
 
 MAX_LOG_CHARS = 40_000
 MAX_DIFF_CHARS = 40_000
-# 必須大於 thinking.budget_tokens，否則 Anthropic 相容端點直接回 400。
+# 輸出上限。失敗分析要貼 log 與判斷，留寬一點。
 MAX_OUTPUT_TOKENS = 16_000
 
 DEFAULT_USER_AGENT = (
@@ -34,14 +34,7 @@ PROMPT = """以下是某個 PR 的變更，以及 CI 失敗的 job 名稱與 log
 **原因**：一兩句話
 **建議**：具體動作
 
-失敗的 job：
-@@JOBS@@
-
-log 尾部：
-@@LOG@@
-
-PR diff：
-@@DIFF@@"""
+"""
 
 
 def run(cmd: list[str], **kwargs) -> str:
@@ -49,14 +42,21 @@ def run(cmd: list[str], **kwargs) -> str:
     return result.stdout
 
 
-def call_relay(base: str, key: str, model: str, prompt: str) -> str:
-    """串流呼叫，取最終文字（思考過程丟棄）。"""
+def call_relay(base: str, key: str, model: str, fixed: str, variable: str = "") -> str:
+    """串流呼叫，取最終文字（思考過程丟棄）。固定前綴標 cache_control 以命中快取。"""
+    if variable:
+        content: object = [
+            {"type": "text", "text": fixed, "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": variable},
+        ]
+    else:
+        content = fixed
     body = {
         "model": model,
         "max_tokens": MAX_OUTPUT_TOKENS,
         "stream": True,
-        "thinking": {"type": "enabled", "budget_tokens": 8_000},
-        "messages": [{"role": "user", "content": prompt}],
+
+        "messages": [{"role": "user", "content": content}],
     }
     request = urllib.request.Request(
         base.rstrip("/") + "/v1/messages",
@@ -131,13 +131,13 @@ def main() -> int:
     log = log[-MAX_LOG_CHARS:]
     diff = run(["gh", "pr", "diff", number, "--repo", repo])[:MAX_DIFF_CHARS]
 
-    prompt = (
-        PROMPT.replace("@@JOBS@@", "、".join(failed))
-        .replace("@@LOG@@", log or "（取不到 log）")
-        .replace("@@DIFF@@", diff or "（取不到 diff）")
+    variable = (
+        "\n\n失敗的 job：\n" + "、".join(failed)
+        + "\n\nlog 尾部：\n" + (log or "（取不到 log）")
+        + "\n\nPR diff：\n" + (diff or "（取不到 diff）")
     )
     try:
-        answer = call_relay(base, key, model, prompt)
+        answer = call_relay(base, key, model, PROMPT, variable)
     except urllib.error.HTTPError as error:
         print(f"::error::中轉回 HTTP {error.code}")
         return 1

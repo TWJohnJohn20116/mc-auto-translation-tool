@@ -67,9 +67,25 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           # 專案慣例從 base 分支讀：PR 可以改 AGENTS.md，不能讓它自己寫考題。
           BASE_REF: ${{ github.base_ref }}
+          # 草稿只報高嚴重度：草稿階段完整意見的價值不高。
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
         # -u：Python 的 stdout 預設是 block-buffered，CI 裡要等緩衝滿或程式結束才送出，
         # 那樣 job log 就只看得到一行指令。加 -u 才會逐步顯示進度。
         run: python -u "$RUNNER_TEMP/ai_review.py"
+
+      # 統計同時寫進 job summary，不用點開 artifact 就看得見。
+      # 跨 run 的趨勢需要外部儲存（Pages 或資料庫），現階段只留單輪數字。
+      - name: 寫入審查摘要
+        if: always()
+        run: |
+          if [ -f review-stats.json ]; then
+            {
+              echo "### AI 審查統計"
+              echo '```json'
+              cat review-stats.json
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       # 每輪的意見數、耗時、影響範圍，累積起來可以算誤報率與調整 prompt。
       - name: 上傳審查統計
@@ -112,5 +128,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.issue.number }}
           COMMENT_BODY: ${{ github.event.comment.body }}
+          AUTHOR_ASSOCIATION: ${{ github.event.comment.author_association }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python -u scripts/ci/ai_review.py chat

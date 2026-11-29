@@ -135,6 +135,108 @@ class AiReviewTest(unittest.TestCase):
         text = SCRIPT.read_text(encoding="utf-8")
         self.assertIn("create-issue", text)
 
+    def test_suggestion_and_grading(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("```suggestion", text)
+        self.assertIn("def grade(", text)
+        self.assertIn("title_suggestion", text)
+        self.assertIn("changelog", text)
+
+    def test_review_commands_and_pause(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("apply_label", text)
+        self.assertIn("ai-review:paused", text)
+
+    def test_verdict_and_cache(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("post_verdict", text)
+        self.assertIn("REQUEST_CHANGES", text)
+        self.assertIn("head_sha", text)
+
+    def test_path_instructions_and_deps(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("path_instructions", text)
+        self.assertIn("dependency_changes", text)
+        self.assertIn("template_issues", text)
+        cfg = (ROOT / ".ai-review.toml").read_text(encoding="utf-8")
+        self.assertIn("[path_instructions]", cfg)
+
+    def test_draft_uses_high_threshold(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("IS_DRAFT", text)
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("IS_DRAFT", workflow)
+
+    def test_grade_and_blocking_behaviour(self):
+        module = self._load_script()
+        self.assertEqual(module.grade([]), "A")
+        self.assertEqual(module.grade([{"severity": "中"}]), "B")
+        self.assertEqual(module.grade([{"severity": "高"}]), "C")
+        self.assertEqual(module.grade([{"severity": "高"}, {"severity": "高"}]), "D")
+        self.assertTrue(module.has_blocking([{"severity": "高"}]))
+        self.assertFalse(module.has_blocking([{"severity": "中"}]))
+
+    def test_dependency_changes_ignores_java_code(self):
+        module = self._load_script()
+        diff = (
+            "+++ b/gradle.properties\n"
+            "+loader_1_21_version=0.16.0\n"
+            "-loader_1_21_version=0.15.9\n"
+            "+++ b/A.java\n"
+            "+    minecraft_version = compute();\n"
+        )
+        hits = module.dependency_changes(diff)
+        self.assertTrue(any("loader_1_21_version" in hit for hit in hits))
+        self.assertFalse(any("compute" in hit for hit in hits))
+
+    def test_path_instructions_match_prefix(self):
+        module = self._load_script()
+        config = {"path_instructions": {"platforms/neoforge/": "注意 mixin"}}
+        hint = module.path_instructions(config, ["platforms/neoforge/26.3/build.gradle"])
+        self.assertIn("mixin", hint)
+        self.assertEqual(module.path_instructions(config, ["docs/readme.md"]), "")
+
+    def test_config_scalar_keys_survive_toml_tables(self):
+        # TOML 的純量鍵若寫在表格之後，會被解析成表格成員——extra_instructions 就整段失效。
+        import tomllib
+        cfg = tomllib.loads((ROOT / ".ai-review.toml").read_text(encoding="utf-8"))
+        self.assertTrue(str(cfg.get("extra_instructions", "")).strip())
+        self.assertNotIn("extra_instructions", cfg.get("path_instructions", {}))
+        self.assertIn("platforms/neoforge/", cfg.get("path_instructions", {}))
+
+    def test_multiturn_review_exists(self):
+        # 單次大呼叫會讓思考吃掉輸出配額；改成先規劃再逐檔並行。
+        text = SCRIPT.read_text(encoding="utf-8")
+        for name in ("run_multiturn", "PLAN_PROMPT", "FILE_PROMPT",
+                     "split_diff_by_file", "ThreadPoolExecutor"):
+            with self.subTest(name=name):
+                self.assertIn(name, text)
+
+    def test_split_diff_by_file(self):
+        module = self._load_script()
+        diff = ("diff --git a/a.py b/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x\n+y\n"
+                "diff --git a/b.py b/b.py\n+++ b/b.py\n@@ -1 +1 @@\n-p\n+q\n")
+        parts = module.split_diff_by_file(diff)
+        self.assertEqual(sorted(parts), ["a.py", "b.py"])
+        self.assertIn("+y", parts["a.py"])
+        self.assertNotIn("+q", parts["a.py"])
+
+    def test_multiturn_batches_and_reports_failures(self):
+        # 超過上限要分批、失敗要回報，不能靜默丟棄。
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("batch_size", text)
+        self.assertIn("failed", text)
+        self.assertIn("added_lines", text)
+        self.assertIn("contract_scan", text)
+        cfg = (ROOT / ".ai-review.toml").read_text(encoding="utf-8")
+        self.assertIn("max_workers", cfg)
+        self.assertIn("batch_size", cfg)
+
+    def test_added_lines_counts_only_additions(self):
+        module = self._load_script()
+        part = "+++ b/a.py\n@@ -1 +1 @@\n-x\n+y\n+x\n context\n"
+        self.assertEqual(module.added_lines(part), 2)
+
     def test_workflow_runs_script_from_base_branch(self):
         # PR 分支的腳本拿不到 secret：必須從 base 分支取。
         text = WORKFLOW.read_text(encoding="utf-8")
