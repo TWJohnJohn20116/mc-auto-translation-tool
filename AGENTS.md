@@ -478,6 +478,12 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
 - **不做成本控制**（2026-11-29 依維護者要求）：diff 不截斷、`MAX_OUTPUT_TOKENS` 拉到 32000、
   同一個 PR 的每次 push 都完整審查（沒有 concurrency 取消）、草稿也審。代價是 token 用量隨 PR
   大小與推送次數線性成長——要省就自己控制推送頻率，**不要**回來加 diff 上限或 draft 跳過。
+- **停止條件（重要）**：自架審查沒有「已解決」狀態，每輪 push 都可能產生新意見，無限修下去
+  沒有意義。合併判準是：`CI 總結` 與 `AI 審查` 都綠、且**沒有未處理的高嚴重度意見**。
+  中／低嚴重度可人工判定為設計取捨後合併，並在 PR 留言記錄判斷依據。
+  不要為了消掉意見而改壞程式碼——這套是第二雙眼睛，不是判決。
+- **知識來源**：`load_knowledge()` 優先從 base 分支讀 AGENTS.md。PR 可以改它，
+  用它當規則等於讓 PR 自己寫考題；`BASE_REF` 由 workflow 傳入。
 - **錯誤訊息只印型別、不印 URL**：urllib 的例外字串帶完整端點，而 log 是公開的。
 - **改審查邏輯或 prompt 只改 `scripts/ci/ai_review.py`**，不要回到「workflow 裡塞一長串 bash」。
 - 驗證端點與模型：在本機用環境變數跑

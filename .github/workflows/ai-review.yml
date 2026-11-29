@@ -56,6 +56,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          # 專案慣例從 base 分支讀：PR 可以改 AGENTS.md，不能讓它自己寫考題。
+          BASE_REF: ${{ github.base_ref }}
         # -u：Python 的 stdout 預設是 block-buffered，CI 裡要等緩衝滿或程式結束才送出，
         # 那樣 job log 就只看得到一行指令。加 -u 才會逐步顯示進度。
         run: python -u "$RUNNER_TEMP/ai_review.py"

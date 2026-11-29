@@ -72,11 +72,22 @@ def run(cmd: list[str], **kwargs) -> str:
 
 
 def load_knowledge() -> str:
-    """從 AGENTS.md 抽出與審查相關的兩節，餵給模型減少誤報。"""
-    try:
-        text = pathlib.Path("AGENTS.md").read_text(encoding="utf-8")
-    except OSError:
-        return ""
+    """從 AGENTS.md 抽出與審查相關的兩節，餵給模型減少誤報。
+
+    優先讀 base 分支的版本：PR 可以改 AGENTS.md，用它當規則等於讓 PR 自己寫考題。
+    """
+    text = ""
+    base_ref = os.environ.get("BASE_REF", "").strip()
+    if base_ref:
+        try:
+            text = run(["git", "show", f"origin/{base_ref}:AGENTS.md"])
+        except subprocess.CalledProcessError:
+            text = ""
+    if not text:
+        try:
+            text = pathlib.Path("AGENTS.md").read_text(encoding="utf-8")
+        except OSError:
+            return ""
     parts = []
     for title in ("## 修改 CI 的規則", "## 其他專案慣例"):
         match = re.search(rf"{re.escape(title)}\n(.*?)(?=\n## |\Z)", text, re.DOTALL)
@@ -371,7 +382,20 @@ def main() -> int:
         return 1
 
     previous = load_previous(number)
-    raw_findings = [item for item in report.get("findings", []) if isinstance(item, dict)]
+    # 先剔除缺 file/line 的項目，否則它們會留在 findings 裡讓後面的摘要 KeyError。
+    raw_findings: list[dict] = []
+    for item in report.get("findings", []):
+        if not isinstance(item, dict):
+            continue
+        try:
+            item["file"] = str(item["file"]).strip()
+            item["line"] = int(item["line"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        item["severity"] = str(item.get("severity", "中"))
+        item["problem"] = str(item.get("problem", "")).strip()
+        item["fix"] = str(item.get("fix", "")).strip()
+        raw_findings.append(item)
     findings, resolved = annotate(raw_findings, previous)
 
     allowed = commentable_lines(diff)
