@@ -1,0 +1,10 @@
+# AI 審查要完全跳過的路徑（gitignore 語法）。
+#
+# 與 summary_only_paths 的差別：這裡是「連摘要都不提」，那邊是「提摘要但不貼行內」。
+
+downloads/**
+**/build/**
+**/.gradle/**
+website/pnpm-lock.yaml
+*.jar
+*.part-*
