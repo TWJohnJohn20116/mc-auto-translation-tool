@@ -57,13 +57,13 @@ PROMPT = '''你是這個倉庫的程式碼審查者。以下是某個 PR 的 dif
 - **以下面的專案慣例與完整檔案為準**：它們比你的先驗知識可靠。不要回報已被慣例說明排除的問題。
 
 專案慣例（節錄自 AGENTS.md）：
-{knowledge}
+@@KNOWLEDGE@@
 
 變更檔案的完整內容（供判斷上下文；未變更的部分不必逐行審查）：
-{context}
+@@CONTEXT@@
 
 diff：
-{diff}'''
+@@DIFF@@'''
 
 
 def run(cmd: list[str], **kwargs) -> str:
@@ -90,12 +90,24 @@ def changed_files(diff: str) -> list[str]:
 
 
 def load_context(diff: str) -> str:
-    """附上變更檔案的完整內容，讓模型看得到呼叫端與型別。"""
+    """附上變更檔案的完整內容，讓模型看得到呼叫端與型別。
+
+    diff 的 +++ b/ 路徑來自 PR，可能是 ../../etc/passwd 這種穿越路徑，
+    所以只接受解析後仍落在工作區內的檔案。
+    """
+    root = pathlib.Path.cwd().resolve()
     blocks: list[str] = []
     total = 0
     for path in changed_files(diff):
         try:
-            text = pathlib.Path(path).read_text(encoding="utf-8", errors="replace")
+            candidate = (root / path).resolve()
+        except (OSError, ValueError):
+            continue
+        if root not in candidate.parents:
+            print(f"::warning::跳過工作區外的路徑：{path}")
+            continue
+        try:
+            text = candidate.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
         if len(text) > MAX_FILE_CHARS:
@@ -340,7 +352,8 @@ def main() -> int:
     context = load_context(diff)
     print(f"      慣例 {len(knowledge)} 字元、上下文 {len(context)} 字元、diff {len(diff)} 字元", flush=True)
 
-    prompt = PROMPT.replace("{knowledge}", knowledge).replace("{context}", context).replace("{diff}", diff)
+    # 用不會出現在檔案內容裡的佔位符：若用 {diff} 這種，被插入的內容本身含同樣字串就會被二次替換。
+    prompt = PROMPT.replace("@@KNOWLEDGE@@", knowledge).replace("@@CONTEXT@@", context).replace("@@DIFF@@", diff)
     try:
         output, thinking = call_relay(base, key, model, prompt)
     except urllib.error.HTTPError as error:
