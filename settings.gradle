@@ -119,6 +119,7 @@ def platformProjects = [
         "platform-fabric-26.1.2"        : "platforms/fabric/26.x/26.1.2",
         "platform-fabric-26.2"          : "platforms/fabric/26.x/26.2",
         "platform-fabric-26.3"          : "platforms/fabric/26.x/26.3",
+        "platform-fabric-26.4"          : "platforms/fabric/26.x/26.4",
         "platform-fabric-26.x"          : "platforms/fabric/26.x/bundle",
         "platform-neoforge-1.20.1"      : "platforms/neoforge/1.20.1",
         "platform-neoforge-1.20.2"      : "platforms/neoforge/1.20/versions/1.20.2",
@@ -141,6 +142,7 @@ def platformProjects = [
         "platform-neoforge-26.1.2"      : "platforms/neoforge/26.x/versions/26.1.2",
         "platform-neoforge-26.2"        : "platforms/neoforge/26.x/versions/26.2",
         "platform-neoforge-26.3"        : "platforms/neoforge/26.x/versions/26.3",
+        "platform-neoforge-26.4"        : "platforms/neoforge/26.x/versions/26.4",
         "platform-forge-1.16.5"         : "platforms/forge/modern/1.16.5",
         "platform-forge-1.18.2"         : "platforms/forge/modern/1.18.2",
         "platform-forge-1.19.2"         : "platforms/forge/modern/1.19.2",
@@ -160,7 +162,8 @@ def platformProjects = [
         "platform-forge-26.1.1"         : "platforms/forge/26.x/versions/26.1.1",
         "platform-forge-26.1.2"         : "platforms/forge/26.x/versions/26.1.2",
         "platform-forge-26.2"           : "platforms/forge/26.x/versions/26.2",
-        "platform-forge-26.3"           : "platforms/forge/26.x/versions/26.3"
+        "platform-forge-26.3"           : "platforms/forge/26.x/versions/26.3",
+        "platform-forge-26.4"           : "platforms/forge/26.x/versions/26.4"
 ]
 
 // Aggregate modules need their implementation projects available during configuration.
@@ -183,7 +186,7 @@ def platformDependencies = [
                 .collect { "platform-fabric-${it}".toString() },
         "platform-fabric-1.21.x": (['1.21'] + (1..11).collect { "1.21.${it}" })
                 .collect { "platform-fabric-${it}".toString() },
-        "platform-fabric-26.x": ["26.1", "26.1.1", "26.1.2", "26.2", "26.3"]
+        "platform-fabric-26.x": ["26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4"]
                 .collect { "platform-fabric-${it}".toString() }
         // platform-neoforge-1.20.1 沒有列在這裡：它只是共用 platform-forge-1.20.1 的原始碼，
         // 而它的 build.gradle 已改用路徑引用。把那個專案 include 進來會讓 ForgeGradle 的
@@ -464,7 +467,10 @@ def fabricVersionBuildScript = { String dir ->
         case "1.21":
             return "platforms/fabric/1.21/version.gradle"
         case "26.x":
-            return "platforms/fabric/26.x/version.gradle"
+            // 26.4 needs Loom 1.19; the rest of the tree stays on the shared loom_version.
+            return version == "26.4" ?
+                    "platforms/fabric/26.x/version-26.4.gradle" :
+                    "platforms/fabric/26.x/version.gradle"
         default:
             return null
     }

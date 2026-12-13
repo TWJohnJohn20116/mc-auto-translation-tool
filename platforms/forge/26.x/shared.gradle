@@ -12,7 +12,8 @@ def sourceLayers = [
         "26.1.1": "api/26.1-26.1.2",
         "26.1.2": "api/26.1-26.1.2",
         "26.2"  : "api/26.2",
-        "26.3"  : "api/26.3"
+        "26.3"  : "api/26.3",
+        "26.4"  : "api/26.4"
 ]
 
 // Groovy's String.minus removes the first occurrence of the substring, not a prefix, so this only
@@ -35,7 +36,8 @@ def resourcePackFormats = [
         "26.1.1": 84,
         "26.1.2": 84,
         "26.2"  : 88,
-        "26.3"  : 92
+        "26.3"  : 92,
+        "26.4"  : 104
 ]
 def expectedResourcePackFormat = resourcePackFormats[gameVersion]
 if (expectedResourcePackFormat == null || project.ext.forgeResourcePackFormat != expectedResourcePackFormat) {
@@ -50,11 +52,23 @@ def sharedRoot = rootProject.file("platforms/forge/26.x/shared")
 sourceSets {
     main {
         java.srcDir project(":translator-core").file("src/main/java")
-        java.srcDir new File(sharedRoot, "common/src/main/java")
-        // RenderedTextBridge is shared with the 1.21 tree and Forge 1.19.2+; see
-        // platforms/forge/shared/rendered-1.19.2-plus.
-        java.srcDir new File(rootProject.file("platforms/forge/shared"),
-                "rendered-1.19.2-plus/src/main/java")
+        if (gameVersion == "26.4") {
+            // 26.4 changed AbstractWidget.visible to protected, dropped the mouse/delta
+            // parameters from Screen.extractRenderState and removed FormattedText.getString();
+            // api/26.4 carries adapted copies of the screen base, the sign-edit mixin and
+            // RenderedTextBridge, so the common/rendered originals are left out here (a
+            // sourceSet-wide exclude would also drop the api/26.4 copies: same file names).
+            java.source fileTree(dir: new File(sharedRoot, "common/src/main/java"),
+                    excludes: ["**/UniversalTranslatorConfigScreenBase.java",
+                               "**/mixin/SignEditScreenMixin.java",
+                               "**/mixin/TextFieldWidgetMixin.java"])
+        } else {
+            java.srcDir new File(sharedRoot, "common/src/main/java")
+            // RenderedTextBridge is shared with the 1.21 tree and Forge 1.19.2+; see
+            // platforms/forge/shared/rendered-1.19.2-plus.
+            java.srcDir new File(rootProject.file("platforms/forge/shared"),
+                    "rendered-1.19.2-plus/src/main/java")
+        }
         // ForgeLocalTextGuard is shared with Forge 1.18.2+ and 1.21, but each 26.x generation reaches the
         // chat field differently - client.gui.screen() here, client.screen under 26.1-26.1.2 - so both
         // api layers keep their own copy instead of mounting local-guard-1.18.2-plus.

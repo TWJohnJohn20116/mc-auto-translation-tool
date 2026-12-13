@@ -77,7 +77,7 @@ jobs:
             echo "full=false" >> "$GITHUB_OUTPUT"
           fi
 
-          # 48 個發布目標的權威清單，必須與 publish-release.yml 的 expected 陣列一致。
+          # 50 個發布目標的權威清單，必須與 publish-release.yml 的 expected 陣列一致。
           # 放在這裡才能用動態 matrix：只有被要求的目標會開 runner。
           TARGETS_JSON="$(cat <<'JSON'
           [
@@ -111,6 +111,7 @@ jobs:
             {"target": "mc26.1.2-forge", "project": "platform-forge-26.1.2", "jar_dir": "platforms/forge/26.x/versions/26.1.2", "java": "25"},
             {"target": "mc26.2-forge", "project": "platform-forge-26.2", "jar_dir": "platforms/forge/26.x/versions/26.2", "java": "25"},
             {"target": "mc26.3-forge", "project": "platform-forge-26.3", "jar_dir": "platforms/forge/26.x/versions/26.3", "java": "25"},
+            {"target": "mc26.4-forge", "project": "platform-forge-26.4", "jar_dir": "platforms/forge/26.x/versions/26.4", "java": "25"},
             {"target": "mc1.20.1-neoforge", "project": "platform-neoforge-1.20.1", "jar_dir": "platforms/neoforge/1.20.1", "java": "21"},
             {"target": "mc1.21.1-neoforge", "project": "platform-neoforge-1.21.1", "jar_dir": "platforms/neoforge/1.21/versions/1.21.1", "java": "21"},
             {"target": "mc1.21.3-neoforge", "project": "platform-neoforge-1.21.3", "jar_dir": "platforms/neoforge/1.21/versions/1.21.3", "java": "21"},
@@ -130,7 +131,8 @@ jobs:
             {"target": "mc26.1.1-neoforge", "project": "platform-neoforge-26.1.1", "jar_dir": "platforms/neoforge/26.x/versions/26.1.1", "java": "25"},
             {"target": "mc26.1.2-neoforge", "project": "platform-neoforge-26.1.2", "jar_dir": "platforms/neoforge/26.x/versions/26.1.2", "java": "25"},
             {"target": "mc26.2-neoforge", "project": "platform-neoforge-26.2", "jar_dir": "platforms/neoforge/26.x/versions/26.2", "java": "25"},
-            {"target": "mc26.3-neoforge", "project": "platform-neoforge-26.3", "jar_dir": "platforms/neoforge/26.x/versions/26.3", "java": "25"}
+            {"target": "mc26.3-neoforge", "project": "platform-neoforge-26.3", "jar_dir": "platforms/neoforge/26.x/versions/26.3", "java": "25"},
+            {"target": "mc26.4-neoforge", "project": "platform-neoforge-26.4", "jar_dir": "platforms/neoforge/26.x/versions/26.4", "java": "25"}
           ]
           JSON
           )"

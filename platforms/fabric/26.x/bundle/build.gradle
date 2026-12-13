@@ -31,7 +31,7 @@ base {
     archivesName = "mc-auto-translation-tool-fabric-26.x"
 }
 
-def supportedVersions = ["26.1", "26.1.1", "26.1.2", "26.2", "26.3"]
+def supportedVersions = ["26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4"]
 supportedVersions.each { gameVersion ->
     evaluationDependsOn(":platform-fabric-${gameVersion}")
 }

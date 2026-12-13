@@ -1,0 +1,13 @@
+plugins {
+    // Minecraft 26.4 needs Loom 1.19 (and Gradle 9.8); Loom 1.17 cannot parse its
+    // version metadata ("Failed to setup Minecraft: For input string: 3-mojang").
+    // The other 26.x modules stay on the shared loom_version.
+    id "net.fabricmc.fabric-loom" version "${loom_26_4_version}"
+}
+
+// Same coordinates as version.gradle; only the Loom version differs (see above).
+ext.fabricMinecraftVersion = gradle.ext.fabricVersionCoordinate(project, "minecraft", "minecraft", "_version")
+ext.fabricLoaderVersion = gradle.ext.fabricVersionCoordinate(project, "loader", "loader", "_version")
+ext.fabricApiVersion = gradle.ext.fabricVersionCoordinate(project, "fabricApi", "fabric_api", "_version")
+
+apply from: rootProject.file("platforms/fabric/26.x/shared.gradle")
