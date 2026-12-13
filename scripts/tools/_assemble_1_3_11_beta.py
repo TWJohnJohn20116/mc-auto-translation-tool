@@ -11,7 +11,7 @@
 因此這支腳本現在遵守三條規則：
 
 1. **清單只有一個來源**：目標、``project`` 與 ``jar_dir`` 全部從
-   ``.github/workflows/prepare-release.yml`` 的 ``TARGETS_JSON`` 讀出（那是 48 個發布目標的
+   ``.github/workflows/prepare-release.yml`` 的 ``TARGETS_JSON`` 讀出（那是 50 個發布目標的
    權威清單），並用 ``settings.gradle`` 的 ``platformProjects`` 交叉驗證 ``project`` 名稱。
    分片門檻與後綴公式也只有一份：``scripts/release_layout.py``。
 2. **不靜默毀資料**：目標目錄若已存在且不是這次產生的，預設拒絕執行（要覆蓋得明確加
@@ -50,7 +50,7 @@ from prepare_release_assets import (  # noqa: E402  (同上)
     installable_names,
 )
 
-#: 48 個發布目標的權威清單（prepare-release.yml 的 TARGETS_JSON）。
+#: 50 個發布目標的權威清單（prepare-release.yml 的 TARGETS_JSON）。
 PREPARE_WORKFLOW = ROOT / ".github" / "workflows" / "prepare-release.yml"
 
 #: 平台專案的 include 清單，用來交叉驗證 prepare-release.yml 的 project 名稱。

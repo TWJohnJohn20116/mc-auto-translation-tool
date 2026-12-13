@@ -16,14 +16,15 @@ requiredProperties.each { propertyName ->
 ext.legacyLoaderVersion = project.ext.fabricLoaderVersion.toString()
 
 // Each version lists its source layers in override order: later layers win.
-// api/26.1-26.3 holds the three settings screens; they reach the screen stack through
+// api/26.1-26.3 holds the three settings screens (api/26.4 has its own copies); they reach the screen stack through
 // FabricScreenOpener, which is the only part that 26.2 changed.
 def sourceLayers = [
         "26.1"  : ["api/26.1-26.3", "api/26.1-26.1.2"],
         "26.1.1": ["api/26.1-26.3", "api/26.1-26.1.2"],
         "26.1.2": ["api/26.1-26.3", "api/26.1-26.1.2"],
         "26.2"  : ["api/26.1-26.3", "api/26.2-26.3", "api/26.2"],
-        "26.3"  : ["api/26.1-26.3", "api/26.2-26.3", "api/26.3"]
+        "26.3"  : ["api/26.1-26.3", "api/26.2-26.3", "api/26.3"],
+        "26.4"  : ["api/26.2-26.3", "api/26.4"]
 ]
 
 // Groovy's String.minus removes the first occurrence of the substring, not a prefix, so deriving the
@@ -142,7 +143,18 @@ loom {
 
 sourceSets {
     client {
-        java.srcDir new File(sharedRoot, "common/src/client/java")
+        if (gameVersion == "26.4") {
+            // api/26.4 carries adapted copies of the sign-edit mixin and RenderedTextBridge
+            // (26.4 dropped Screen.extractRenderState's mouse/delta parameters and
+            // FormattedText.getString()); leave the common originals out. The three screens
+            // likewise live in api/26.4 instead of api/26.1-26.3 for this version.
+            java.source fileTree(dir: new File(sharedRoot, "common/src/client/java"),
+                    excludes: ["**/mixin/SignEditScreenMixin.java",
+                               "**/mixin/TextFieldWidgetMixin.java",
+                               "**/RenderedTextBridge.java"])
+        } else {
+            java.srcDir new File(sharedRoot, "common/src/client/java")
+        }
         java.srcDir rootProject.file("platforms/fabric/shared/settings/modern/src/main/java")
         // Byte-identical in every Fabric tree from 1.14 up; see platforms/fabric/shared/common.
         java.srcDir rootProject.file("platforms/fabric/shared/common/src/client/java")
@@ -152,7 +164,13 @@ sourceSets {
         layers.each { layer ->
             def layerDir = new File(sharedRoot, "${layer}/src/client/java")
             if (layerDir.directory) {
-                java.srcDir layerDir
+                if (gameVersion == "26.4" && layer == "api/26.2-26.3") {
+                    // api/26.4 carries the Hud context mixin without DeltaTracker parameters.
+                    java.source fileTree(dir: layerDir,
+                            excludes: ["**/mixin/InGameHudContextMixin.java"])
+                } else {
+                    java.srcDir layerDir
+                }
             } else if (!sharedFlagLayers.contains(layer)) {
                 throw new GradleException(
                         "Source layer '${layer}' of ${gameVersion} has no directory under ${sharedRoot}" +

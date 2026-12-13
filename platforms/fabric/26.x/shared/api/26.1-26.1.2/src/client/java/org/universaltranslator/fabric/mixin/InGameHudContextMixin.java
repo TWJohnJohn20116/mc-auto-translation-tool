@@ -44,21 +44,7 @@ abstract class InGameHudContextMixin {
         TranslationRenderContext.pop();
     }
 
-    @Inject(
-            method = "extractTabList(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
-            at = @At("HEAD"))
-    private void universalTranslator$enterPlayerList(
-            GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo callback) {
-        TranslationRenderContext.push(TextKind.PLAYER_LIST_HEADER);
-    }
 
-    @Inject(
-            method = "extractTabList(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
-            at = @At("RETURN"))
-    private void universalTranslator$leavePlayerList(
-            GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo callback) {
-        TranslationRenderContext.pop();
-    }
 
     @Inject(
             method = "extractTitle(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",

@@ -63,7 +63,8 @@ def entryLayerSharedDirs = [
         "1.21.9-1.21.11": [],
         "26.1-26.1.2"   : [],
         "26.2"          : [],
-        "26.3"          : []
+        "26.3"          : [],
+        "26.4"          : []
 ]
 if (!entryLayerSharedDirs.containsKey(project.ext.neoforgeEntryLayer)) {
     throw new GradleException(
@@ -232,7 +233,8 @@ def resourcePackFormats26 = [
         "26.1.1": 84,
         "26.1.2": 84,
         "26.2"  : 88,
-        "26.3"  : 92
+        "26.3"  : 92,
+        "26.4"  : 104
 ]
 def expectedResourcePackFormat26 = resourcePackFormats26[project.ext.neoforgeMinecraftVersion]
 if (expectedResourcePackFormat26 != null && project.ext.has("neoforgeResourcePackFormat")
@@ -258,19 +260,21 @@ sourceSets {
         java.srcDir rootProject.file("platforms/forge/shared/common/src/main/java")
         // RenderedTextBridge now lives in one shared Forge layer instead of each tree's common
         // layer. The NeoForge targets reuse the Forge layers, so they have to add it explicitly.
-        java.srcDir new File(rootProject.file("platforms/forge/shared"),
-                "rendered-1.19.2-plus/src/main/java")
+        if (project.ext.neoforgeMinecraftVersion != "26.4") {
+            java.srcDir new File(rootProject.file("platforms/forge/shared"),
+                    "rendered-1.19.2-plus/src/main/java")
+        }
         // ForgeLocalTextGuard moved to a shared Forge layer too; NeoForge reuses the Forge layers,
         // so it needs it explicitly. Both 26.x layers keep their own copy instead (26.2 reaches the
         // chat field through client.gui.screen(), 26.1-26.1.2 through client.screen), and their Forge
         // api layers already supply it.
-        if (!(project.ext.neoforgeEntryLayer in ["26.1-26.1.2", "26.2", "26.3"])) {
+        if (!(project.ext.neoforgeEntryLayer in ["26.1-26.1.2", "26.2", "26.3", "26.4"])) {
             java.srcDir new File(rootProject.file("platforms/forge/shared"),
                     "local-guard-1.18.2-plus/src/main/java")
         }
         // ForgeTranslationRuntime is shared between Forge 1.21.9+ and 26.x; NeoForge reuses the
         // same layers, so the entrypoints that map onto them need it as well.
-        if (project.ext.neoforgeEntryLayer in ["1.21.9-1.21.11", "26.1-26.1.2", "26.2", "26.3"]) {
+        if (project.ext.neoforgeEntryLayer in ["1.21.9-1.21.11", "26.1-26.1.2", "26.2", "26.3", "26.4"]) {
             java.srcDir new File(rootProject.file("platforms/forge/shared"),
                     "runtime-1.21.9-plus/src/main/java")
         }
@@ -279,7 +283,18 @@ sourceSets {
         // layers; the other layers differ in how they read the client state, so they keep their own.
         // The mapping lives in entryLayerSharedDirs above so a new layer cannot silently omit it.
         entryLayerShared.each { shared -> java.srcDir new File(shared, "src/main/java") }
-        forgeLayers.each { layer -> java.srcDir new File(layer, "src/main/java") }
+        forgeLayers.each { layer ->
+            if (project.ext.neoforgeMinecraftVersion == "26.4" && layer.name == "common") {
+                // Same 26.4 API changes as the Forge tree: api/26.4 carries adapted copies of
+                // the screen base and sign-edit mixin, so leave the common originals out.
+                java.source fileTree(dir: new File(layer, "src/main/java"),
+                        excludes: ["**/UniversalTranslatorConfigScreenBase.java",
+                                   "**/mixin/SignEditScreenMixin.java",
+                               "**/mixin/TextFieldWidgetMixin.java"])
+            } else {
+                java.srcDir new File(layer, "src/main/java")
+            }
+        }
         forgeExtraRoots.each { extra -> java.srcDir new File(extra, "src/main/java") }
         forgeScreenRoots.each { root -> java.srcDir new File(root, "src/main/java") }
         forgeSharedLayers.each { layer ->
