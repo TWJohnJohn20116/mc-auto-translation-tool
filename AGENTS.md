@@ -513,11 +513,20 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
   只在 `legacy-targets.yml` 編譯，PR 的 `主要建置` 完全看不到它們。改到那些層之後要跑
   `gh workflow run legacy-targets.yml --ref <branch>` 並確認 24 個目標全綠，否則會等到每週排程
   才發現紅燈（2026-10-22 就差點把未編譯過的 `legacy-common` 改動合進 `main`）。
+- **Forge 26.x 相鄰版本共用 API 層**：`platforms/forge/26.x/shared/api/<版本範圍>` 只放一份多個版本
+  完全相同的 API 檔案，各版本在 `api/<版本>` 只保留真正不同的 override。`platforms/forge/26.x/shared.gradle`
+  的 `sourceLayers` 是依序掛載的層清單：26.2 與 26.3 都先掛 `api/26.2-26.3`，再各掛自己的
+  `api/26.2`／`api/26.3`（目前各只有 `UniversalTranslatorForgeClient.java`，按鍵常數不同）。新增版本
+  先逐檔比對相鄰層，相同檔案優先評估共用或擴大既有範圍，不要整份複製；版本層也不得再放共用層已有的
+  同名檔案。`validateDualLayerApiParity` 會比較每個版本實際掛載的來源並擋下重複，說明見
+  `platforms/forge/26.x/shared/README.md`。
 - **NeoForge 複用 Forge 的層**：`neoforgeForgeLayers`（各版本 `build.gradle`）決定 NeoForge 從哪幾個
   `platforms/forge/<樹>/shared` 層取 Java 原始碼。把某個類別從那些層搬到新的共用層時，**必須同時**
-  在 `platforms/neoforge/shared.gradle` 掛上新層（有例外版本時用 `neoforgeEntryLayer` 或
-  `sourceLayer` 條件），並在 `platforms/neoforge/1.20.1/build.gradle` 這個手寫 `srcDirs` 也補一行。
-  2026-10-22 就是漏了這一步，讓 4 個 neoforge job 全紅（#141）。
+  更新重用它的 NeoForge 模組：26.x 在版本 `build.gradle` 的 `neoforgeForgeLayers` 補上新層，並保持
+  共用層排在版本 override 之前（26.2／26.3 必須同時列出 `api/26.2-26.3` 與自己的 `api/<版本>`；
+  `validateNeoForgeModuleCoordinates` 會比對完整順序）。若新層不是由既有的 `neoforgeForgeLayers`
+  迴圈掛載，才在 `platforms/neoforge/shared.gradle` 加掛；`platforms/neoforge/1.20.1/build.gradle`
+  這種手寫 `srcDirs` 也要補一行。2026-10-22 就是漏了這一步，讓 4 個 neoforge job 全紅（#141）。
 - **測試裡的「伺服器執行緒 + 客戶端斷言」有兩個時序陷阱**，2026-10-22 各踩一次：
   1. `AtomicReference.set(...)` 必須在寫出回應**之前**。客戶端一收到回應就解除阻塞並斷言，
      之後才設的值會是 `null`（`ProviderSelfTest.serveProbeRequest`，#141）。
@@ -532,6 +541,7 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
   2026-10-06 就因此白做了一次無效的 `overrides`。要重新產生 lockfile 時用專案指定的版本，
   不要用系統上剛好裝的那個（版本不同會產生大量無關的 lockfile 變動）。
 - 文件為三語：`docs/Zh-cn`（主）、`docs/Zh-tw`、`docs/en`；改一份時要考慮同步其餘兩份。
+- **`CHANGELOG.md` 待發布區塊**：日常功能、修復、重構、CI／文件等值得記錄的變更，完成時要寫進 `CHANGELOG.md` 最上方（最新已發布版本之前）的 `## 待發布` 區塊；沒有這個區塊就新增，不要直接改已發布版本的區段。真正發版時才把待發布條目整理成 `## <mod_version> - <日期>` 區段並依發布流程更新版本號。
 - 不要提交 `build/` 產物或 `hs_err_pid*.log`；也不要為了方便而修改 `.gitignore` 讓產物進版控。
 - 回報時附上對應的 GitHub Actions run 連結。尚未推送、尚未經 CI 驗證的變更，必須明確說明
   「尚未經 CI 驗證」，不得描述成「已通過」。

@@ -747,14 +747,28 @@ test("keeps the version numbers hard-coded in the docs equal to gradle.propertie
   // 發布派送用 `CHANGELOG.md` 的 `## <版本> - ` 區段當 release notes，而那個檢查在
   // `publish-release.yml`、只有 push `main` 之後才跑；同一個前提搬到 PR 階段，半套 bump 才會提早紅。
   const changelog = await readFile(new URL("../../CHANGELOG.md", import.meta.url), "utf8");
-  const newestSection = changelog.match(/^## .+$/m)?.[0] ?? "";
+  // 日常變更先寫在最上方的 `## 待發布` 區塊；已發布版本仍是第一個版本區段，必須等於目前版本。
+  // 發版時把待發布條目整理進 `## <mod_version> - <日期>`，因此兩種狀態都要守到。
+  const sectionHeadings = [...changelog.matchAll(/^## .+$/gm)].map((match) => match[0]);
+  const pendingHeading = "## 待發布";
+  const pendingIndex = sectionHeadings.indexOf(pendingHeading);
   assert.ok(
-    newestSection.startsWith(`## ${modVersion} - `),
-    `CHANGELOG.md 最新的區段標題是「${newestSection}」，不是「## ${modVersion} - <日期>」`,
+    pendingIndex === -1 || pendingIndex === 0,
+    "CHANGELOG.md 的「## 待發布」必須位於最上方",
+  );
+  const newestVersionSection =
+    (pendingIndex === 0 ? sectionHeadings[1] : sectionHeadings[0]) ?? "";
+  assert.ok(
+    newestVersionSection.startsWith(`## ${modVersion} - `),
+    `CHANGELOG.md 最上方的版本區段標題是「${newestVersionSection}」，不是「## ${modVersion} - <日期>」`,
   );
   // 標題以外的內容沒有任何關卡（`DOC_FILES` 不含這份檔案），而 release notes 逐字取自本版區段。
   // NeoForge 沒有家族合併，任何「a–b」範圍都會被讀成「每一版都有」，補不上的缺口必須明寫。
-  const notesBody = changelog.split(/^## /m)[1] ?? "";
+  const versionSection = changelog
+    .split(/^## /m)
+    .find((section) => section.startsWith(`${modVersion} - `));
+  assert.ok(versionSection, `CHANGELOG.md 找不到 ${modVersion} 的版本區段`);
+  const notesBody = versionSection;
   assert.doesNotMatch(
     notesBody,
     NEOFORGE_RANGE_CLAIM,

@@ -267,9 +267,10 @@ sourceSets {
                     "rendered-1.19.2-plus/src/main/java")
         }
         // ForgeLocalTextGuard moved to a shared Forge layer too; NeoForge reuses the Forge layers,
-        // so it needs it explicitly. Both 26.x layers keep their own copy instead (26.2 reaches the
-        // chat field through client.gui.screen(), 26.1-26.1.2 through client.screen), and their Forge
-        // api layers already supply it.
+        // so it needs it explicitly. The 26.x API families keep their own copies instead (26.2-26.4
+        // reach the chat field through client.gui.screen(), 26.1-26.1.2 through client.screen), and
+        // the Forge api layers listed in neoforgeForgeLayers already supply them; 26.2 and 26.3 mount
+        // api/26.2-26.3 before their own override layer.
         if (!(project.ext.neoforgeEntryLayer in ["26.1-26.1.2", "26.2", "26.3", "26.4"])) {
             java.srcDir new File(rootProject.file("platforms/forge/shared"),
                     "local-guard-1.18.2-plus/src/main/java")

@@ -100,13 +100,14 @@ flowchart TD
    - 子專案（例如 `platforms/fabric/1.20/versions/1.20.4`）內部只有 `fabric.mod.json` 與版本相依性宣告，其 Java 代碼是在編譯時直接掛載共用目錄的 sourceSet。
 3. **Forge 共用層**：
    - `platforms/forge/shared/` 封裝了現代 Forge 的 Client Mod 事件與 Mixin 進入點，1.16.5 至 1.20.1 共用同一套客戶端代碼。
+   - 26.x 的 `platforms/forge/26.x/shared/api/` 以版本範圍共用 API：`api/26.2-26.3` 只放一份 26.2 與 26.3 完全相同的 9 個檔案，兩版各自只在 `api/26.2`、`api/26.3` 保留按鍵常數不同的 `UniversalTranslatorForgeClient.java`；實際掛載順序以 `platforms/forge/26.x/shared.gradle` 的 `sourceLayers` 為權威。相鄰版本 API 相同時優先抽成 `api/<版本範圍>` 共用層或擴大既有範圍，不要整份複製；`validateDualLayerApiParity` 會比較各版本實際掛載的來源並擋下重複的版本層。
 4. **NeoForge 座標層**：
    - `platforms/neoforge/<版本>/build.gradle` 只有座標（Minecraft 版本、NeoForge 版本、Java release、entrypoint 層、metadata 層、要重用的 Forge 共用層）；
      所有 `sourceSets`、資源與編譯設定都在 `platforms/neoforge/shared.gradle`。
    - 只有 NeoForge 真正獨有的東西留在 `platforms/neoforge/shared/`：`entrypoints/<layer>/` 的兩個 `@Mod`／client 類別，
      以及 `metadata/<layer>/` 的 `universal-translator.neoforge.mixins.json`。
    - 其餘（common API、版本 family、語言檔、`pack.mcmeta`）直接指向對應的 `platforms/forge/` 目錄，不保留副本。
-   - `./gradlew validateNeoForgeModuleCoordinates` 會驗證每個座標都解析得到目錄，且宣告的 Forge 層與 Forge 樹自己的版本對應表一致。
+   - `./gradlew validateNeoForgeModuleCoordinates` 會驗證每個座標都解析得到目錄，且宣告的 Forge 層清單（含共用層與版本 override 的順序）與 Forge 樹自己的版本對應表一致。
 
 ---
 

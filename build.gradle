@@ -334,36 +334,44 @@ tasks.register("validateDualLayerApiParity") {
     description = "Keeps the hand-maintained 26.x Forge and Fabric API layers structurally identical."
 
     doLast {
-        // The 26.1-26.1.2 and 26.2 layers are hand-maintained copies of the same client body; the only
-        // difference allowed between them is how each generation names the HUD, the chat HUD and
-        // setScreen. Round after round of fixes landed in one copy only — the local-input guard report,
-        // a row bound, a type cast — so the members each file declares are compared here: a helper that
-        // exists in one layer and not the other is the shape every one of those misses took.
-        def pairs = [
-                ["platforms/forge/26.x/shared/api/26.1-26.1.2", "platforms/forge/26.x/shared/api/26.2"],
-                ["platforms/forge/26.x/shared/api/26.2", "platforms/forge/26.x/shared/api/26.3"],
-                ["platforms/forge/26.x/shared/api/26.3", "platforms/forge/26.x/shared/api/26.4"]
+        // 26.2 and 26.3 mount api/26.2-26.3 plus their own api/<version> override layer, so the
+        // comparison looks at each version's effective sources rather than one directory. The
+        // 26.1-26.1.2, 26.2/26.3 and 26.4 generations still differ only where the named exemptions
+        // below say they do; a fix that lands in one generation alone must still fail.
+        def forgeApi = "platforms/forge/26.x/shared/api"
+        // Keep in sync with sourceLayers in platforms/forge/26.x/shared.gradle.
+        def forgeApiLayers = [
+                "26.1": ["26.1-26.1.2"],
+                "26.2": ["26.2-26.3", "26.2"],
+                "26.3": ["26.2-26.3", "26.3"],
+                "26.4": ["26.4"]
         ]
-        // A file that legitimately exists in one layer only still has to be named here, or the next
-        // omission is indistinguishable from it. ForgeLocalTextGuard is 26.2's own copy on purpose:
-        // platforms/forge/26.x/shared.gradle mounts platforms/forge/shared/local-guard-1.18.2-plus
-        // for the 26.1-26.1.2 layer, and 26.2 reads the chat field through client.gui.screen().
+        def pairs = [
+                ["26.1", "26.2"],
+                ["26.2", "26.3"],
+                ["26.3", "26.4"]
+        ]
+        // A file that legitimately exists in one generation only still has to be named here, or the next
+        // omission is indistinguishable from it. ForgeLocalTextGuard stays in the 26.2-26.3 shared
+        // layer on purpose: platforms/forge/26.x/shared.gradle mounts
+        // platforms/forge/shared/local-guard-1.18.2-plus for the 26.1-26.1.2 layer, while 26.2/26.3
+        // read the chat field through client.gui.screen().
         def dualLayerFileExempt = [
                 "src/main/java/org/universaltranslator/forge/ForgeLocalTextGuard.java"
         ] as Set
-        // The other permitted difference: 26.2 forwards the rendered-input report to its own
-        // ForgeLocalTextGuard, while 26.1-26.1.2 reads the chat field reflectively and has nothing to
-        // feed. Both copies keep the seam's signature, which is what the shared mixin calls.
+        // The other permitted difference: 26.2/26.3 forward the rendered-input report to their
+        // shared ForgeLocalTextGuard, while 26.1-26.1.2 reads the chat field reflectively and has
+        // nothing to feed. Both keep the seam's signature, which is what the shared mixin calls.
         def dualLayerBodyExempt = [
                 ("src/main/java/org/universaltranslator/forge/ForgeChatInputTracker.java"):
                         ["trackRenderedInput"] as Set
         ]
         // Minecraft 26.4 is a deliberate API fork, not a mirror of 26.3: AbstractWidget.visible
         // became protected, Screen/AbstractWidget render signatures lost their mouse/delta
-        // parameters, and FormattedText lost getString(). Only this one pair may skip the
+        // parameters, and FormattedText lost getString(). Only the 26.3 -> 26.4 pair may skip the
         // strict comparison, and only for files named here with the reason they diverged.
         def dualLayerForkExempt = [
-                ("platforms/forge/26.x/shared/api/26.3 -> platforms/forge/26.x/shared/api/26.4"): [
+                ("26.3 -> 26.4"): [
                         // 26.4-only copies that replace common/shared originals for this target.
                         "src/main/java/org/universaltranslator/forge/RenderedTextBridge.java",
                         "src/main/java/org/universaltranslator/forge/UniversalTranslatorConfigScreenBase.java",
@@ -512,38 +520,57 @@ tasks.register("validateDualLayerApiParity") {
         }
 
         def failures = []
-        pairs.each { pair ->
-            // project.file(), not new File(): the latter resolves against the JVM working directory,
-            // which is the Gradle daemon's rather than this project's — on CI that made every shared
-            // file look present in one layer and absent in the other.
-            def leftRoot = project.file(pair[0])
-            def rightRoot = project.file(pair[1])
-            if (!leftRoot.isDirectory() || !rightRoot.isDirectory()) {
-                return
-            }
-            def pairKey = "${pair[0]} -> ${pair[1]}".toString()
-            def forkExempt = dualLayerForkExempt.containsKey(pairKey)
-                    ? dualLayerForkExempt.get(pairKey) : Collections.emptySet()
-            // Both directions: walking only the left layer could never see a file that exists in the
-            // right one alone, which is the other half of the same drift.
-            def relatives = new TreeSet<String>()
-            [leftRoot, rightRoot].each { File root ->
+        def filesForVersion = { String version ->
+            def sources = new TreeMap()
+            forgeApiLayers[version].each { String layerName ->
+                def root = project.file("${forgeApi}/${layerName}")
+                if (!root.isDirectory()) {
+                    failures.add("${forgeApi}/${layerName} is missing; ${version} mounts it")
+                    return
+                }
                 fileTree(root) {
                     include "**/*.java"
                     exclude "**/build/**"
-                }.files.each { source ->
-                    relatives.add(root.toPath().relativize(source.toPath()).toString().replace('\\', '/'))
+                }.files.each { File source ->
+                    def relative = root.toPath().relativize(source.toPath()).toString().replace('\\', '/')
+                    if (sources.containsKey(relative)) {
+                        def previous = sources.get(relative)
+                        failures.add("${relative} is provided by both api/${previous.layer} and " +
+                                "api/${layerName} for ${version}; keep identical API files in the shared " +
+                                "layer and only genuine overrides in api/${version}")
+                    } else {
+                        sources.put(relative, [file: source, layer: layerName])
+                    }
                 }
             }
+            return sources
+        }
+        def filesByVersion = [:]
+        forgeApiLayers.keySet().each { String version ->
+            filesByVersion.put(version, filesForVersion(version))
+        }
+        pairs.each { pair ->
+            def leftFiles = filesByVersion.get(pair[0])
+            def rightFiles = filesByVersion.get(pair[1])
+            def pairKey = "${pair[0]} -> ${pair[1]}".toString()
+            def forkExempt = dualLayerForkExempt.containsKey(pairKey)
+                    ? dualLayerForkExempt.get(pairKey) : Collections.emptySet()
+            // Both directions: walking only the left version could never see a file that exists in the
+            // right one alone, which is the other half of the same drift.
+            def relatives = new TreeSet<String>()
+            relatives.addAll(leftFiles.keySet())
+            relatives.addAll(rightFiles.keySet())
             relatives.each { String relative ->
-                def left = new File(leftRoot, relative)
-                def right = new File(rightRoot, relative)
+                def left = leftFiles.containsKey(relative) ? leftFiles.get(relative).file : null
+                def right = rightFiles.containsKey(relative) ? rightFiles.get(relative).file : null
+                def leftPresent = left != null && left.isFile()
+                def rightPresent = right != null && right.isFile()
                 def normalised = relative.replace('\\', '/')
-                if (!left.isFile() || !right.isFile()) {
+                if (!leftPresent || !rightPresent) {
                     if (!dualLayerFileExempt.contains(normalised) && !forkExempt.contains(normalised)) {
-                        failures.add("${normalised} exists in ${left.isFile() ? pair[0] : pair[1]} " +
-                                "but not in ${left.isFile() ? pair[1] : pair[0]}; add the missing file " +
-                                "or list it in dualLayerFileExempt / dualLayerForkExempt with the layer " +
+                        failures.add("${normalised} exists in ${leftPresent ? pair[0] : pair[1]} " +
+                                "but not in ${leftPresent ? pair[1] : pair[0]}; add the missing file " +
+                                "or list it in dualLayerFileExempt / dualLayerForkExempt with the version " +
                                 "that makes the omission safe")
                     }
                     return
@@ -569,8 +596,8 @@ tasks.register("validateDualLayerApiParity") {
                         return
                     }
                     if (bodyText != rightBodies.get(member) && !exemptMembers.contains(member)) {
-                        failures.add("${normalised} has a different body for ${member} in the two " +
-                                "layers; the same fix has to land in both copies")
+                        failures.add("${normalised} has a different body for ${member} in ${pair[0]} and " +
+                                "${pair[1]}; the same fix has to land in both versions")
                     }
                 }
                 rightBodies.each { String member, String bodyText ->
@@ -1664,13 +1691,17 @@ tasks.register("validateNeoForgeModuleCoordinates") {
                     problems.add("${relative}: neoforgeForgeLayers lists no layers".toString())
                 }
                 // shared.gradle reads neoforgeForgeLayers.last() to pick the runtime/draw-context
-                // variant, so a third entry silently changes which one .last() returns while the
-                // layer itself still resolves. Exactly [common, <one family>] is the only shape the
-                // rest of the wiring understands.
-                if (!names.isEmpty() && (names.size() != 2 || names[0] != "common")) {
+                // variant for the 1.21 tree, so that tree keeps exactly [common, <one family>].
+                // Forge 26.x may add version override layers after its shared family layer:
+                // 26.2/26.3 mount api/26.2-26.3 plus their own api/<version> override. The
+                // cross-check below compares the full ordered list with Forge's sourceLayers.
+                def isForge26 = forgeRoot != null && unquote(forgeRoot) == "platforms/forge/26.x/shared"
+                def validShape = !names.isEmpty() && names[0] == "common" &&
+                        (isForge26 ? names.size() >= 2 : names.size() == 2)
+                if (!validShape) {
                     problems.add(
-                            "${relative}: neoforgeForgeLayers must be [\"common\", <one family layer>], " +
-                                    "got ${names}".toString())
+                            "${relative}: neoforgeForgeLayers must be [\"common\", <family layer>" +
+                                    (isForge26 ? ", <version override>..." : "") + "], got ${names}".toString())
                 }
                 names.each { name ->
                     if (forgeRoot != null && !file("${unquote(forgeRoot)}/${name}").isDirectory()) {
@@ -1778,7 +1809,7 @@ tasks.register("validateNeoForgeModuleCoordinates") {
         // Forge map can tell us it is the wrong one. The three trees spell their maps
         // differently:
         //   forge/1.21   versionFamilies = ["<family>": ["<version>", ...]]
-        //   forge/26.x   sourceLayers    = ["<version>": "<layer>"]
+        //   forge/26.x   sourceLayers    = ["<version>": ["<layer>", ...]]
         //   forge/modern sourceLayers    = ["<version>": ["<layer>", ...]]
         def mapBody = { File source, String mapName ->
             def matcher = source.getText("UTF-8") =~ /(?s)def\s+${mapName}\s*=\s*\[(.*?)\n\]/
@@ -1816,13 +1847,13 @@ tasks.register("validateNeoForgeModuleCoordinates") {
 
         def body26 = mapBody(file("platforms/forge/26.x/shared.gradle"), "sourceLayers")
         def parsed26 = 0
-        def layerByVersion26 = [:]
-        (body26 =~ /"([^"]+)"\s*:\s*"([^"]+)"/).each { match ->
+        def layersByVersion26 = [:]
+        (body26 =~ /"([^"]+)"\s*:\s*\[([^\]]*)\]/).each { match ->
             parsed26++
-            layerByVersion26[match[1]] = match[2]
+            layersByVersion26[match[1]] = (match[2] =~ /"([^"]+)"/).collect { it[1] }
         }
         requireShape(file("platforms/forge/26.x/shared.gradle"), "sourceLayers", body26, parsed26,
-                '"<version>": "<layer>"')
+                '"<version>": ["<layer>", ...]')
 
         def bodyModern = mapBody(file("platforms/forge/modern/shared.gradle"), "sourceLayers")
         def parsedModern = 0
@@ -1869,6 +1900,7 @@ tasks.register("validateNeoForgeModuleCoordinates") {
             def declaredLayers = quoteList(coordinateValue(text, "neoforgeForgeLayers") ?: "")
 
             def expected = null
+            def expectedLayers = null
             def source = null
             if (relative.startsWith("platforms/neoforge/1.20.1/")) {
                 // The hand-written 1.20.1 source set names platforms/forge/modern/1.20.1 plus the same
@@ -1883,7 +1915,8 @@ tasks.register("validateNeoForgeModuleCoordinates") {
                 }
                 source = "platforms/forge/1.21/shared.gradle versionFamilies"
             } else if (relative.startsWith("platforms/neoforge/26.x/versions/")) {
-                expected = layerByVersion26[directoryVersion]
+                def forge26Layers = layersByVersion26[directoryVersion]
+                expectedLayers = forge26Layers == null ? null : ["common"] + forge26Layers
                 source = "platforms/forge/26.x/shared.gradle sourceLayers"
             } else if (relative.startsWith("platforms/neoforge/1.20/versions/")) {
                 // 1.20.2/1.20.4/1.20.6 have no Forge counterpart of their own; they reuse
@@ -1895,7 +1928,14 @@ tasks.register("validateNeoForgeModuleCoordinates") {
             if (source == null) {
                 return
             }
-            if (expected == null) {
+            if (expectedLayers != null) {
+                if (declaredLayers != expectedLayers) {
+                    crossCheckProblems.add(
+                            "${relative}: neoforgeForgeLayers ${declaredLayers} must match " +
+                                    "${expectedLayers} from ${source} for ${directoryVersion}; mount the " +
+                                    "shared layer and the version override in the same order as Forge".toString())
+                }
+            } else if (expected == null) {
                 crossCheckProblems.add(
                         "${relative}: cannot resolve the expected Forge layer for " +
                                 "${directoryVersion} from ${source}".toString())

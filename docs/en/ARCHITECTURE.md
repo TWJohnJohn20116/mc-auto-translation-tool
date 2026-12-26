@@ -39,6 +39,12 @@ loader module is responsible only for:
 This lets legacy Forge and modern Fabric versions share the same algorithms while producing
 separate compatible JARs.
 
+In Forge 26.x, API files that are identical across adjacent versions live once in a shared
+`platforms/forge/26.x/shared/api/<version-range>` layer (for example, `api/26.2-26.3`); version
+layers keep only genuine overrides, and the tree's `shared.gradle` mounts them in order through
+`sourceLayers`. Evaluate sharing or widening an existing range before copying an API layer for a
+new version, and keep `neoforgeForgeLayers` on reusing NeoForge modules in sync, including layer order.
+
 ## Capture strategy
 
 - Fabric 1.16.5, 1.19.2, 1.20.1, 1.21.4, 1.21.5, 1.21.11, 26.1, 26.1.2, 26.2, 26.3, and 26.4 replace display
