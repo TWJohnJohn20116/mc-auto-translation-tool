@@ -305,8 +305,12 @@ jobs:
     # 會吃滿預設 360 分鐘，把 CI 總結 與整個 PR 一起吊在那裡。
     timeout-minutes: 10
     outputs:
-      targets: ${{ steps.resolve.outputs.targets }}
-      forge_changed: ${{ steps.forge.outputs.changed }}
+      # 受影響目標的動態矩陣（platform-build／legacy-build 用 fromJSON 消費）；空矩陣以哨兵表示，
+      # count 才是「這次真正要建幾個目標」的權威答案，CI 總結 也只依 count 接受 skipped。
+      platform_matrix: ${{ steps.affected.outputs.platform_matrix }}
+      platform_count: ${{ steps.affected.outputs.platform_count }}
+      legacy_matrix: ${{ steps.affected.outputs.legacy_matrix }}
+      legacy_count: ${{ steps.affected.outputs.legacy_count }}
       release_dir_exists: ${{ steps.resolve.outputs.release_dir_exists }}
       # 「上一個 commit 還有 downloads/<version>、這一個沒有」——與「還沒準備」不同（見 steps.resolve）。
       release_removed: ${{ steps.resolve.outputs.release_removed }}
@@ -327,20 +331,17 @@ jobs:
           REQUESTED: ${{ github.event.inputs.targets }}
         run: |
           set -euo pipefail
-          # Whitespace is stripped here because GitHub expressions provide no
-          # replace()/trim(); the jobs below match comma-wrapped target names.
+          # GitHub expressions provide no replace()/trim(); normalize the dispatch input once here.
           requested="$(printf '%s' "${REQUESTED:-}" | tr -d '[:space:]')"
-          if [[ "${EVENT_NAME:-}" != "workflow_dispatch" || -z "$requested" ]]; then
-            echo "targets=" >> "$GITHUB_OUTPUT"
-          else
-            echo "targets=,$requested," >> "$GITHUB_OUTPUT"
+          if [[ "${EVENT_NAME:-}" != "workflow_dispatch" ]]; then
+            requested=""
           fi
+          echo "requested=$requested" >> "$GITHUB_OUTPUT"
           if [[ "${EVENT_NAME:-}" == "workflow_dispatch" && -n "$requested" ]]; then
-            # 名稱打錯時兩群 job 的建置步驟全部被 if 略過，每個 job 仍回報 success、CI 總結 綠燈
-            # ——這正是 AGENTS.md 記載的假綠燈。legacy-targets.yml 與 prepare-release.yml 已經用
+            # 名稱打錯時受影響矩陣會是空的、建置 job 全部 skipped，但 CI 總結 仍可能誤判成綠燈。
+            # 這正是 AGENTS.md 記載的假綠燈。legacy-targets.yml 與 prepare-release.yml 已經用
             # ::error:: 擋掉未知名稱，這裡補上同一道關卡。清單讀的是 scripts/ci/build-targets.json，
-            # 與下方 matrix 由 test_build_targets.py 交叉比對——先前是「用正則解析這份 YAML」，於是
-            # 排版一改（flow 風格、- name:）known 就變空集合，dispatch 這條官方省時路徑全壞。
+            # 動態 matrix 也由 affected-targets.py 從同一份 JSON 產生，不再有第二份手抄 matrix。
             python3 - "$requested" <<'PY'
           import json, sys
           from pathlib import Path
@@ -395,39 +396,37 @@ jobs:
             echo "release_verify=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # Forge／NeoForge 的建置要跑 Minecraft Mavenizer 與 ForgeGradle 的 decompile，
-      # 單一目標就要 3～5 分鐘。只動到文件、網站或 Fabric 的 PR 不可能影響它們，
-      # 因此略過「建置步驟」——job 本身仍會執行並回報成功，CI 總結 才不會卡在 waiting。
-      - name: 判斷有沒有動到 Forge／NeoForge
-        id: forge
+      # 依事件與變更路徑決定真正要開的建置 job（#221）。all：push main、未指定 targets 的
+      # workflow_dispatch；requested：workflow_dispatch 指定 targets；changed：PR 依 diff。
+      # 路徑→目標的保守對照與矩陣輸出都在 scripts/ci/affected-targets.py，單元測試在
+      # scripts/ci/test_affected_targets.py。空矩陣輸出只有 none 的哨兵，配合 job 層級 if 整批略過；
+      # CI 總結 只在 plan 明確回報該群組 count=0 時接受 skipped，其餘一律要求 success。
+      - name: 計算受影響的建置目標
+        id: affected
         env:
           EVENT_NAME: ${{ github.event_name }}
+          REQUESTED: ${{ steps.resolve.outputs.requested }}
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" != "pull_request" || -z "$BASE_REF" ]]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "非 PR 觸發，一律建置 Forge／NeoForge"
-            exit 0
+          mode="all"
+          paths_file=""
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && -n "$REQUESTED" ]]; then
+            mode="requested"
+          elif [[ "$EVENT_NAME" == "pull_request" && -n "$BASE_REF" ]]; then
+            mode="changed"
+            git fetch --no-tags --depth=1 origin "$BASE_REF"
+            # --no-renames 讓改名同時列出舊路徑與新路徑，兩邊都會納入受影響判定。
+            paths_file="$RUNNER_TEMP/build-affected-paths.txt"
+            git diff --no-renames --name-only --diff-filter=ACDMRTUXB FETCH_HEAD HEAD -- > "$paths_file"
           fi
-          git fetch --no-tags --depth=1 origin "$BASE_REF"
-          # 保守策略：只有「所有變更都落在與 Forge 無關的路徑」時才略過。
-          # 文件、網站、下載資產與 Fabric 平台都是獨立專案，改動它們不會影響 Forge。
-          # 但 LICENSE 與 docs/en/THIRD_PARTY_OFFLINE.md 會被 gradle/jar-contents.gradle 打包進
-          # 每一顆 JAR（含 19 個 Forge 與 19 個 NeoForge），改到它們就是改到產物；`from(...)` 在
-          # 檔案被刪或改名時甚至會讓 configuration 失敗。這兩個路徑不能用「文件」的名義略過。
-          paths="$(git diff --name-only FETCH_HEAD HEAD)"
-          unrelated='^(docs/|website/|downloads/|platforms/fabric/)|\.md$|^\.gitignore$'
-          jar_contents='^(LICENSE.*|docs/en/THIRD_PARTY_OFFLINE\.md)$'
-          relevant="$(printf '%s\n' "$paths" | grep -vE "$unrelated" || true)"
-          jar_changed="$(printf '%s\n' "$paths" | grep -E "$jar_contents" || true)"
-          if [[ -n "$relevant" || -n "$jar_changed" ]]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "這個 PR 有動到 Forge／NeoForge 相關路徑"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "這個 PR 只動到文件、網站、下載資產或 Fabric，略過 Forge／NeoForge 建置"
+          args=(--mode "$mode" --groups scripts/ci/build-targets.json --github-output "$GITHUB_OUTPUT")
+          if [[ "$mode" == "requested" ]]; then
+            args+=(--requested "$REQUESTED")
+          elif [[ "$mode" == "changed" ]]; then
+            args+=(--paths-file "$paths_file")
           fi
+          python3 scripts/ci/affected-targets.py "${args[@]}"
 
       # 發布資產驗證不再由 PR 的路徑 diff 決定要不要跑（第二輪審計 C2-163 的互鎖會被裝回去）：
       # 只改 gradle.properties（升版）或只改 scripts/verify_release_jars.py 的 PR 都會被要求先
@@ -437,59 +436,23 @@ jobs:
   platform-build:
     name: 建置 ${{ matrix.target }}
     needs: plan
+    # 沒有受影響目標時整批略過（不開 runner）；plan 仍輸出合法的哨兵矩陣，避免空矩陣被 GitHub 拒絕。
+    if: needs.plan.outputs.platform_count != '0'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - target: fabric-1.16.x
-            java: "21"
-            bundle: true
-          - target: fabric-1.17-1.18.x
-            java: "21"
-            bundle: true
-          - target: fabric-1.19.x
-            java: "21"
-            bundle: true
-          - target: fabric-1.20.x
-            java: "21"
-            bundle: true
-          - target: fabric-1.21.x
-            java: "21"
-            bundle: true
-          - target: fabric-26.x
-            java: "25"
-            bundle: true
-          - target: neoforge-1.20.1
-            java: "21"
-          - target: forge-1.21.1
-            java: "21"
-          - target: forge-1.21.7
-            java: "21"
-          - target: forge-1.21.9
-            java: "21"
-          - target: forge-1.21.11
-            java: "21"
-          - target: forge-26.1.1
-            java: "25"
-          - target: forge-26.2
-            java: "25"
-          - target: forge-26.3
-            java: "25"
-          - target: forge-26.4
-            java: "25"
-          - target: forge-26.4.1
-            java: "25"
-          - target: neoforge-1.21.1
-            java: "21"
-          - target: neoforge-1.21.3
-            java: "21"
-          - target: neoforge-1.21.11
-            java: "21"
+      # 權威清單是 scripts/ci/build-targets.json，plan 依事件／變更路徑過濾後輸出 include 矩陣。
+      matrix: ${{ fromJSON(needs.plan.outputs.platform_matrix) }}
     steps:
       - name: 取出原始碼
         uses: actions/checkout@v7
+        with:
+          # 建置不需要 downloads/ 的已發布 JAR（約 52MB）；非 cone 模式才能用否定樣式排除單一目錄。
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/downloads/
 
       - name: 設定 Java
         uses: actions/setup-java@v6
@@ -509,11 +472,6 @@ jobs:
 
       - name: 建置平台
         id: build
-        if: >-
-          (needs.plan.outputs.targets == '' &&
-          (needs.plan.outputs.forge_changed == 'true' ||
-          (!startsWith(matrix.target, 'forge-') && !startsWith(matrix.target, 'neoforge-')))) ||
-          contains(needs.plan.outputs.targets, format(',{0},', matrix.target))
         uses: ./.github/actions/gradle-build
         with:
           args: --no-daemon --max-workers=2 -PtargetPlatform=${{ matrix.target }} :platform-${{ matrix.target }}:build
@@ -521,11 +479,7 @@ jobs:
       # PR 是最頻繁的觸發來源，而 PR 的產物對審查沒有幫助，卻會佔用儲存與頻寬。
       # 需要產物時改用 workflow_dispatch 或 push main 的執行。
       - name: 上傳平台 JAR
-        if: >-
-          success() && steps.build.outcome == 'success' &&
-          github.event_name != 'pull_request' &&
-          (needs.plan.outputs.targets == '' ||
-          contains(needs.plan.outputs.targets, format(',{0},', matrix.target)))
+        if: success() && steps.build.outcome == 'success' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: platform-${{ matrix.target }}
@@ -549,31 +503,27 @@ jobs:
   legacy-build:
     name: 建置舊版 ${{ matrix.target }}
     needs: plan
+    if: needs.plan.outputs.legacy_count != '0'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix:
-        # One job per target. These ForgeGradle builds decompile Minecraft, so
-        # running all seven in a single Gradle invocation made every run wait
-        # for the sum of the targets instead of the slowest one.
-        include:
-          - target: fabric-1.16.5
-          - target: fabric-1.19.2
-          - target: fabric-1.20.1
-          - target: forge-1.16.5
-          - target: forge-1.18.2
-          - target: forge-1.19.2
-          - target: forge-1.20.1
+      # One job per selected target. The matrix is filtered in plan from scripts/ci/build-targets.json.
+      matrix: ${{ fromJSON(needs.plan.outputs.legacy_matrix) }}
     steps:
       - name: 取出原始碼
         uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/downloads/
 
-      - name: 設定 Java 21
+      - name: 設定 Java
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: ${{ matrix.java }}
 
       - name: 設定 Python
         uses: actions/setup-python@v7
@@ -592,23 +542,12 @@ jobs:
 
       - name: 建置舊版平台
         id: build
-        if: >-
-          contains(needs.plan.outputs.targets, ',legacy,') ||
-          (needs.plan.outputs.targets == '' &&
-          (needs.plan.outputs.forge_changed == 'true' ||
-          !startsWith(matrix.target, 'forge-'))) ||
-          contains(needs.plan.outputs.targets, format(',{0},', matrix.target))
         uses: ./.github/actions/gradle-build
         with:
           args: --no-daemon --max-workers=2 -PtargetPlatform=${{ matrix.target }} :platform-${{ matrix.target }}:build
 
       - name: 上傳舊版 JAR
-        if: >-
-          success() && steps.build.outcome == 'success' &&
-          github.event_name != 'pull_request' &&
-          (needs.plan.outputs.targets == '' ||
-          contains(needs.plan.outputs.targets, format(',{0},', matrix.target)) ||
-          contains(needs.plan.outputs.targets, ',legacy,'))
+        if: success() && steps.build.outcome == 'success' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: legacy-${{ matrix.target }}
@@ -637,6 +576,7 @@ jobs:
     # 都在這一個 job 裡；20 分鐘是五個 bundle 時代的預算。
     timeout-minutes: 30
     steps:
+      # 這個 job 必須保留 downloads/：verifyPublishedRelease 要讀已提交的發布資產；建置 job 才排除。
       - name: 取出原始碼
         uses: actions/checkout@v7
 
@@ -746,7 +686,8 @@ jobs:
       - name: 取出原始碼
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          # 只需要與 base 比 diff，不需要完整歷史（.git 約 86MB）；base 由下面一步單獨淺抓。
+          fetch-depth: 1
 
       - name: 判斷有沒有動到網站或文件
         id: changed
@@ -829,6 +770,8 @@ jobs:
         shell: bash
         env:
           NEEDS: ${{ toJSON(needs) }}
+          PLATFORM_COUNT: ${{ needs.plan.outputs.platform_count }}
+          LEGACY_COUNT: ${{ needs.plan.outputs.legacy_count }}
         run: |
           set -euo pipefail
           echo "$NEEDS"
@@ -854,12 +797,33 @@ jobs:
               match = re.match(r"^  ([A-Za-z][A-Za-z0-9_-]*):\s*$", line)
               if match and match.group(1) != "ci-status":
                   declared.append(match.group(1))
+          plan_ok = needs.get("plan", {}).get("result") == "success"
+          matrix_counts = {
+              "platform-build": ("平台建置", os.environ.get("PLATFORM_COUNT", "")),
+              "legacy-build": ("舊版建置", os.environ.get("LEGACY_COUNT", "")),
+          }
+          expected_skips = set()
+          failed = False
+          for job, (label, count) in matrix_counts.items():
+              if not plan_ok:
+                  continue
+              if not count.isdigit():
+                  print("::error::plan 沒有給出有效的%s目標數：%r" % (label, count))
+                  failed = True
+              elif count == "0":
+                  expected_skips.add(job)
           lines = ["## CI 總結", "", "| Job | 結果 |", "| --- | --- |"]
           for name, info in needs.items():
-              lines.append("| %s | %s |" % (labels.get(name, name), results.get(info["result"], info["result"])))
+              result = info["result"]
+              shown = results.get(result, result)
+              if name in expected_skips and result == "skipped":
+                  shown = "略過（無需建置）"
+              lines.append("| %s | %s |" % (labels.get(name, name), shown))
+          if plan_ok:
+              lines.extend(["", "本次建置目標數：平台 %s、舊版 %s。" % (
+                  os.environ.get("PLATFORM_COUNT", ""), os.environ.get("LEGACY_COUNT", ""))])
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
               handle.write("\n".join(lines) + "\n")
-          failed = False
           missing = [name for name in declared if name not in needs]
           if missing:
               print("::error::ci-status 的 needs 漏掉這些 job，它們失敗不會讓 CI 總結 變紅：" + "、".join(missing))
@@ -868,14 +832,29 @@ jobs:
           if extra:
               print("::error::ci-status 的 needs 列了 workflow 裡不存在的 job：" + "、".join(extra))
               failed = True
-          # 只接受 success。這個 workflow 沒有任何 job 層級的 if，需要省成本的地方一律用「步驟略過、
-          # job 成功」表達，所以 skipped 不該出現；把它當通過會讓「job 什麼都沒驗」與「job 真的過了」
-          # 在彙總表上長得一樣。
-          bad = {k: v["result"] for k, v in needs.items() if v["result"] != "success"}
+          # 動態 matrix 的 skipped 只有在 plan 明確回報該群組 count=0 時才等於「沒有工作要做」。
+          # count>0 卻 skipped、count=0 卻真的跑了（哨兵漏 gate）、或 count 不是數字，都是假綠燈風險。
+          bad = {}
+          for name, info in needs.items():
+              result = info["result"]
+              if name in matrix_counts and plan_ok:
+                  count = matrix_counts[name][1]
+                  if not count.isdigit():
+                      bad[name] = result
+                  elif count == "0":
+                      if result != "skipped":
+                          bad[name] = "%s（plan 表示 0 個目標，應為 skipped）" % result
+                  elif result != "success":
+                      bad[name] = result
+              elif name in matrix_counts and not plan_ok:
+                  continue
+              elif result != "success":
+                  bad[name] = result
           if bad:
               print("::error::以下 job 沒有成功：" + "、".join("%s=%s" % (k, v) for k, v in bad.items()))
               failed = True
           if failed:
               sys.exit(1)
-          print("所有 job 都成功，needs 涵蓋全部 %d 個 job。" % len(declared))
+          skipped_note = "、".join(sorted(expected_skips)) or "無"
+          print("CI 總結通過：needs 涵蓋全部 %d 個 job；plan 判定 0 個目標而略過：%s" % (len(declared), skipped_note))
           PY
