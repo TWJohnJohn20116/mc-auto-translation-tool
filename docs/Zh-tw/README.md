@@ -19,7 +19,7 @@
 [⬇️ 前往 Releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) · [📖 安裝與使用](USER_GUIDE.md) · [🧭 相容性矩陣](COMPATIBILITY.md) · [📝 更新記錄](../../CHANGELOG.md)
 
 > [!NOTE]
-> 本頁下載連結對應 **v1.4.1-beta3（測試版）**。最新版本與發佈日期以 [GitHub Releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) 為準；請只使用與你的 Minecraft 版本及模組載入器相符的 JAR。
+> 本頁下載連結對應 **v1.4.1-beta4（測試版）**。最新版本與發佈日期以 [GitHub Releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) 為準；請只使用與你的 Minecraft 版本及模組載入器相符的 JAR。
 
 ## 為什麼使用它
 
@@ -70,7 +70,7 @@
 
 這顆 JAR 內含 **53 個精確版本實作**，涵蓋：1.13、1.13.1、1.13.2；1.14–1.14.4、1.15–1.15.2；1.16–1.16.5；1.17、1.17.1、1.18、1.18.1、1.18.2；1.19–1.19.4；1.20–1.20.6；1.21–1.21.11；26.1、26.1.1、26.1.2、26.2、26.3、26.4、26.4.1。清單以外的版本不會載入任何實作。
 
-**[⬇️ 下載 Fabric 全版本 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-fabric-all.jar)**
+**[⬇️ 下載 Fabric 全版本 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar)**
 
 > [!IMPORTANT]
 > **Fabric Loader 下限為 0.19.3。** bundle 的 `fabric.mod.json` 宣告 `fabricloader >= 0.19.3`。Loader 低於 0.19.3 的實例（例如 1.13.2 常見的 Legacy Fabric 0.16.10，或仍停在 0.18.1 的 1.20.1／1.21.11 啟動器）會在載入階段回報 `requires fabric loader 0.19.3 or later`，整個模組不會載入，請先把該實例的 Loader 升到 0.19.3 以上。
@@ -87,19 +87,19 @@ Forge 只在已驗證相容的相鄰版本間共用 JAR，沒有 Fabric 那種�
 
 | Minecraft | Java | 下載 |
 | --- | ---: | :---: |
-| 1.8.9 | 8 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.8.9-forge.jar) |
-| 1.12.2 | 8 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.12.2-forge.jar) |
-| 1.16.5 | 8 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.16.5-forge.jar) |
-| 1.18.2 | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.18.2-forge.jar) |
-| 1.19.2 | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.19.2-forge.jar) |
-| 1.20.1 | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.20.1-forge.jar) |
-| 1.21、1.21.1、1.21.3–1.21.5 | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.21-1.21.5-forge.jar) |
-| 1.21.6–1.21.8 | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.21.6-1.21.8-forge.jar) |
-| 1.21.9–1.21.11 | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.21.9-1.21.11-forge.jar) |
-| 26.1–26.1.2 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.1-26.1.2-forge.jar) |
-| 26.2 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.2-forge.jar) |
-| 26.3 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.3-forge.jar) |
-| 26.4–26.4.1 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.4-26.4.1-forge.jar) |
+| 1.8.9 | 8 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.8.9-forge.jar) |
+| 1.12.2 | 8 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.12.2-forge.jar) |
+| 1.16.5 | 8 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.16.5-forge.jar) |
+| 1.18.2 | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.18.2-forge.jar) |
+| 1.19.2 | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.19.2-forge.jar) |
+| 1.20.1 | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.1-forge.jar) |
+| 1.21、1.21.1、1.21.3–1.21.5 | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21-1.21.5-forge.jar) |
+| 1.21.6–1.21.8 | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.6-1.21.8-forge.jar) |
+| 1.21.9–1.21.11 | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.9-1.21.11-forge.jar) |
+| 26.1–26.1.2 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.1-26.1.2-forge.jar) |
+| 26.2 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.2-forge.jar) |
+| 26.3 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.3-forge.jar) |
+| 26.4–26.4.1 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.4-26.4.1-forge.jar) |
 
 ### NeoForge：依已驗證相容的版本族群選擇
 
@@ -109,22 +109,22 @@ NeoForge / FML **不能**像 Fabric Loader 那樣，在同一個 JAR 裡巢狀�
 
 | Minecraft | NeoForge | Java | 下載 |
 | --- | --- | ---: | :---: |
-| 1.20.1 | 47.1.106–47.1.x | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.20.1-neoforge.jar) |
-| 1.20.4 | 20.4.251 | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.20.4-neoforge.jar) |
-| 1.20.6 | 20.6.139 | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.20.6-neoforge.jar) |
-| 1.21–1.21.1 | 族群 JAR（1.21＝21.0.167、1.21.1＝21.1.248） | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.21-1.21.1-neoforge.jar) |
-| 1.21.2–1.21.5 | 族群 JAR（1.21.2＝21.2.1-beta、1.21.3＝21.3.97、1.21.4＝21.4.157、1.21.5＝21.5.98） | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.21.2-1.21.5-neoforge.jar) |
-| 1.21.6–1.21.8 | 族群 JAR（1.21.6＝21.6.20-beta、1.21.7＝21.7.25-beta、1.21.8＝21.8.54） | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.21.6-1.21.8-neoforge.jar) |
-| 1.21.9–1.21.11 | 族群 JAR（1.21.9＝21.9.16-beta、1.21.10＝21.10.64、1.21.11＝21.11.45） | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.21.9-1.21.11-neoforge.jar) |
-| 26.1–26.1.2 | 族群 JAR（26.1＝26.1.0.19-beta、26.1.1＝26.1.1.15-beta、26.1.2＝26.1.2.95） | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.1-26.1.2-neoforge.jar) |
-| 26.2 | 26.2.0.59 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.2-neoforge.jar) |
-| 26.3 | 26.3.0.115 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.3-neoforge.jar) |
-| 26.4–26.4.1 | 族群 JAR（26.4＝26.4.0.2-beta、26.4.1＝26.4.1.5-beta） | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.4-26.4.1-neoforge.jar) |
+| 1.20.1 | 47.1.106–47.1.x | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.1-neoforge.jar) |
+| 1.20.4 | 20.4.251 | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.4-neoforge.jar) |
+| 1.20.6 | 20.6.139 | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.6-neoforge.jar) |
+| 1.21–1.21.1 | 族群 JAR（1.21＝21.0.167、1.21.1＝21.1.248） | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21-1.21.1-neoforge.jar) |
+| 1.21.2–1.21.5 | 族群 JAR（1.21.2＝21.2.1-beta、1.21.3＝21.3.97、1.21.4＝21.4.157、1.21.5＝21.5.98） | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.2-1.21.5-neoforge.jar) |
+| 1.21.6–1.21.8 | 族群 JAR（1.21.6＝21.6.20-beta、1.21.7＝21.7.25-beta、1.21.8＝21.8.54） | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.6-1.21.8-neoforge.jar) |
+| 1.21.9–1.21.11 | 族群 JAR（1.21.9＝21.9.16-beta、1.21.10＝21.10.64、1.21.11＝21.11.45） | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.9-1.21.11-neoforge.jar) |
+| 26.1–26.1.2 | 族群 JAR（26.1＝26.1.0.19-beta、26.1.1＝26.1.1.15-beta、26.1.2＝26.1.2.95） | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.1-26.1.2-neoforge.jar) |
+| 26.2 | 26.2.0.59 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.2-neoforge.jar) |
+| 26.3 | 26.3.0.115 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.3-neoforge.jar) |
+| 26.4–26.4.1 | 族群 JAR（26.4＝26.4.0.2-beta、26.4.1＝26.4.1.5-beta） | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.4-26.4.1-neoforge.jar) |
 
 > [!WARNING]
 > **不要跨載入器，也不要超出檔名標示的版本範圍混用 JAR。** 相鄰 Minecraft 版本的渲染 API 與 Mixin 目標可能不同；只有完成驗證的版本才會寫入發佈 metadata。
 
-[查看本版 Release](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v1.4.1-beta3) · [查看所有版本](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) · [查看實際驗證範圍](COMPATIBILITY.md)
+[查看本版 Release](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v1.4.1-beta4) · [查看所有版本](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) · [查看實際驗證範圍](COMPATIBILITY.md)
 
 ## 翻譯方式與隱私
 
@@ -150,7 +150,7 @@ NeoForge / FML **不能**像 Fabric Loader 那樣，在同一個 JAR 裡巢狀�
 
 ## 目前驗證狀態
 
-本版包含 54 個建置目標，並整理為 **25 個可直接安裝的 JAR**：Fabric 全版本 JAR 內含 **53 個精確版本實作**，Forge 依上表提供 13 顆族群 JAR，NeoForge 把 payload 逐 entry 相同的 22 個版本整理為 11 顆。`v1.4.1-beta3` 已作為測試版發佈；[Release](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v1.4.1-beta3)共提供 26 個資產。
+本版包含 54 個建置目標，並整理為 **25 個可直接安裝的 JAR**：Fabric 全版本 JAR 內含 **53 個精確版本實作**，Forge 依上表提供 13 顆族群 JAR，NeoForge 把 payload 逐 entry 相同的 22 個版本整理為 11 顆。`v1.4.1-beta4` 已作為測試版發佈；[Release](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v1.4.1-beta4)共提供 26 個資產。
 
 建置、發佈驗證、實際啟動與伺服器內人工回歸會分別記錄；**「能夠建置」不等於「已完成遊戲內人工回歸」**。目前 NeoForge 1.20.1 已記錄實際用戶端啟動與模組初始化，其餘版本的驗證進度與層級以[相容性矩陣](COMPATIBILITY.md)為準。
 

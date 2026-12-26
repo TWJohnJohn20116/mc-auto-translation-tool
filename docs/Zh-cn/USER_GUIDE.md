@@ -4,7 +4,7 @@
 
 ## 选择正确的文件
 
-每个 Minecraft 版本必须使用对应 JAR，不能混用。下表就是 1.4.1-beta3 正式版的全部 25 个可直接安装 JAR，
+每个 Minecraft 版本必须使用对应 JAR，不能混用。下表就是 1.4.1-beta4 正式版的全部 25 个可直接安装 JAR，
 一行对应一颗（同一颗族群 JAR 可能对应多个版本）：
 
 | Minecraft | 模组加载器 | Java | 还需要 |
@@ -393,7 +393,7 @@ Lore、工具提示、书、告示牌、全息文字和实体名称。玩家名�
 
 ## 当前版本说明
 
-这是 `1.4.1-beta3` 正式版。54 个发布构建目标会整理为 25 个可安装 JAR；所有目标均需完成
+这是 `1.4.1-beta4` 正式版。54 个发布构建目标会整理为 25 个可安装 JAR；所有目标均需完成
 干净构建、共享核心自测和发行结构校验，Fabric 整合包还会执行真实 Loader 自动选版测试，
 Forge／NeoForge 族群 JAR 则核对成员 payload 逐 entry 相同、metadata 只宣告成员版本。
 Minecraft 26.4 的 Fabric、Forge 67.0.0 与 NeoForge 26.4.0.2-beta 已通过既有 CI 构建与 prepare-release 发布验证；新增的 Minecraft 26.4.1（Fabric、Forge 68.0.2、NeoForge 26.4.1.5-beta）已纳入本版，其构建与发布验证以本次 release CI 结果为准。仍建议在更新前备份配置。
