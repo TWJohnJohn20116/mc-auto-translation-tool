@@ -41,9 +41,12 @@
 - `ci/derive-prepare-targets.py`：把發布資產名稱（`mc1.21.7-forge`）推導成 `-PtargetPlatform`
   吃的平台名稱（`forge-1.21.7`），推錯會在 settings 評估階段以 `Unknown targetPlatform` 失敗。
   呼叫端：`prepare-release.yml`（`plan`）。
+- `ci/affected-targets.py`：`build.yml` 的受影響目標偵測。PR 依 `git diff` 路徑保守對應到
+  目標，`workflow_dispatch` 依 `targets` 篩選，其餘全量；輸出 `platform_matrix`／`legacy_matrix`
+  與 count 給 `fromJSON` 動態 matrix。路徑→目標的單元測試在 `ci/test_affected_targets.py`。
 - `ci/build-targets.json`：`build.yml` 的**權威**目標清單（平台 19 筆、舊版 7 筆，共 26 筆，
-  各帶 `java`／`bundle`）。`plan` 用它驗證 `-f targets=...` 的名稱，靜態 matrix 是它的投影；
-  `ci/test_build_targets.py` 會交叉比對兩者，分叉就是 PR 紅燈。
+  各帶 `java`／`bundle`）。`plan` 用它驗證 `-f targets=...` 的名稱，`affected-targets.py`
+  直接由它產生動態 matrix；`ci/test_build_targets.py` 會交叉比對 workflow 接線與 JDK 規則。
 - `ci/set-defender-exclusions.ps1`：Defender 資料夾排除的**唯一**實作，路徑全部由 `$PSScriptRoot`
   推導（批次檔不再把路徑插進 `-Command`）。Gradle 快取走 `GRADLE_USER_HOME`、未設定時退到
   `~/.gradle`（與 `tools/_cache_paths.py` 同一條規則，批次檔不再自帶一份不同的 fallback）；

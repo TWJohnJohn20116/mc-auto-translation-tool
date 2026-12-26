@@ -100,6 +100,7 @@ class ScriptsReadmeTest(unittest.TestCase):
             "write-build-summary.sh",
             "read-mod-version.sh",
             "derive-prepare-targets.py",
+            "affected-targets.py",
             "set-defender-exclusions.ps1",
             "build-targets.json",
         ):

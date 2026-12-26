@@ -77,7 +77,7 @@
 - 本專案唯一允許的編譯、建置、打包、測試與發布資產處理途徑是 GitHub Actions；完整 workflow 表、分支保護、`targets` 輸入、目標名稱與標準驗證步驟見 [`docs/agent/CI.md`](docs/agent/CI.md)。
 - `origin` 是推送目標 `TWJohnJohn20116/mc-auto-translation-tool`；`upstream` 只是同一個 repo 的舊名稱，不用來判斷同步。一律 `git push origin <branch>`，不要 force push、不要刪除 `main`；同步 main 用 `git pull --ff-only origin main`。憑證失敗時用單次 `-c credential.helper=...` 覆寫，不改全域 git 設定（完整指令見 CI.md）。
 - `gh` 指令一律加 `-R TWJohnJohn20116/mc-auto-translation-tool`，或先執行 `gh repo set-default TWJohnJohn20116/mc-auto-translation-tool`。
-- 分支保護要求 PR 的 `CI 總結` 為 `success`；`skipped` 不算通過。PR 沒跑到的目標（例如 26.x NeoForge、部分舊版目標）要在分支上手動 `workflow_dispatch` 驗證，確認相關 job 真的建置成功；細節見 CI.md。
+- 分支保護要求 PR 的 `CI 總結` 為 `success`；`CI 總結` 本身不得是 `skipped`。動態 matrix 的 `platform-build`／`legacy-build` 只有在 `plan` 明確回報該群組 count=0 時才允許 `skipped`（見 CI.md）。PR 沒跑到的目標（例如 26.x NeoForge、部分舊版目標）要在分支上手動 `workflow_dispatch` 驗證，確認相關 job 真的建置成功；細節見 CI.md。
 - PR 不產生可下載產物；需要 CI 產物時用 `workflow_dispatch` 或 `main` 的執行，下載方式與產物名稱見 CI.md。
 
 ## Commit 訊息格式
@@ -103,7 +103,8 @@
 ## 修改 CI 與跨檔同步（硬規則）
 
 - 修改 CI、workflow、建置目標、驗證腳本前必讀 [`docs/agent/CI.md`](docs/agent/CI.md)；不要降低既有檢查強度，`check`、`verifyBundle`、`verifyLoaderSelection`、`verifyPreparedReleaseAssets` 與 `scripts/verify_release_jars.py` 都必須保留。
+- `build.yml` 採 `plan`＋動態 matrix（`scripts/ci/affected-targets.py`）：PR 依變更路徑只建受影響目標，push `main` 與未指定 `targets` 的 `workflow_dispatch` 全量建置；不要改回靜態 matrix 或讓未選到的目標空轉。共用層、跨載入器重用與無法辨識的路徑一律保守全量。
 - `publish-release.yml` 不寫死目標清單或數量，實際發布內容由 `downloads/` 推導；改發布內容時由 `prepare-release` 重新產生 `downloads/`，不要手動上傳資產或開 Release（詳見 [`docs/agent/RELEASE.md`](docs/agent/RELEASE.md)）。
 - 不要為了量測反覆觸發 workflow；改動批次驗證。workflow 修改後以 GitHub Actions 實際結果為準；不要為了讓 CI 變綠而刪測試或放寬驗證。
-- 新增或調整平台目標時，同步 `settings.gradle`、對應 workflow matrix、`gradle.properties` 與 [`docs/agent/CI.md`](docs/agent/CI.md) 的目標名稱清單；新增 NeoForge 或平台共用層時，同步 [`docs/agent/CONVENTIONS.md`](docs/agent/CONVENTIONS.md) 的層對照與重用規則。
+- 新增或調整平台目標時，同步 `settings.gradle`、`scripts/ci/build-targets.json`（含 `scripts/ci/affected-targets.py` 的路徑對應與測試）、`gradle.properties` 與 [`docs/agent/CI.md`](docs/agent/CI.md) 的目標名稱清單；新增 NeoForge 或平台共用層時，同步 [`docs/agent/CONVENTIONS.md`](docs/agent/CONVENTIONS.md) 的層對照與重用規則。
 - 發版流程（版本號、`downloads/<mod_version>`、Release 資產、四份 README 與網站同步、`UserAgent.VALUE`）見 [`docs/agent/RELEASE.md`](docs/agent/RELEASE.md)。
