@@ -40,14 +40,14 @@ class PreparationError(RuntimeError):
     pass
 
 
-#: 可安裝資產清單的檔名。網站測試以 `downloads/<版本>/release-assets.txt` 為 35 個可安裝檔名的權威。
+#: 可安裝資產清單的檔名。網站測試以 `downloads/<版本>/release-assets.txt` 為 37 個可安裝檔名的權威。
 MANIFEST_NAME = "release-assets.txt"
 
 
 def installable_manifest(names) -> str:
     """`release-assets.txt` 的內容：可安裝檔名排序後一行一個。
 
-    35 個「可直接安裝」的檔名包含發布階段合併出來的（四個 Forge 家族 + fabric-all）與其餘未合併的目標；
+    37 個「可直接安裝」的檔名包含發布階段合併出來的（四個 Forge 家族 + fabric-all）與其餘未合併的目標；
     這份清單是「文件 ↔ 真實資產」比對的唯一真憑實據；沒有它，四邊一起漂移也照樣全綠。
     """
     return "".join(f"{name}\n" for name in sorted(names))
@@ -409,7 +409,7 @@ def _forge_names_by_version(names, version: str) -> dict[str, str]:
 def installable_names(names, version: str) -> list[str]:
     """`downloads/<version>` 的邏輯檔名 → 可安裝檔名，不建置也不解壓任何 JAR。
 
-    `prepare-release.yml` 只需要那 35 個檔名，先前卻為它把整支腳本跑了一遍：52 顆 JAR 被完整
+    `prepare-release.yml` 只需要那 37 個檔名，先前卻為它把整支腳本跑了一遍：54 顆 JAR 被完整
     解壓、`fabric-all.jar` 被重建，那份產物立刻被丟掉，同一個版本隨後又在 `build.yml` 與
     `publish-release.yml` 各重建一次。檔名只取決於 ``downloads/<version>`` 的檔名與
     `FORGE_FAMILIES`，所以用檔名推導出與 `prepare_release` 相同的一組「可安裝」名稱——
@@ -563,7 +563,7 @@ def prepare_release(
         encoding="ascii",
         newline="\n",
     )
-    # 35 個「可直接安裝」的檔名包含發布階段合併出來的（四個 Forge 家族 + fabric-all）與其餘未合併的目標；
+    # 37 個「可直接安裝」的檔名包含發布階段合併出來的（四個 Forge 家族 + fabric-all）與其餘未合併的目標；
     # 四份 README 與官網依賴這份由同一批產物推導的清單，讓文件與網站測試有一個真的產生者：
     # 沒有這份檔案時，任何「文件 ↔ 真實資產」的比對都只是文件自我一致。
     manifest = output_dir / MANIFEST_NAME

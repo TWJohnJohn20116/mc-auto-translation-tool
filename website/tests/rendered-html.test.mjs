@@ -954,7 +954,7 @@ const FORGE_FAMILY_GUIDES = [
 ];
 // 26.2、26.3、26.4 各自有單列（`Forge 65.1.1`／`66.1.0`／`67.0.0`），不採 `版本＝Forge 版本` 的家族對照格式；
 // 下面的斷言仍逐列比對 `| <版本> | Forge <版本> |`，不是略過檢查。
-const FORGE_FAMILY_STANDALONE = new Set(["26.2", "26.3", "26.4"]);
+const FORGE_FAMILY_STANDALONE = new Set(["26.2", "26.3", "26.4", "26.4.1"]);
 
 test("keeps the documented Forge loader versions equal to each version's build.gradle", async () => {
   const expected = new Map();

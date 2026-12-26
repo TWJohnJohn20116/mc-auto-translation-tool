@@ -9,7 +9,7 @@
 
 ## 1. 核心設計理念與架構分層
 
-本專案支援 **Minecraft 1.3.1 至 26.4（跨度超過 14 年、涵蓋 50+ 個 Minecraft 版本）**，並支援 **Fabric、Forge、NeoForge** 三大載入器與 **4 種 Java Runtime（Java 8, 17, 21, 25）**。
+本專案支援 **Minecraft 1.3.1 至 26.4.1（跨度超過 14 年、涵蓋 50+ 個 Minecraft 版本）**，並支援 **Fabric、Forge、NeoForge** 三大載入器與 **4 種 Java Runtime（Java 8, 17, 21, 25）**。
 
 為了避免在 60+ 個版本間複製貼上重複代碼，專案採用**五層架構**：
 
@@ -27,10 +27,10 @@ flowchart TD
 
     subgraph Layer3 [第 3 層：版本轉接層 Version Adapters]
         V_FabOrnithe["Fabric 1.3.1 ~ 1.13.2<br/>(Ornithe Calamus / Feather / LegacyFabric)"]
-        V_FabModern["Fabric 1.14 ~ 26.4<br/>(官方 Loom, Yarn 映射)"]
+        V_FabModern["Fabric 1.14 ~ 26.4.1<br/>(官方 Loom, Yarn 映射)"]
         V_ForgeLegacy["Legacy Forge 1.8.9 / 1.12.2<br/>(ForgeGradle 2, 專屬專案)"]
-        V_ForgeModern["Modern Forge 1.16.5 ~ 26.4<br/>(ForgeGradle 5 / NeoDev)"]
-        V_NeoForge["NeoForge 1.20.1 ~ 26.4<br/>(ModDev Gradle)"]
+        V_ForgeModern["Modern Forge 1.16.5 ~ 26.4.1<br/>(ForgeGradle 5 / NeoDev)"]
+        V_NeoForge["NeoForge 1.20.1 ~ 26.4.1<br/>(ModDev Gradle)"]
     end
 
     subgraph Layer4 [第 4 層：打包聚合層 Bundle Layer]
@@ -69,10 +69,10 @@ flowchart TD
 | `platforms/fabric/1.19/` | 1.19 家族 | 1.19.0 ~ 1.19.4 (5 個版本) | Fabric Loom | **Java 17**| Fabric Loom 1.17 |
 | `platforms/fabric/1.20/` | 1.20 家族 | 1.20.0 ~ 1.20.6 (7 個版本) | Fabric Loom | **Java 17/21**| Fabric Loom 1.17 |
 | `platforms/fabric/1.21/` | 當前主流 | 1.21.0 ~ 1.21.11 (12 個版本)| Fabric Loom | **Java 21**| Fabric Loom 1.17 |
-| `platforms/fabric/26.x/` | 已納入本版（26.1–26.4） | 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4 | Fabric Loom | **Java 25**| Fabric Loom 1.17（26.4 用 1.19） |
+| `platforms/fabric/26.x/` | 已納入本版（26.1–26.4.1） | 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1 | Fabric Loom | **Java 25**| Fabric Loom 1.17（26.4 用 1.19） |
 | `platforms/forge/modern/` | 現代過渡 Forge | 1.16.5, 1.18.2, 1.19.2, 1.20.1 | Forge | **Java 8/17** | ForgeGradle 5.1 |
 | `platforms/forge/1.21/` | 現代 Forge 1.21 | 1.21.0 ~ 1.21.11 | Forge | **Java 21**| ForgeGradle 6 / NeoDev |
-| `platforms/forge/26.x/` | 已納入本版（26.1–26.4） | 26.1 ~ 26.4 | Forge | **Java 25**| ForgeGradle / NeoDev |
+| `platforms/forge/26.x/` | 已納入本版（26.1–26.4.1） | 26.1 ~ 26.4.1 | Forge | **Java 25**| ForgeGradle / NeoDev |
 | `platforms/neoforge/` | NeoForge 獨立系列 | 1.20.1, 1.20.x, 1.21.x, 26.x | NeoForge | **Java 17/21/25**| ModDev Gradle |
 
 > 本文件只做速查：每個 bundle 的版本數以 `docs/Zh-cn/BUILDING.md` 對應章節為權威（該檔逐 bundle 說明，
@@ -121,7 +121,7 @@ Fabric Loader 原生支援 `META-INF/jars/` 巢狀 JAR 解壓機制：
        ...
    ]
    ```
-3. 最終透過 `scripts/prepare_release_assets.py`，將所有 Fabric 家族（1.13 至 26.4 共 52 個版本的子模組）聚合為單一 `MCAutoTranslationTool-<mod_version>-fabric-all.jar`。玩家只要下載這一個 JAR，不論玩 1.14、1.16、1.20、1.21 或 26.4，Fabric Loader 就會自動精確加載對應的位元碼。前提是該實例的 **Fabric Loader ≥ 0.19.3**——bundle 的 `fabric.mod.json` 就是這樣宣告 `fabricloader` 下限，低於此版本的 Loader 會在載入階段擋下整個模組。
+3. 最終透過 `scripts/prepare_release_assets.py`，將所有 Fabric 家族（1.13 至 26.4.1 共 53 個版本的子模組）聚合為單一 `MCAutoTranslationTool-<mod_version>-fabric-all.jar`。玩家只要下載這一個 JAR，不論玩 1.14、1.16、1.20、1.21 或 26.4，Fabric Loader 就會自動精確加載對應的位元碼。前提是該實例的 **Fabric Loader ≥ 0.19.3**——bundle 的 `fabric.mod.json` 就是這樣宣告 `fabricloader` 下限，低於此版本的 Loader 會在載入階段擋下整個模組。
 
 ---
 

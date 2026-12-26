@@ -48,14 +48,14 @@ Fabric、Forge 与 NeoForge 均可按 `U` 打开图形设置，直接编辑屏�
 
 ## 下载与版本选择
 
-先确认加载器，再下载对应 JAR。正式版把 52 个构建产物整理为 **35 个可直接安装的 JAR**；
+先确认加载器，再下载对应 JAR。正式版把 54 个构建产物整理为 **37 个可直接安装的 JAR**；
 发布新版本时，这些链接会随 README 一并更新。
 
 源码中另有 Ornithe／早期 Fabric 目标（1.3.1–1.8.8 中的 26 个版本，以及 1.8.9–1.12.2），未打入当前 GitHub 正式版。
 
 ### Fabric：一个 JAR 即可
 
-这颗 JAR 内含 **52 个精确版本实现**，覆盖：1.13、1.13.1、1.13.2；1.14–1.14.4、1.15–1.15.2；1.16–1.16.5；1.17、1.17.1、1.18、1.18.1、1.18.2；1.19–1.19.4；1.20–1.20.6；1.21–1.21.11；26.1、26.1.1、26.1.2、26.2、26.3、26.4。列表之外的版本不会载入任何实现。
+这颗 JAR 内含 **53 个精确版本实现**，覆盖：1.13、1.13.1、1.13.2；1.14–1.14.4、1.15–1.15.2；1.16–1.16.5；1.17、1.17.1、1.18、1.18.1、1.18.2；1.19–1.19.4；1.20–1.20.6；1.21–1.21.11；26.1、26.1.1、26.1.2、26.2、26.3、26.4、26.4.1。列表之外的版本不会载入任何实现。
 
 **前提：Fabric Loader ≥ 0.19.3。** bundle 的 `fabric.mod.json` 就是这样宣告 `fabricloader` 下限的；Loader 低于 0.19.3 的实例（例如 1.13.2 常见的 Legacy Fabric 0.16.10、部分仍停在 0.18.1 的 1.20.1／1.21.11 启动器）会在载入阶段报 `requires fabric loader 0.19.3 or later`，整个模组不载入。请先把该实例的 Loader 升到 0.19.3 以上。Minecraft 26.4 的内嵌成员要求 Fabric Loader ≥ 0.20.1；bundle 外层的 0.19.3 下限只覆盖较旧成员。
 
@@ -87,10 +87,11 @@ Forge 只在已验证兼容的相邻版本间共用 JAR，没有 Fabric 那种�
 | 26.2 | 25 | [下载 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.2-forge.jar) |
 | 26.3 | 25 | [下载 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.3-forge.jar) |
 | 26.4 | 25 | [下载 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.4-forge.jar) |
+| 26.4.1 | 25 | [下载 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.4.1-forge.jar) |
 
 ### NeoForge：必须按版本分开
 
-NeoForge / FML **不能**像 Fabric Loader 那样，在同一个 JAR 里嵌套多套同 `modId` 实现再按游戏版本只启用一套：重复 modId 会无法加载，Jar-in-Jar 只用于嵌入依赖库。1.20.1（Java 17、NeoForge 47）与 1.21.1 / 1.21.3 / 1.21.11（Java 21、NeoForge 21.1 / 21.3 / 21.11）API 也不兼容，所以正式版是每个 Minecraft 版本一颗独立 JAR，共 21 颗。NeoForge 只有下表这 21 个版本：1.20.2
+NeoForge / FML **不能**像 Fabric Loader 那样，在同一个 JAR 里嵌套多套同 `modId` 实现再按游戏版本只启用一套：重复 modId 会无法加载，Jar-in-Jar 只用于嵌入依赖库。1.20.1（Java 17、NeoForge 47）与 1.21.1 / 1.21.3 / 1.21.11（Java 21、NeoForge 21.1 / 21.3 / 21.11）API 也不兼容，所以正式版是每个 Minecraft 版本一颗独立 JAR，共 22 颗。NeoForge 只有下表这 22 个版本：1.20.2
 的坐标无法解析、1.20.3 与 1.20.5 没有对应目标，三者都不提供下载。
 
 | Minecraft | NeoForge | Java | 下载 |
@@ -116,6 +117,7 @@ NeoForge / FML **不能**像 Fabric Loader 那样，在同一个 JAR 里嵌套�
 | 26.2 | 26.2.0.59 | 25 | [下载 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.2-neoforge.jar) |
 | 26.3 | 26.3.0.115 | 25 | [下载 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.3-neoforge.jar) |
 | 26.4 | 26.4.0.2-beta | 25 | [下载 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.4-neoforge.jar) |
+| 26.4.1 | 26.4.1.5-beta | 25 | [下载 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.4.1-neoforge.jar) |
 
 > **不要跨加载器或超出文件名范围混用 JAR。** 相邻 Minecraft 版本的渲染 API 与 Mixin
 > 目标可能不同；只有完成验证的版本才会写入发布 metadata。
@@ -150,7 +152,7 @@ NeoForge / FML **不能**像 Fabric Loader 那样，在同一个 JAR 里嵌套�
 ## 当前验证状态
 
 本版纳入的 52 个目标均通过干净构建、共享核心自测、Mixin/refmap、运行时映射、发布结构与
-SHA-256 校验；Fabric 全版本 JAR 内含 52 个精确实现，Fabric 26.x 与既有版本的 Loader 选择测试已通过。
+SHA-256 校验；Fabric 全版本 JAR 内含 53 个精确实现，Fabric 26.x 与既有版本的 Loader 选择测试已通过。
 Minecraft 26.4 的 Fabric、Forge 67.0.0、NeoForge 26.4.0.2-beta 已纳入 1.4.1-beta2，并通过 CI 核心、
 网站、三载入器建置与 prepare-release 52 目标发布验证；游戏内人工回归仍依兼容性矩阵逐项记录。
 NeoForge 1.20.1 已完成实际客户端启动与模组初始化。

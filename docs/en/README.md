@@ -46,8 +46,8 @@ edited in `config/universal-translator.properties`.
 
 ## Downloads and version selection
 
-Pick the loader first, then the matching JAR. The stable release turns 52 build artifacts into
-**35 directly installable JARs**. These links are updated with the README whenever a new stable
+Pick the loader first, then the matching JAR. The stable release turns 54 build artifacts into
+**37 directly installable JARs**. These links are updated with the README whenever a new stable
 version is published.
 
 The source tree also contains Ornithe / early Fabric targets (26 releases in 1.3.1–1.8.8, plus
@@ -55,9 +55,9 @@ The source tree also contains Ornithe / early Fabric targets (26 releases in 1.3
 
 ### Fabric: one JAR
 
-This JAR embeds **52 exact-version implementations**: 1.13, 1.13.1, 1.13.2; 1.14–1.14.4,
+This JAR embeds **53 exact-version implementations**: 1.13, 1.13.1, 1.13.2; 1.14–1.14.4,
 1.15–1.15.2; 1.16–1.16.5; 1.17, 1.17.1, 1.18, 1.18.1, 1.18.2; 1.19–1.19.4; 1.20–1.20.6;
-1.21–1.21.11; 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4. A game version outside that list has no
+1.21–1.21.11; 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1. A game version outside that list has no
 implementation to select.
 
 **Requirement: Fabric Loader ≥ 0.19.3.** That is the floor the bundle's `fabric.mod.json` declares
@@ -101,6 +101,7 @@ versions listed row by row below are actually supported.
 | 26.2 | 25 | [Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.2-forge.jar) |
 | 26.3 | 25 | [Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.3-forge.jar) |
 | 26.4 | 25 | [Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.4-forge.jar) |
+| 26.4.1 | 25 | [Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.4.1-forge.jar) |
 
 ### NeoForge: one JAR per game version
 
@@ -108,7 +109,7 @@ NeoForge / FML **cannot** nest several implementations that share the same `modI
 only the one matching the current game, the way Fabric Loader does. Duplicate mod IDs fail to load,
 and Jar-in-Jar is for embedding libraries. 1.20.1 (Java 17, NeoForge 47) is also incompatible with
 1.21.1 / 1.21.3 / 1.21.11 (Java 21, NeoForge 21.1 / 21.3 / 21.11), so the stable release ships one separate
-JAR per game version, twenty-one in total. NeoForge ships only the twenty-one versions in the table
+JAR per game version, twenty-two in total. NeoForge ships only the twenty-two versions in the table
 below: 1.20.2 cannot resolve its coordinates, and 1.20.3 and 1.20.5 have no target, so none of them is downloadable.
 
 | Minecraft | NeoForge | Java | Download |
@@ -134,6 +135,7 @@ below: 1.20.2 cannot resolve its coordinates, and 1.20.3 and 1.20.5 have no targ
 | 26.2 | 26.2.0.59 | 25 | [Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.2-neoforge.jar) |
 | 26.3 | 26.3.0.115 | 25 | [Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.3-neoforge.jar) |
 | 26.4 | 26.4.0.2-beta | 25 | [Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.4-neoforge.jar) |
+| 26.4.1 | 26.4.1.5-beta | 25 | [Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta2/MCAutoTranslationTool-1.4.1-beta2-mc26.4.1-neoforge.jar) |
 
 > **Do not mix loaders or use a JAR outside the range in its filename.** Adjacent Minecraft releases may
 > change rendering APIs and Mixin targets. Release metadata includes only versions that completed validation.
@@ -169,7 +171,7 @@ See [online API configuration](ONLINE_APIS.md) for built-in services and custom 
 
 All 52 targets included in this release pass clean builds, shared-core self-tests, Mixin/refmap checks,
 runtime mapping checks, release-structure validation, and SHA-256 verification. The all-version Fabric JAR
-contains 52 exact implementations, and Loader selection tests pass for Fabric 26.x and existing versions.
+contains 53 exact implementations, and Loader selection tests pass for Fabric 26.x and existing versions.
 Minecraft 26.4 for Fabric, Forge 67.0.0, and NeoForge 26.4.0.2-beta is included in 1.4.1-beta2 and has
 passed CI core, website, three-loader build, and prepare-release validation for all 52 release targets.
 In-game manual regression remains tracked per version in the compatibility matrix. NeoForge 1.20.1 has

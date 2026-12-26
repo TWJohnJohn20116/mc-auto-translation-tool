@@ -6,7 +6,7 @@ plugins {
 ext.forgeMinecraftVersion = "26.4"
 ext.forgeVersion = "67.0.0"
 ext.forgeLoaderMajor = "67"
-ext.forgeMinecraftNextVersion = "26.5"
+ext.forgeMinecraftNextVersion = "26.4.1"
 ext.forgeUseEventBusValidator = true
 // Resource pack format from the client's version.json (26.4 = 104.0).
 ext.forgeResourcePackFormat = 104

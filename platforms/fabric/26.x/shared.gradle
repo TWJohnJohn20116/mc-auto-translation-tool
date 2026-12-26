@@ -24,7 +24,9 @@ def sourceLayers = [
         "26.1.2": ["api/26.1-26.3", "api/26.1-26.1.2"],
         "26.2"  : ["api/26.1-26.3", "api/26.2-26.3", "api/26.2"],
         "26.3"  : ["api/26.1-26.3", "api/26.2-26.3", "api/26.3"],
-        "26.4"  : ["api/26.2-26.3", "api/26.4"]
+        "26.4"  : ["api/26.2-26.3", "api/26.4"],
+        // 26.4.1 is a hotfix of 26.4 and reuses its adapted api/26.4 layer unchanged.
+        "26.4.1": ["api/26.2-26.3", "api/26.4"]
 ]
 
 // Groovy's String.minus removes the first occurrence of the substring, not a prefix, so deriving the
@@ -144,7 +146,7 @@ loom {
 def filteredClientSources = []
 sourceSets {
     client {
-        if (gameVersion == "26.4") {
+        if (gameVersion in ["26.4", "26.4.1"]) {
             // api/26.4 carries adapted copies of the sign-edit mixin and RenderedTextBridge
             // (26.4 dropped Screen.extractRenderState's mouse/delta parameters and
             // FormattedText.getString()); leave the common originals out. The three screens
@@ -165,7 +167,7 @@ sourceSets {
         layers.each { layer ->
             def layerDir = new File(sharedRoot, "${layer}/src/client/java")
             if (layerDir.directory) {
-                if (gameVersion == "26.4" && layer == "api/26.2-26.3") {
+                if (gameVersion in ["26.4", "26.4.1"] && layer == "api/26.2-26.3") {
                     // api/26.4 carries the HUD context and player-list mixins without
                     // DeltaTracker parameters, so both replace their older-layer namesakes.
                     filteredClientSources.add(fileTree(dir: layerDir,
