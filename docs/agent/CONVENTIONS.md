@@ -1,0 +1,80 @@
+# 平台、核心與測試慣例
+
+本文件是 [`AGENTS.md`](../../AGENTS.md) 的細則延伸，與主檔同等效力；與主檔衝突時以主檔為準。碰平台共用層、Fabric／Forge／NeoForge、translator-core、設定、測試或 JAR 回歸比對時先讀本檔。
+
+## 其他專案慣例
+
+- 版本號來源是 `gradle.properties` 的 `mod_version`；發布目錄為 `downloads/<mod_version>`。
+- **共用的 jar 內容**：平台的 `jar { from(LICENSE); from(THIRD_PARTY_OFFLINE) }` 由
+  `gradle/jar-contents.gradle` 提供，用 `apply from: rootProject.file("gradle/jar-contents.gradle")`
+  掛入，不要在 `build.gradle` 各貼一份。bundle 專案要換 licence 檔名時，在 `apply` **之前**設
+  `ext.jarLicenseName`（現有三個值：預設 `LICENSE_universal_translator`、`..._bundle`、
+  `..._26_x_bundle`）。要再加一個附件檔時只改那一個檔案。`platforms/forge/legacy/1.8.9`、
+  `1.12.2` 是獨立 Gradle 建置、路徑是相對字串，不套用這個腳本。
+- **Fabric 版本模組沒有自己的 `build.gradle`**：92 份版本級建置檔（`platforms/fabric/*/versions/<版本>/` 與
+  `platforms/fabric/26.x/26.*/`）已收斂成樹級腳本（`platforms/fabric/<樹>/version.gradle`、
+  `1.13/version-{ornithe,legacy}.gradle`、`1.14-1.15/version-stub.gradle`、`legacy/version.gradle`）。
+  `settings.gradle` 的 `fabricVersionBuildScript` 依專案目錄決定套哪一份，並以相對路徑設 `buildFileName`；
+  座標由 `gradle.ext.fabricVersionCoordinate` 用專案名＋慣例鍵從 `gradle.properties` 讀出
+  （`minecraft_<底線化版本>_version`、`yarn_..._mappings`、`loader_..._version`、`fabric_api_..._version`），
+  唯二的例外鍵（1.13.2、1.20.1）集中在 `fabricIrregularCoordinates`。新增版本只改 `platformProjects`、
+  `gradle.properties` 的鍵與 bundle 的 `supportedVersions`，**不要**再新增 `versions/<版本>/build.gradle`。
+- **Fabric 的 `fabric.mod.json` 每棵樹只有一份模板**：`platforms/fabric/<樹>/shared/common/src/main/resources/
+  fabric.mod.json`，由該樹的 `shared.gradle` 在建置期 `expand` 出版本專屬值（1.21 樹展開 `version`、
+  `fabricMinecraftVersion`、`fabricLoaderVersion`；1.0-1.8 與 1.8-1.12 樹展開 `version`、`minecraftVersion`、
+  `loaderVersion`）。**不要**在 `platforms/fabric/*/versions/<版本>/src/main/resources/` 再放一份——2026-11-14
+  之前那裡有 53 份只差版本號的副本（1.0-1.8 26 份、1.8-1.12 15 份、1.21 12 份），`version` 還寫成 `${version}`。
+  `build.gradle` 的 `versionOwnedModMetadata` 會擋下這類檔案重新加回來。1.16、1.17-1.18、1.19、1.20 四棵樹
+  早就走 `platforms/fabric/legacy/shared/common` 的同一份模板；`1.14-1.15` 的三個 stub 共用 `shared/family/1.14-1.15/src/main/resources/fabric.mod.json`（描述裡的版本號由 `${minecraftVersion}` 展開）；`1.13` 的三份仍各自保留，因為它們的描述是逐版手寫的文案，不是座標。
+- **`translator-core` 的共用常量**：`LogMessages`（跨平台日誌字串）、`UiTextKeys`（共用語言鍵，
+  含 `onOff(boolean)`）、`UiLimits`（畫面與輸入上限）、`TargetLanguage.AUTO` 與 `isAuto(String)`
+  （來源語言的偵測哨兵值）、`provider/LoopbackContext`（loopback llama.cpp 的 context 視窗）。
+  要寫重複的字面量或數值之前先找這幾個類；它們以 `srcDir` 掛進每個平台，不需要新增依賴。
+- **內容面開關（`disabled-kinds`）的唯一判定點是 `config.allows(TextKind)`**：`TranslationKindPolicy`
+  （`translator-core`；`groups()` 七組 chat／scoreboard／player-list／titles／items／world／misc，
+  `entries()` 28 個名稱，`MAX_ENTRIES` 32、`MAX_CONFIG_LENGTH` 512）負責解析玩家輸入，四個 config
+  （fabric modern／legacy、`ForgeConfig`、`LegacyConfig`）寫同一個鍵並在 `allows(...)` 收窄；runtime 只呼叫
+  `config.allows(kind)`，不要在 runtime 再判斷一次。兩個粗開關（`translate-chat`／`translate-other`）優先：
+  清單只能把面關掉，不能把粗開關關掉的面打開。認不得的名稱直接忽略（`Parsed.unknown()`），不要因此報錯或
+  讓整份設定失效。新增 `TextKind` 時要同時更新 `TranslationKindPolicy` 的分組與
+  `CoreSelfTest.narrowsSurfacesWithExplicitExclusions`。
+- **`TargetLanguage.displayName()` 保持各語言的自稱**（简体中文／繁體中文／日本語）：`TranslationPrompt`
+  用它組提示詞，`CoreSelfTest` 也把它當契約測，不要改成語言鍵。
+- **改到非 PR 路徑的程式碼要手動觸發 `legacy-targets.yml` 驗證**：`platforms/forge/shared/legacy-common`
+  （Forge 1.8.9／1.12.2）與 `platforms/fabric/shared/{settings/legacy,runtime-legacy}`（Fabric 1.0–1.15）
+  只在 `legacy-targets.yml` 編譯，PR 的 `主要建置` 完全看不到它們。改到那些層之後要跑
+  `gh workflow run legacy-targets.yml --ref <branch>` 並確認 24 個目標全綠，否則會等到每週排程
+  才發現紅燈（2026-10-22 就差點把未編譯過的 `legacy-common` 改動合進 `main`）。
+- **Forge 26.x 相鄰版本共用 API 層**：`platforms/forge/26.x/shared/api/<版本範圍>` 只放一份多個版本
+  完全相同的 API 檔案，各版本在 `api/<版本>` 只保留真正不同的 override。`platforms/forge/26.x/shared.gradle`
+  的 `sourceLayers` 是依序掛載的層清單：26.2 與 26.3 都先掛 `api/26.2-26.3`，再各掛自己的
+  `api/26.2`／`api/26.3`（目前各只有 `UniversalTranslatorForgeClient.java`，按鍵常數不同）。新增版本
+  先逐檔比對相鄰層，相同檔案優先評估共用或擴大既有範圍，不要整份複製；版本層也不得再放共用層已有的
+  同名檔案。`validateDualLayerApiParity` 會比較每個版本實際掛載的來源並擋下重複，說明見
+  `platforms/forge/26.x/shared/README.md`。
+- **NeoForge 複用 Forge 的層**：`neoforgeForgeLayers`（各版本 `build.gradle`）決定 NeoForge 從哪幾個
+  `platforms/forge/<樹>/shared` 層取 Java 原始碼。把某個類別從那些層搬到新的共用層時，**必須同時**
+  更新重用它的 NeoForge 模組：26.x 在版本 `build.gradle` 的 `neoforgeForgeLayers` 補上新層，並保持
+  共用層排在版本 override 之前（26.2／26.3 必須同時列出 `api/26.2-26.3` 與自己的 `api/<版本>`；
+  `validateNeoForgeModuleCoordinates` 會比對完整順序）。若新層不是由既有的 `neoforgeForgeLayers`
+  迴圈掛載，才在 `platforms/neoforge/shared.gradle` 加掛；`platforms/neoforge/1.20.1/build.gradle`
+  這種手寫 `srcDirs` 也要補一行。2026-10-22 就是漏了這一步，讓 4 個 neoforge job 全紅（#141）。
+- **測試裡的「伺服器執行緒 + 客戶端斷言」有兩個時序陷阱**，2026-10-22 各踩一次：
+  1. `AtomicReference.set(...)` 必須在寫出回應**之前**。客戶端一收到回應就解除阻塞並斷言，
+     之後才設的值會是 `null`（`ProviderSelfTest.serveProbeRequest`，#141）。
+  2. 兩個執行緒同時送文本時，**哪一行對應哪個呼叫者不確定**。服務端若回固定字串，就不能斷言
+     `first.get() == "你好"`，要斷言「兩個翻譯都出現」＋「請求只合併一次」
+     （`batchesNearbyTextsIntoOneRequest`、`describesTheJsonBatchProtocolInEveryQualityMode`，#150）。
+- **`ProviderSelfTest` 的斷言輔助只有單參數版本**：`assertTrue(boolean)`、`assertEquals(Object, Object)`、
+  `assertFalse(boolean)`。寫 `assertTrue(cond, message)` 會編譯失敗（#150）。
+- `website/` 用 pnpm 11（CI 以 `corepack enable` 讀 `package.json` 的 `packageManager` 決定版本）。
+  **pnpm 11 不再讀 `package.json` 的 `pnpm` 欄位**：`overrides`、`allowBuilds` 這類設定要放
+  `website/pnpm-workspace.yaml`，放進 `package.json` 只會被靜默忽略（僅吐一行 WARN）。
+  2026-10-06 就因此白做了一次無效的 `overrides`。要重新產生 lockfile 時用專案指定的版本，
+  不要用系統上剛好裝的那個（版本不同會產生大量無關的 lockfile 變動）。
+
+- **不要用整顆 JAR 的位元組比對當唯一回歸判準**：ForgeGradle 產生的 `main.refmap.json` 每次建置的
+  key 順序都不同（HashMap 迭代序），長度、行數、內容都一樣，位元組卻不同。比對 CI 產物時要逐 entry
+  比對，並把 `main.refmap.json` 當成集合比較，否則會得到假的「有變更」。
+  （2026-10-21：`forge-1.16.5` 在一次沒有任何相關改動的執行裡「變成不同」，實際 196 個 entry 完全相同，
+  只有 refmap 的 key 排序換了。）
