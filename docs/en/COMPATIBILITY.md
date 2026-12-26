@@ -53,23 +53,23 @@ fix notes for 1.3.6 / 1.3.5 / 1.3.4 are in the sections above.
 | All 1.20 releases (1.20-1.20.6), single JAR | Fabric Loader 0.15.11+ | 17 / 21 | Passed; exact Loader selection passed for all seven versions | Pending | Pending |
 | 1.20.1 | Forge 47.4.10 | 17 | Passed; SRG and refmap checked | Pending | Pending |
 | 1.20.1 | NeoForge 47.1.106 | 17 | Passed; metadata, Mixins, and refmap checked | Passed; mod initialized | Pending |
-| 1.20.4 | NeoForge 20.4.251 | 17 | Separate JAR; built and published with 1.4.1-beta3; payload differs from other versions | Pending | Pending |
-| 1.20.6 | NeoForge 20.6.139 | 21 | Separate JAR; built and published with 1.4.1-beta3; payload differs from other versions | Pending | Pending |
-| 1.21–1.21.1 | NeoForge family JAR (21.0.167 / 21.1.248) | 21 | Both members built with 1.4.1-beta3; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
-| 1.21.2–1.21.5 | NeoForge family JAR (21.2.1-beta / 21.3.97 / 21.4.157 / 21.5.98) | 21 | All four members built with 1.4.1-beta3; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
-| 1.21.6–1.21.8 | NeoForge family JAR (21.6.20-beta / 21.7.25-beta / 21.8.54) | 21 | All three members built with 1.4.1-beta3; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
-| 1.21.9–1.21.11 | NeoForge family JAR (21.9.16-beta / 21.10.64 / 21.11.45) | 21 | All three members built with 1.4.1-beta3; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
-| 26.1–26.1.2 | NeoForge family JAR (26.1.0.19-beta / 26.1.1.15-beta / 26.1.2.95) | 25 | All three members built with 1.4.1-beta3; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
-| 26.2 | NeoForge 26.2.0.59 | 25 | Separate JAR; built and published with 1.4.1-beta3; payload differs from other versions | Pending | Pending |
-| 26.3 | NeoForge 26.3.0.115 | 25 | Separate JAR; built and published with 1.4.1-beta3; payload differs from other versions | Pending | Pending |
-| 26.4–26.4.1 | NeoForge family JAR (26.4.0.2-beta / 26.4.1.5-beta) | 25 | Both members built with 1.4.1-beta3; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
+| 1.20.4 | NeoForge 20.4.251 | 17 | Separate JAR; built and published with 1.4.1-beta4; payload differs from other versions | Pending | Pending |
+| 1.20.6 | NeoForge 20.6.139 | 21 | Separate JAR; built and published with 1.4.1-beta4; payload differs from other versions | Pending | Pending |
+| 1.21–1.21.1 | NeoForge family JAR (21.0.167 / 21.1.248) | 21 | Both members built with 1.4.1-beta4; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
+| 1.21.2–1.21.5 | NeoForge family JAR (21.2.1-beta / 21.3.97 / 21.4.157 / 21.5.98) | 21 | All four members built with 1.4.1-beta4; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
+| 1.21.6–1.21.8 | NeoForge family JAR (21.6.20-beta / 21.7.25-beta / 21.8.54) | 21 | All three members built with 1.4.1-beta4; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
+| 1.21.9–1.21.11 | NeoForge family JAR (21.9.16-beta / 21.10.64 / 21.11.45) | 21 | All three members built with 1.4.1-beta4; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
+| 26.1–26.1.2 | NeoForge family JAR (26.1.0.19-beta / 26.1.1.15-beta / 26.1.2.95) | 25 | All three members built with 1.4.1-beta4; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
+| 26.2 | NeoForge 26.2.0.59 | 25 | Separate JAR; built and published with 1.4.1-beta4; payload differs from other versions | Pending | Pending |
+| 26.3 | NeoForge 26.3.0.115 | 25 | Separate JAR; built and published with 1.4.1-beta4; payload differs from other versions | Pending | Pending |
+| 26.4–26.4.1 | NeoForge family JAR (26.4.0.2-beta / 26.4.1.5-beta) | 25 | Both members built with 1.4.1-beta4; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
 | 1.21.11 | Fabric Loader 0.18.1 + Fabric API 0.141.4 | 21 | Passed | Historical baseline passed | Pending confirmation |
 | All 1.21 releases (1.21–1.21.11), single JAR | Fabric Loader 0.19.3 | 21 | Passed; Loader selection passed for all twelve versions | Pending | Pending |
 | 1.21, 1.21.1, 1.21.3–1.21.11 | Forge 51.0.33–61.2.0 | 21 | Compile passed for every published game target; exact metadata ranges | 1.21.11 client initialized and reloaded resources, audio, and atlases | Pending |
-| 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1 | Forge 62.0.9–68.0.2 | 25 | All targets built and published with 1.4.1-beta3; 26.1–26.1.2 and 26.4–26.4.1 are family JARs with byte-identical payloads and exact union metadata | Pending | Pending |
+| 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1 | Forge 62.0.9–68.0.2 | 25 | All targets built and published with 1.4.1-beta4; 26.1–26.1.2 and 26.4–26.4.1 are family JARs with byte-identical payloads and exact union metadata | Pending | Pending |
 | 26.1, 26.1.1, 26.1.2, 26.2, 26.3, single JAR | Fabric Loader 0.19.3+ | 25 | Passed; Loader selection passed for all five versions | 26.1 baseline passed | Pending |
 | 26.4 single-JAR member | Fabric Loader 0.20.1 + Fabric API 0.169.3+26.4 | 25 | Passed CI build and prepare-release validation | Pending | Pending |
-| 26.4.1 single-JAR member | Fabric Loader 0.20.1 + Fabric API 0.170.1+26.4.1 | 25 | Included in 1.4.1-beta3; build and prepare-release validation subject to this release CI result | Pending | Pending |
+| 26.4.1 single-JAR member | Fabric Loader 0.20.1 + Fabric API 0.170.1+26.4.1 | 25 | Included in 1.4.1-beta4; build and prepare-release validation subject to this release CI result | Pending | Pending |
 
 > The table mixes two kinds of Fabric rows: the single JARs are validated on Fabric Loader 0.19.3,
 > while the 1.20.1 and 1.21.11 rows are historical records of the earlier per-version JARs on Loader

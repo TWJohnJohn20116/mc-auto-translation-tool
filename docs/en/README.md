@@ -19,7 +19,7 @@
 [⬇️ Browse Releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) · [📖 Install and use](USER_GUIDE.md) · [🧭 Compatibility matrix](COMPATIBILITY.md) · [📝 Changelog](../../CHANGELOG.md)
 
 > [!NOTE]
-> The download links on this page point to **v1.4.1-beta3 (pre-release)**. See [GitHub Releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) for the latest version and publication date, and use only the JAR that matches your Minecraft version and mod loader.
+> The download links on this page point to **v1.4.1-beta4 (pre-release)**. See [GitHub Releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) for the latest version and publication date, and use only the JAR that matches your Minecraft version and mod loader.
 
 ## Why use it
 
@@ -70,7 +70,7 @@ The source tree also contains Ornithe and early Fabric targets that are not incl
 
 This JAR embeds **53 exact-version implementations**: 1.13, 1.13.1, 1.13.2; 1.14–1.14.4, 1.15–1.15.2; 1.16–1.16.5; 1.17, 1.17.1, 1.18, 1.18.1, 1.18.2; 1.19–1.19.4; 1.20–1.20.6; 1.21–1.21.11; 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1. A game version outside that list has no implementation to select.
 
-**[⬇️ Download the Fabric JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-fabric-all.jar)**
+**[⬇️ Download the Fabric JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar)**
 
 > [!IMPORTANT]
 > **Fabric Loader 0.19.3 or newer is required.** The bundle's `fabric.mod.json` declares `fabricloader >= 0.19.3`. On an older Loader (for example Legacy Fabric 0.16.10 as commonly used on 1.13.2, or a launcher still pinned to 0.18.1 on 1.20.1 or 1.21.11), the whole mod fails to load with `requires fabric loader 0.19.3 or later`. Raise that instance's Loader to 0.19.3 or newer first.
@@ -87,19 +87,19 @@ Forge shares a JAR only between adjacent versions with verified compatibility; i
 
 | Minecraft | Java | Download |
 | --- | ---: | :---: |
-| 1.8.9 | 8 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.8.9-forge.jar) |
-| 1.12.2 | 8 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.12.2-forge.jar) |
-| 1.16.5 | 8 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.16.5-forge.jar) |
-| 1.18.2 | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.18.2-forge.jar) |
-| 1.19.2 | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.19.2-forge.jar) |
-| 1.20.1 | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.20.1-forge.jar) |
-| 1.21、1.21.1、1.21.3–1.21.5 | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.21-1.21.5-forge.jar) |
-| 1.21.6–1.21.8 | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.21.6-1.21.8-forge.jar) |
-| 1.21.9–1.21.11 | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.21.9-1.21.11-forge.jar) |
-| 26.1–26.1.2 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.1-26.1.2-forge.jar) |
-| 26.2 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.2-forge.jar) |
-| 26.3 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.3-forge.jar) |
-| 26.4–26.4.1 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.4-26.4.1-forge.jar) |
+| 1.8.9 | 8 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.8.9-forge.jar) |
+| 1.12.2 | 8 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.12.2-forge.jar) |
+| 1.16.5 | 8 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.16.5-forge.jar) |
+| 1.18.2 | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.18.2-forge.jar) |
+| 1.19.2 | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.19.2-forge.jar) |
+| 1.20.1 | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.1-forge.jar) |
+| 1.21、1.21.1、1.21.3–1.21.5 | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21-1.21.5-forge.jar) |
+| 1.21.6–1.21.8 | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.6-1.21.8-forge.jar) |
+| 1.21.9–1.21.11 | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.9-1.21.11-forge.jar) |
+| 26.1–26.1.2 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.1-26.1.2-forge.jar) |
+| 26.2 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.2-forge.jar) |
+| 26.3 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.3-forge.jar) |
+| 26.4–26.4.1 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.4-26.4.1-forge.jar) |
 
 ### NeoForge: choose a family for verified-compatible versions
 
@@ -109,22 +109,22 @@ This release therefore packages 22 NeoForge versions into **11** installable JAR
 
 | Minecraft | NeoForge | Java | Download |
 | --- | --- | ---: | :---: |
-| 1.20.1 | 47.1.106–47.1.x | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.20.1-neoforge.jar) |
-| 1.20.4 | 20.4.251 | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.20.4-neoforge.jar) |
-| 1.20.6 | 20.6.139 | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.20.6-neoforge.jar) |
-| 1.21–1.21.1 | family JAR (1.21＝21.0.167, 1.21.1＝21.1.248) | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.21-1.21.1-neoforge.jar) |
-| 1.21.2–1.21.5 | family JAR (1.21.2＝21.2.1-beta, 1.21.3＝21.3.97, 1.21.4＝21.4.157, 1.21.5＝21.5.98) | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.21.2-1.21.5-neoforge.jar) |
-| 1.21.6–1.21.8 | family JAR (1.21.6＝21.6.20-beta, 1.21.7＝21.7.25-beta, 1.21.8＝21.8.54) | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.21.6-1.21.8-neoforge.jar) |
-| 1.21.9–1.21.11 | family JAR (1.21.9＝21.9.16-beta, 1.21.10＝21.10.64, 1.21.11＝21.11.45) | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc1.21.9-1.21.11-neoforge.jar) |
-| 26.1–26.1.2 | family JAR (26.1＝26.1.0.19-beta, 26.1.1＝26.1.1.15-beta, 26.1.2＝26.1.2.95) | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.1-26.1.2-neoforge.jar) |
-| 26.2 | 26.2.0.59 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.2-neoforge.jar) |
-| 26.3 | 26.3.0.115 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.3-neoforge.jar) |
-| 26.4–26.4.1 | family JAR (26.4＝26.4.0.2-beta, 26.4.1＝26.4.1.5-beta) | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta3/MCAutoTranslationTool-1.4.1-beta3-mc26.4-26.4.1-neoforge.jar) |
+| 1.20.1 | 47.1.106–47.1.x | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.1-neoforge.jar) |
+| 1.20.4 | 20.4.251 | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.4-neoforge.jar) |
+| 1.20.6 | 20.6.139 | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.6-neoforge.jar) |
+| 1.21–1.21.1 | family JAR (1.21＝21.0.167, 1.21.1＝21.1.248) | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21-1.21.1-neoforge.jar) |
+| 1.21.2–1.21.5 | family JAR (1.21.2＝21.2.1-beta, 1.21.3＝21.3.97, 1.21.4＝21.4.157, 1.21.5＝21.5.98) | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.2-1.21.5-neoforge.jar) |
+| 1.21.6–1.21.8 | family JAR (1.21.6＝21.6.20-beta, 1.21.7＝21.7.25-beta, 1.21.8＝21.8.54) | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.6-1.21.8-neoforge.jar) |
+| 1.21.9–1.21.11 | family JAR (1.21.9＝21.9.16-beta, 1.21.10＝21.10.64, 1.21.11＝21.11.45) | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.9-1.21.11-neoforge.jar) |
+| 26.1–26.1.2 | family JAR (26.1＝26.1.0.19-beta, 26.1.1＝26.1.1.15-beta, 26.1.2＝26.1.2.95) | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.1-26.1.2-neoforge.jar) |
+| 26.2 | 26.2.0.59 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.2-neoforge.jar) |
+| 26.3 | 26.3.0.115 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.3-neoforge.jar) |
+| 26.4–26.4.1 | family JAR (26.4＝26.4.0.2-beta, 26.4.1＝26.4.1.5-beta) | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.4-26.4.1-neoforge.jar) |
 
 > [!WARNING]
 > **Do not mix loaders or use a JAR outside the range shown in its filename.** Adjacent Minecraft releases may change rendering APIs and Mixin targets. Release metadata includes only versions that completed validation.
 
-[View this release](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v1.4.1-beta3) · [View all releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) · [View actual validation coverage](COMPATIBILITY.md)
+[View this release](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v1.4.1-beta4) · [View all releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) · [View actual validation coverage](COMPATIBILITY.md)
 
 ## Translation methods and privacy
 
@@ -150,7 +150,7 @@ Tencent Cloud credentials and other advanced options can still be set in the ins
 
 ## Current validation status
 
-This release contains 54 build targets packaged as **25 directly installable JARs**: the all-version Fabric JAR embeds **53 exact-version implementations**, Forge ships the 13 family and standalone JARs listed above, and NeoForge groups the 22 versions with entry-identical payloads into 11 JARs. `v1.4.1-beta3` has been published as a pre-release; the [Release](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v1.4.1-beta3) provides 26 assets.
+This release contains 54 build targets packaged as **25 directly installable JARs**: the all-version Fabric JAR embeds **53 exact-version implementations**, Forge ships the 13 family and standalone JARs listed above, and NeoForge groups the 22 versions with entry-identical payloads into 11 JARs. `v1.4.1-beta4` has been published as a pre-release; the [Release](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v1.4.1-beta4) provides 26 assets.
 
 Build, release validation, client launch, and in-game manual regression are recorded separately; **“it builds” does not mean “in-game manual regression is complete.”** NeoForge 1.20.1 currently has a recorded client launch and mod initialization; see the [compatibility matrix](COMPATIBILITY.md) for the validation level and progress of every version.
 
