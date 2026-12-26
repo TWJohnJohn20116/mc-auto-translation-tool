@@ -141,6 +141,7 @@ loom {
     }
 }
 
+def filteredClientSources = []
 sourceSets {
     client {
         if (gameVersion == "26.4") {
@@ -148,10 +149,10 @@ sourceSets {
             // (26.4 dropped Screen.extractRenderState's mouse/delta parameters and
             // FormattedText.getString()); leave the common originals out. The three screens
             // likewise live in api/26.4 instead of api/26.1-26.3 for this version.
-            java.srcDir fileTree(dir: new File(sharedRoot, "common/src/client/java"),
+            filteredClientSources.add(fileTree(dir: new File(sharedRoot, "common/src/client/java"),
                     excludes: ["**/mixin/SignEditScreenMixin.java",
                                "**/mixin/TextFieldWidgetMixin.java",
-                               "**/RenderedTextBridge.java"])
+                               "**/RenderedTextBridge.java"]))
         } else {
             java.srcDir new File(sharedRoot, "common/src/client/java")
         }
@@ -167,9 +168,9 @@ sourceSets {
                 if (gameVersion == "26.4" && layer == "api/26.2-26.3") {
                     // api/26.4 carries the HUD context and player-list mixins without
                     // DeltaTracker parameters, so both replace their older-layer namesakes.
-                    java.srcDir fileTree(dir: layerDir,
+                    filteredClientSources.add(fileTree(dir: layerDir,
                             excludes: ["**/mixin/InGameHudContextMixin.java",
-                                       "**/mixin/PlayerListHudContextMixin.java"])
+                                       "**/mixin/PlayerListHudContextMixin.java"]))
                 } else {
                     java.srcDir layerDir
                 }
@@ -179,6 +180,14 @@ sourceSets {
                                 " and is not one of the shared flag layers ${sharedFlagLayers}")
             }
         }
+    }
+}
+
+// SourceDirectorySet.srcDir only accepts directories. Add the filtered trees directly to the
+// client compile task so same-named files under api/26.4 remain the only versions compiled.
+if (!filteredClientSources.isEmpty()) {
+    tasks.named("compileClientJava", JavaCompile).configure { task ->
+        filteredClientSources.each { task.source(it) }
     }
 }
 

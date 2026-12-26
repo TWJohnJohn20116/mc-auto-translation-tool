@@ -252,6 +252,7 @@ base {
     archivesName = "mc-auto-translation-tool-neoforge-${project.ext.neoforgeMinecraftVersion}"
 }
 
+def filteredForgeCommonSources = []
 sourceSets {
     main {
         java.srcDir project(":translator-core").file("src/main/java")
@@ -287,10 +288,10 @@ sourceSets {
             if (project.ext.neoforgeMinecraftVersion == "26.4" && layer.name == "common") {
                 // Same 26.4 API changes as the Forge tree: api/26.4 carries adapted copies of
                 // the screen base and sign-edit mixin, so leave the common originals out.
-                java.srcDir fileTree(dir: new File(layer, "src/main/java"),
+                filteredForgeCommonSources.add(fileTree(dir: new File(layer, "src/main/java"),
                         excludes: ["**/UniversalTranslatorConfigScreenBase.java",
                                    "**/mixin/SignEditScreenMixin.java",
-                               "**/mixin/TextFieldWidgetMixin.java"])
+                                   "**/mixin/TextFieldWidgetMixin.java"]))
             } else {
                 java.srcDir new File(layer, "src/main/java")
             }
@@ -310,6 +311,14 @@ sourceSets {
         // The Forge loader entrypoints are replaced by the NeoForge variants above.
         java.exclude "**/UniversalTranslatorForgeMod.java"
         java.exclude "**/UniversalTranslatorForgeClient.java"
+    }
+}
+
+// SourceDirectorySet.srcDir only accepts directories. Add the filtered Forge common tree
+// directly to compileJava so the adapted api/26.4 copies are compiled alongside the rest.
+if (!filteredForgeCommonSources.isEmpty()) {
+    tasks.named("compileJava", JavaCompile).configure { task ->
+        filteredForgeCommonSources.each { task.source(it) }
     }
 }
 

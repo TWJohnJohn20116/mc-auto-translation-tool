@@ -49,6 +49,7 @@ if (expectedResourcePackFormat == null || project.ext.forgeResourcePackFormat !=
 }
 
 def sharedRoot = rootProject.file("platforms/forge/26.x/shared")
+def filteredCommonSources = []
 sourceSets {
     main {
         java.srcDir project(":translator-core").file("src/main/java")
@@ -58,10 +59,10 @@ sourceSets {
             // api/26.4 carries adapted copies of the screen base, the sign-edit mixin and
             // RenderedTextBridge, so the common/rendered originals are left out here (a
             // sourceSet-wide exclude would also drop the api/26.4 copies: same file names).
-            java.srcDir fileTree(dir: new File(sharedRoot, "common/src/main/java"),
+            filteredCommonSources.add(fileTree(dir: new File(sharedRoot, "common/src/main/java"),
                     excludes: ["**/UniversalTranslatorConfigScreenBase.java",
                                "**/mixin/SignEditScreenMixin.java",
-                               "**/mixin/TextFieldWidgetMixin.java"])
+                               "**/mixin/TextFieldWidgetMixin.java"]))
         } else {
             java.srcDir new File(sharedRoot, "common/src/main/java")
             // RenderedTextBridge is shared with the 1.21 tree and Forge 1.19.2+; see
@@ -77,6 +78,14 @@ sourceSets {
                 "runtime-1.21.9-plus/src/main/java")
         java.srcDir new File(sharedRoot, "${sourceLayer}/src/main/java")
         resources.srcDir new File(sharedRoot, "common/src/main/resources")
+    }
+}
+
+// SourceDirectorySet.srcDir only accepts directories. Add the filtered common tree directly
+// to compileJava so the same-named api/26.4 copies are not excluded with the originals.
+if (!filteredCommonSources.isEmpty()) {
+    tasks.named("compileJava", JavaCompile).configure { task ->
+        filteredCommonSources.each { task.source(it) }
     }
 }
 
