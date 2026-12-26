@@ -69,6 +69,19 @@ versionRange="[{version},{version}.1)"
     })
 
 
+def classic_forge_jar(version: str = "1.12.2", payload: bytes = b"legacy") -> bytes:
+    """舊式 Forge（1.8.9／1.12.2）：只有 mcmod.info，沒有 META-INF/mods.toml。"""
+    metadata = json.dumps([
+        {
+            "modid": "universal_translator",
+            "name": "MC Auto Translation Tool",
+            "version": "test",
+            "mcversion": version,
+        }
+    ])
+    return jar({"mcmod.info": metadata, "example/LegacyClass.class": payload})
+
+
 def neoforge_1201_jar(payload: bytes = b"same") -> bytes:
     metadata = '''modLoader="javafml"
 loaderVersion="[47,)"
@@ -143,6 +156,9 @@ class PrepareReleaseAssetsTest(unittest.TestCase):
                 (release / f"MCAutoTranslationTool-1.2.3-mc{version}-neoforge.jar").write_bytes(
                     neoforge_family_jar(version)
                 )
+        (release / "MCAutoTranslationTool-1.2.3-mc1.12.2-forge.jar").write_bytes(
+            classic_forge_jar("1.12.2")
+        )
         (release / "MCAutoTranslationTool-1.2.3-mc1.20.1-forge.jar").write_bytes(
             forge_jar("1.20.1")
         )
@@ -166,6 +182,7 @@ class PrepareReleaseAssetsTest(unittest.TestCase):
             self.assertNotIn("MCAutoTranslationTool-1.2.3-mc1.21.5-forge.jar", names)
             self.assertIn("MCAutoTranslationTool-1.2.3-mc26.4-26.4.1-forge.jar", names)
             self.assertNotIn("MCAutoTranslationTool-1.2.3-mc26.4.1-forge.jar", names)
+            self.assertIn("MCAutoTranslationTool-1.2.3-mc1.12.2-forge.jar", names)
             self.assertIn("MCAutoTranslationTool-1.2.3-mc1.21.2-1.21.5-neoforge.jar", names)
             self.assertIn("MCAutoTranslationTool-1.2.3-mc26.4-26.4.1-neoforge.jar", names)
             self.assertNotIn("MCAutoTranslationTool-1.2.3-mc1.21.4-neoforge.jar", names)
@@ -488,6 +505,21 @@ class PrepareReleaseAssetsTest(unittest.TestCase):
             for member in family.members
         }
         self.assertEqual([], unmerged_neoforge_groups(jars, "1.2.3"))
+
+    def test_unmerged_forge_scan_tolerates_classic_forge_without_mods_toml(self) -> None:
+        # 真實 downloads 含 1.8.9／1.12.2 的舊式 Forge（只有 mcmod.info）。未宣告家族的掃描
+        # 必須略過缺少的 mods.toml，而不是讓整個發布準備以「forge JAR has no loader metadata」失敗。
+        jars = {
+            "MCAutoTranslationTool-1.2.3-mc1.12.2-forge.jar": (
+                Path("legacy"),
+                classic_forge_jar("1.12.2"),
+            ),
+            "MCAutoTranslationTool-1.2.3-mc1.19.2-forge.jar": (
+                Path("modern"),
+                forge_jar("1.19.2"),
+            ),
+        }
+        self.assertEqual([], unmerged_forge_groups(jars, "1.2.3"))
 
 class SplitPartSizeContractTest(unittest.TestCase):
     """600 KiB 分片規則的「尺寸」那一半。

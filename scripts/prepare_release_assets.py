@@ -326,13 +326,26 @@ METADATA_PATHS = {
 }
 
 
-def _metadata_path(data: bytes, loader: str) -> str:
+def _optional_metadata_path(data: bytes, loader: str) -> str | None:
+    """回傳載入器 metadata 的檔名；舊式 Forge（1.8.9／1.12.2 的 mcmod.info）沒有這種檔案。
+
+    `_unmerged_groups` 會掃描所有未宣告的 JAR，包括不參與現代族群合併的舊式 Forge；那裡
+    只需要「若有 metadata 就從 payload 比對中排除」，不能把缺少 `mods.toml` 當成錯誤。
+    合併成員仍走 `_metadata_path`，缺少時直接失敗。
+    """
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         names = set(archive.namelist())
     for candidate in METADATA_PATHS[loader]:
         if candidate in names:
             return candidate
-    raise PreparationError(f"{loader} JAR has no loader metadata")
+    return None
+
+
+def _metadata_path(data: bytes, loader: str) -> str:
+    path = _optional_metadata_path(data, loader)
+    if path is None:
+        raise PreparationError(f"{loader} JAR has no loader metadata")
+    return path
 
 
 def _dependency_range(metadata: str, mod_id: str, label: str) -> str:
@@ -491,7 +504,8 @@ def _unmerged_groups(
         version = _loader_version_from_name(name, release_version, loader)
         if version is None or version in declared:
             continue
-        entries = _archive_files(data, {_metadata_path(data, loader)})
+        metadata_path = _optional_metadata_path(data, loader)
+        entries = _archive_files(data, {metadata_path} if metadata_path else set())
         payloads[version] = repr(sorted(entries.items())).encode("utf-8")
     grouped: dict[bytes, list[str]] = {}
     for version, digest in payloads.items():
