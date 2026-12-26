@@ -235,3 +235,6 @@ apply from: rootProject.file("gradle/fabric-mixin-config-verify.gradle")
 ext.modmenuApiFamily = "mojmap"
 ext.modmenuClientSourceSet = "client"
 apply from: rootProject.file("platforms/fabric/modmenu/modmenu.gradle")
+
+// #221 路徑偵測驗證：僅 Fabric 26.x 變更
+
