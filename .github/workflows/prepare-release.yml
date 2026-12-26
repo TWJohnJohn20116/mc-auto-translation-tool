@@ -200,6 +200,10 @@ jobs:
           java-version: ${{ matrix.java }}
 
       - name: 設定 Gradle
+        # Standalone Forge 1.8.9／1.12.2 use Gradle 2.14.1, which cannot compile the
+        # Develocity init script injected by setup-gradle v6. Their wrapper downloads
+        # Gradle itself, so skip setup-gradle only for those two matrix entries.
+        if: ${{ !matrix.standalone }}
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
