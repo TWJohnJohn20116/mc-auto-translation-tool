@@ -5,7 +5,7 @@
 ## 檢查清單
 
 - [ ] 沒有在本機執行 Gradle、`scripts/build_*.ps1` 或任何 `scripts/test_*.py`（見 `AGENTS.md`）
-- [ ] 改到平台目標時，已同步 `settings.gradle`、對應 workflow 的 matrix、`gradle.properties` 與 `AGENTS.md`
+- [ ] 改到平台目標時，已同步 `settings.gradle`、對應 workflow 的 matrix、`gradle.properties` 與 `docs/agent/CI.md` 的目標名稱清單
 - [ ] 改到 workflow 時，已新增的 job 有加進 `ci-status` 的 `needs`
 - [ ] 已在 `CHANGELOG.md` 的 `## 待發布` 區塊記錄本次變更（或註明不適用）
 
