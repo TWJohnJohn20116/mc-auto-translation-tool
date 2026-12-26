@@ -7,15 +7,20 @@ if (!project.ext.has("forgeResourcePackFormat")) {
             "Missing forgeResourcePackFormat before applying Forge 26.x shared.gradle for ${project.path}")
 }
 
+// Each version mounts every layer listed here, in order. Adjacent versions whose API
+// adaptations are identical share an api/<range> layer; a version that differs keeps only
+// its genuine overrides in api/<version> instead of copying the whole shared layer.
 def sourceLayers = [
-        "26.1"  : "api/26.1-26.1.2",
-        "26.1.1": "api/26.1-26.1.2",
-        "26.1.2": "api/26.1-26.1.2",
-        "26.2"  : "api/26.2",
-        "26.3"  : "api/26.3",
-        "26.4"  : "api/26.4",
+        "26.1"  : ["api/26.1-26.1.2"],
+        "26.1.1": ["api/26.1-26.1.2"],
+        "26.1.2": ["api/26.1-26.1.2"],
+        // The nine identical API files live once in api/26.2-26.3. 26.2 and 26.3 each keep
+        // only their own UniversalTranslatorForgeClient (GLFW keys vs InputConstants keys).
+        "26.2"  : ["api/26.2-26.3", "api/26.2"],
+        "26.3"  : ["api/26.2-26.3", "api/26.3"],
+        "26.4"  : ["api/26.4"],
         // 26.4.1 is a hotfix of 26.4 and reuses its adapted api/26.4 layer unchanged.
-        "26.4.1": "api/26.4"
+        "26.4.1": ["api/26.4"]
 ]
 
 // Groovy's String.minus removes the first occurrence of the substring, not a prefix, so this only
@@ -25,7 +30,7 @@ def gameVersion = project.name.startsWith("platform-forge-")
         ? project.name.substring("platform-forge-".length())
         : project.name
 def sourceLayer = sourceLayers[gameVersion]
-if (sourceLayer == null) {
+if (sourceLayer == null || sourceLayer.isEmpty()) {
     throw new GradleException("No Forge 26.x source layer is registered for ${gameVersion}")
 }
 
@@ -73,13 +78,21 @@ sourceSets {
             java.srcDir new File(rootProject.file("platforms/forge/shared"),
                     "rendered-1.19.2-plus/src/main/java")
         }
-        // ForgeLocalTextGuard is shared with Forge 1.18.2+ and 1.21, but each 26.x generation reaches the
-        // chat field differently - client.gui.screen() here, client.screen under 26.1-26.1.2 - so both
-        // api layers keep their own copy instead of mounting local-guard-1.18.2-plus.
+        // ForgeLocalTextGuard is shared with Forge 1.18.2+ and 1.21, but the 26.x API families reach the
+        // chat field differently - client.gui.screen() in 26.2-26.4, client.screen in 26.1-26.1.2 - so
+        // each family keeps its own copy instead of mounting local-guard-1.18.2-plus. 26.2 and 26.3
+        // share the copy in api/26.2-26.3.
         // ForgeTranslationRuntime is shared with Forge 1.21.9–1.21.11.
         java.srcDir new File(rootProject.file("platforms/forge/shared"),
                 "runtime-1.21.9-plus/src/main/java")
-        java.srcDir new File(sharedRoot, "${sourceLayer}/src/main/java")
+        sourceLayer.each { layer ->
+            def layerSources = new File(sharedRoot, "${layer}/src/main/java")
+            if (!layerSources.isDirectory()) {
+                throw new GradleException(
+                        "Missing Forge 26.x source layer '${layer}' for ${gameVersion}")
+            }
+            java.srcDir layerSources
+        }
         resources.srcDir new File(sharedRoot, "common/src/main/resources")
     }
 }
