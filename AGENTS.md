@@ -214,7 +214,7 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
    ```
 
    它會建置 52 個目標、用標準檔名 `MCAutoTranslationTool-<version>-mc<版本>-<載入器>.jar` 收集、
-   產生 `SHA256SUMS.txt`、跑 `verify_release_jars.py`，然後開一個 `release/prepare-<version>` PR。
+   產生 `SHA256SUMS.txt`、跑 `verify_release_jars.py`，然後開一個 `release/prepare-<version>-<run_id>` PR。
    因為用 `GITHUB_TOKEN` 開的 PR 不會觸發其他 workflow，它會順便手動觸發該分支的建置，讓分支保護
    要求的 `CI 總結` 能產生。只想煙霧測試時用 `-f targets=mc1.21.7-forge,mc1.13.x-fabric`：只指定
    部分目標時不會開 PR、也不會檢查數量是否為 52。
@@ -224,9 +224,9 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
    `gh api repos/<owner>/<repo>/actions/permissions/workflow`），`GITHUB_TOKEN` 走到 `gh pr create`
    會被 GraphQL 拒絕：`pull request create failed: GraphQL: GitHub Actions is not permitted to create or
    approve pull requests`。此時 **52 個目標其實都已建置成功**、`downloads/<version>` 已彙整、
-   `release/prepare-<version>` 分支也已推上去，只有 PR 沒開成；不要因此重跑（重跑要再等 10～20 分鐘）。
-   補救：用有權限的帳號 `gh pr create --base main --head release/prepare-<version>`，再
-   `gh workflow run build.yml --ref release/prepare-<version>`。要恢復自動開 PR，把該設定改成
+   `release/prepare-<version>-<run_id>` 分支也已推上去，只有 PR 沒開成；不要因此重跑（重跑要再等 10～20 分鐘）。
+   補救：用有權限的帳號 `gh pr create --base main --head release/prepare-<version>-<run_id>`，再
+   `gh workflow run build.yml --ref release/prepare-<version>-<run_id>`。要恢復自動開 PR，把該設定改成
    `gh api -X PUT repos/<owner>/<repo>/actions/permissions/workflow -f can_approve_pull_request_reviews=true`。
 
    `downloads/<version>` 會**整個重新產生**（舊檔案與舊分片都不留），而且 fabric 的 JAR 超過

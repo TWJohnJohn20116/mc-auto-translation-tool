@@ -268,7 +268,7 @@ jobs:
       - name: 取出原始碼
         uses: actions/checkout@v7
         with:
-          # 需要完整的 ref 歷史：下面要用 origin/release/prepare-<version> 的實際 commit 當
+          # 需要完整的 ref 歷史：下面要用 origin/$branch 的實際 commit 當
           # --force-with-lease 的預期值，並確認那個分支上只有本 workflow 產生的 commit。
           fetch-depth: 0
 
@@ -430,7 +430,9 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
-          branch="release/prepare-$VERSION"
+          # 舊版本週期留下的同名分支可能含人工 commit；run ID 讓每次新派送有獨立分支，
+          # 同一個 run 重跑時才由下面的 force-with-lease 與 bot-commit 檢查保護。
+          branch="release/prepare-$VERSION-${GITHUB_RUN_ID}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
@@ -442,7 +444,7 @@ jobs:
           fi
           git commit -m "chore(release): 準備 $VERSION 的發布資產"
           # 「重跑」是這支 workflow 最常見的情境，而 actions/checkout 預設 fetch-depth: 1 不會建立
-          # refs/remotes/origin/release/prepare-<version>，於是 --force-with-lease 的語意變成
+          # refs/remotes/origin/release/prepare-<version>-<run_id>，於是 --force-with-lease 的語意變成
           # 「遠端不得存在這個 ref」：分支一存在，push 必被拒（! [rejected] ... stale info）。
           # 這裡先 fetch，再用明確的預期 SHA 當 lease；同時確認遠端分支上只有本 workflow 產生的
           # commit——AGENTS.md 要求在 release PR 裡人工補 CHANGELOG 區段、四份 README 的下載連結與
