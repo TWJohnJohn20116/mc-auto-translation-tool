@@ -460,6 +460,15 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
   遇到這種症狀時，去 run 頁面的 HTML 找 `Invalid workflow file` 的訊息，裡面有行號與原因。
 - 修改 workflow 後，仍需以 GitHub Actions 的實際執行結果為準，不得以「看起來沒問題」結案。
 
+## Commit 訊息格式
+
+- 標題一律採 Conventional Commits：`<type>(<scope>): <主旨>`。`type` 用 `feat`、`fix`、`refactor`、`perf`、`docs`、`test`、`build`、`ci`、`chore`；`scope` 可用 `ci`、`core`、`fabric`、`forge`、`neoforge`、`website`、`docs`、`release`，跨多處時可省略。
+- 主旨用繁體中文，採「動詞＋對象」描述本次實際變更或解決的問題，結尾不加句號；程式名稱、指令與 API 保留原文。
+- **標題不要出現批次、輪次、數量或審計編號**，例如「第三批十二項」「第十批 BUG」「第四輪審計」「五項強化」。一次提交混有多個無關變更時應拆分，不要用批次名稱包裝。
+- 版本號只保留給真正的 release／version bump commit。
+- 小型機械式修改可以只寫標題；其他變更在 body 說明「為什麼要改／改了什麼／驗證與影響」。破壞性變更在 type 後加 `!`，並在 footer 寫 `BREAKING CHANGE: ...`。
+- Squash merge 時 PR 標題就是最終 commit 標題，套用相同規則；關聯 issue 放 footer，例如 `Closes #205`、`Refs #214`。
+
 ## 其他專案慣例
 
 - 版本號來源是 `gradle.properties` 的 `mod_version`；發布目錄為 `downloads/<mod_version>`。
