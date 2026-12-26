@@ -618,8 +618,9 @@ tasks.register("validateDualLayerApiParity") {
                         "has to stay complete, otherwise one generation silently loses the class")
                 return
             }
-            def exempt = mirrorExemptMembers.containsKey(pair[0])
-                    ? mirrorExemptMembers.get(pair[0]) : Collections.emptySet()
+            def mirrorKey = pair[0].toString()
+            def exempt = mirrorExemptMembers.containsKey(mirrorKey)
+                    ? mirrorExemptMembers.get(mirrorKey) : Collections.emptySet()
             def leftBodies = memberBodies(left)
             def rightBodies = memberBodies(right)
             leftBodies.each { String member, String bodyText ->
