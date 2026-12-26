@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">MC Auto Translation Tool — multilingual pixel cube</title>
+  <desc id="hero-desc">A deep navy banner with a bright pixel-art cube and speech bubbles saying Hello, 你好！, Quest, and 任务.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07111F"/>
+      <stop offset="0.55" stop-color="#0B1D31"/>
+      <stop offset="1" stop-color="#0D2935"/>
+    </linearGradient>
+    <radialGradient id="glow-teal" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#2DD4BF" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#2DD4BF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-amber" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FBBF24" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#FBBF24" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="border" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5EEAD4" stop-opacity="0.65"/>
+      <stop offset="0.42" stop-color="#38BDF8" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#FBBF24" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="title-accent" x1="72" y1="210" x2="710" y2="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F8FAFC"/>
+      <stop offset="0.62" stop-color="#CCFBF1"/>
+      <stop offset="1" stop-color="#5EEAD4"/>
+    </linearGradient>
+    <linearGradient id="top-face" x1="900" y1="112" x2="1136" y2="236" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#A7F3D0"/>
+      <stop offset="0.48" stop-color="#5EEAD4"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="left-face" x1="900" y1="176" x2="1018" y2="370" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0E9F9A"/>
+      <stop offset="0.52" stop-color="#0B7185"/>
+      <stop offset="1" stop-color="#0B4F6C"/>
+    </linearGradient>
+    <linearGradient id="right-face" x1="1018" y1="238" x2="1136" y2="370" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0C6585"/>
+      <stop offset="0.55" stop-color="#0C4564"/>
+      <stop offset="1" stop-color="#0A2F4C"/>
+    </linearGradient>
+    <linearGradient id="bubble-amber" x1="798" y1="64" x2="938" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FEF3C7"/>
+      <stop offset="1" stop-color="#FCD34D"/>
+    </linearGradient>
+    <linearGradient id="bubble-rose" x1="1110" y1="268" x2="1232" y2="322" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFE4E6"/>
+      <stop offset="1" stop-color="#FDA4AF"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#7DD3FC" stroke-width="1"/>
+    </pattern>
+    <filter id="bubble-shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#020617" flood-opacity="0.36"/>
+    </filter>
+    <filter id="cube-shadow" x="-40%" y="-80%" width="180%" height="260%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <clipPath id="frame"><rect x="8" y="8" width="1264" height="404" rx="32"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect x="8" y="8" width="1264" height="404" fill="url(#bg)"/>
+    <rect x="8" y="8" width="1264" height="404" fill="url(#grid)" opacity="0.075"/>
+    <circle cx="1024" cy="226" r="330" fill="url(#glow-teal)"/>
+    <circle cx="130" cy="404" r="300" fill="url(#glow-amber)"/>
+    <path d="M 8 332 C 250 294 408 362 632 330 S 1044 268 1272 300 L 1272 412 L 8 412 Z" fill="#020617" opacity="0.20"/>
+    <rect x="754" y="86" width="8" height="8" rx="1.5" fill="#5EEAD4" opacity="0.6" transform="rotate(18 758 90)"/>
+    <rect x="1238" y="70" width="6" height="6" rx="1.5" fill="#FBBF24" opacity="0.68" transform="rotate(0 1241 73)"/>
+    <rect x="1224" y="220" width="7" height="7" rx="1.5" fill="#38BDF8" opacity="0.5" transform="rotate(24 1227.5 223.5)"/>
+    <rect x="790" y="210" width="5" height="5" rx="1.5" fill="#FDA4AF" opacity="0.62" transform="rotate(0 792.5 212.5)"/>
+    <rect x="768" y="340" width="6" height="6" rx="1.5" fill="#FBBF24" opacity="0.46" transform="rotate(12 771 343)"/>
+    <rect x="1244" y="350" width="5" height="5" rx="1.5" fill="#5EEAD4" opacity="0.55" transform="rotate(0 1246.5 352.5)"/>
+    <rect x="848" y="54" width="4" height="4" rx="1.5" fill="#93C5FD" opacity="0.56" transform="rotate(0 850 56)"/>
+    <rect x="1208" y="42" width="4" height="4" rx="1.5" fill="#5EEAD4" opacity="0.45" transform="rotate(0 1210 44)"/>
+    <path d="M 776 139 Q 776 148 785 148 Q 776 148 776 157 Q 776 148 767 148 Q 776 148 776 139 Z" fill="#FDE68A" opacity="0.82"/>
+    <path d="M 1242 177 Q 1242 184 1249 184 Q 1242 184 1242 191 Q 1242 184 1235 184 Q 1242 184 1242 177 Z" fill="#5EEAD4" opacity="0.75"/>
+    <path d="M 1250 251 Q 1250 255 1254 255 Q 1250 255 1250 259 Q 1250 255 1246 255 Q 1250 255 1250 251 Z" fill="#FDE68A" opacity="0.72"/>
+    <ellipse cx="1018" cy="236" rx="188" ry="148" fill="none" stroke="#5EEAD4" stroke-opacity="0.14" stroke-width="1.5"/>
+    <ellipse cx="1018" cy="236" rx="188" ry="148" fill="none" stroke="#5EEAD4" stroke-opacity="0.42" stroke-width="2" stroke-dasharray="2 15" stroke-linecap="round"/>
+    <circle cx="840" cy="163" r="5" fill="#FBBF24"/>
+    <circle cx="1214" cy="230" r="4" fill="#5EEAD4"/>
+    <ellipse cx="1018" cy="370" rx="140" ry="19" fill="#020617" opacity="0.62" filter="url(#cube-shadow)"/>
+    <polygon points="1018 102 1136 170 1018 238 900 170" fill="url(#top-face)"/>
+    <polygon points="900 170 1018 238 1018 370 900 302" fill="url(#left-face)"/>
+    <polygon points="1018 238 1136 170 1136 302 1018 370" fill="url(#right-face)"/>
+    <polygon points="900 170 929.5 153 959 170 929.5 187" fill="#FFFFFF" opacity="0.2"/>
+    <polygon points="929.5 153 959 136 988.5 153 959 170" fill="#0F766E" opacity="0.16"/>
+    <polygon points="959 136 988.5 119 1018 136 988.5 153" fill="#FFFFFF" opacity="0.13"/>
+    <polygon points="929.5 187 959 170 988.5 187 959 204" fill="#0F766E" opacity="0.1"/>
+    <polygon points="988.5 153 1018 136 1047.5 153 1018 170" fill="#FFFFFF" opacity="0.14"/>
+    <polygon points="1018 136 1047.5 119 1077 136 1047.5 153" fill="#0F766E" opacity="0.12"/>
+    <polygon points="959 204 988.5 187 1018 204 988.5 221" fill="#FFFFFF" opacity="0.14"/>
+    <polygon points="988.5 187 1018 170 1047.5 187 1018 204" fill="#0F766E" opacity="0.09"/>
+    <polygon points="1018 170 1047.5 153 1077 170 1047.5 187" fill="#FFFFFF" opacity="0.11"/>
+    <polygon points="1018 204 1047.5 187 1077 204 1047.5 221" fill="#FFFFFF" opacity="0.18"/>
+    <polygon points="1077 170 1106.5 153 1136 170 1106.5 187" fill="#0F766E" opacity="0.1"/>
+    <polygon points="900 170 900 203 929.5 220 929.5 187" fill="#99F6E4" opacity="0.16"/>
+    <polygon points="929.5 187 929.5 220 959 237 959 204" fill="#042F2E" opacity="0.2"/>
+    <polygon points="900 203 900 236 929.5 253 929.5 220" fill="#042F2E" opacity="0.12"/>
+    <polygon points="959 237 959 270 988.5 287 988.5 254" fill="#5EEAD4" opacity="0.1"/>
+    <polygon points="900 236 900 269 929.5 286 929.5 253" fill="#99F6E4" opacity="0.08"/>
+    <polygon points="929.5 253 929.5 286 959 303 959 270" fill="#042F2E" opacity="0.12"/>
+    <polygon points="988.5 287 988.5 320 1018 337 1018 304" fill="#5EEAD4" opacity="0.11"/>
+    <polygon points="900 269 900 302 929.5 319 929.5 286" fill="#042F2E" opacity="0.2"/>
+    <polygon points="959 303 959 336 988.5 353 988.5 320" fill="#042F2E" opacity="0.12"/>
+    <polygon points="988.5 221 988.5 254 1018 271 1018 238" fill="#99F6E4" opacity="0.1"/>
+    <polygon points="929.5 286 929.5 319 959 336 959 303" fill="#5EEAD4" opacity="0.08"/>
+    <polygon points="1018 238 1047.5 221 1077 237 1047.5 254" fill="#7DD3FC" opacity="0.13"/>
+    <polygon points="1077 270 1106.5 253 1136 269 1106.5 286" fill="#020617" opacity="0.15"/>
+    <polygon points="1077 237 1106.5 220 1136 236 1106.5 253" fill="#7DD3FC" opacity="0.09"/>
+    <polygon points="1136 269 1165.5 252 1195 268 1165.5 285" fill="#020617" opacity="0.17"/>
+    <polygon points="1077 204 1106.5 187 1136 203 1106.5 220" fill="#020617" opacity="0.12"/>
+    <polygon points="1136 236 1165.5 219 1195 235 1165.5 252" fill="#38BDF8" opacity="0.09"/>
+    <polygon points="1136 203 1165.5 186 1195 202 1165.5 219" fill="#020617" opacity="0.18"/>
+    <polygon points="1195 235 1224.5 218 1254 234 1224.5 251" fill="#020617" opacity="0.12"/>
+    <polygon points="1047.5 254 1077 237 1106.5 253 1077 270" fill="#38BDF8" opacity="0.08"/>
+    <path d="M 929.5 153 L 1047.5 221 M 929.5 187 L 1047.5 119" fill="none" stroke="#0F766E" stroke-opacity="0.20" stroke-width="1"/>
+    <path d="M 900 203 L 1018 271 M 929.5 187 L 929.5 319" fill="none" stroke="#CCFBF1" stroke-opacity="0.13" stroke-width="1"/>
+    <path d="M 1047.5 221 L 1165.5 285 M 1047.5 254 L 1165.5 186" fill="none" stroke="#BAE6FD" stroke-opacity="0.11" stroke-width="1"/>
+    <path d="M 959 136 L 1077 204 M 959 204 L 1077 136" fill="none" stroke="#0F766E" stroke-opacity="0.20" stroke-width="1"/>
+    <path d="M 900 236 L 1018 304 M 959 204 L 959 336" fill="none" stroke="#CCFBF1" stroke-opacity="0.13" stroke-width="1"/>
+    <path d="M 1077 204 L 1195 268 M 1077 270 L 1195 202" fill="none" stroke="#BAE6FD" stroke-opacity="0.11" stroke-width="1"/>
+    <path d="M 988.5 119 L 1106.5 187 M 988.5 221 L 1106.5 153" fill="none" stroke="#0F766E" stroke-opacity="0.20" stroke-width="1"/>
+    <path d="M 900 269 L 1018 337 M 988.5 221 L 988.5 353" fill="none" stroke="#CCFBF1" stroke-opacity="0.13" stroke-width="1"/>
+    <path d="M 1106.5 187 L 1224.5 251 M 1106.5 286 L 1224.5 218" fill="none" stroke="#BAE6FD" stroke-opacity="0.11" stroke-width="1"/>
+    <path d="M 900 170 L 1018 102 L 1136 170" fill="none" stroke="#ECFEFF" stroke-opacity="0.82" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M 1018 102 L 1018 238" fill="none" stroke="#ECFEFF" stroke-opacity="0.42" stroke-width="1.5"/>
+    <path d="M 1018 238 L 1018 370" fill="none" stroke="#A5F3FC" stroke-opacity="0.38" stroke-width="1.5"/>
+    <circle cx="1018" cy="102" r="3.5" fill="#ECFEFF" opacity="0.95"/>
+    <g opacity="0.96">
+      <path d="M 991 142 H 1033 Q 1043 142 1043 152 V 166 Q 1043 176 1033 176 H 1013 L 998 188 V 176 H 991 Q 981 176 981 166 V 152 Q 981 142 991 142 Z" fill="#FFFFFF" opacity="0.92"/>
+      <path d="M 1018 157 H 1048 Q 1057 157 1057 166 V 179 Q 1057 188 1048 188 H 1044 V 198 L 1031 188 H 1018 Q 1009 188 1009 179 V 166 Q 1009 157 1018 157 Z" fill="#0B7185" stroke="#D5FAF5" stroke-width="2"/>
+      <circle cx="1023" cy="173" r="2.3" fill="#A7F3D0"/><circle cx="1033" cy="173" r="2.3" fill="#A7F3D0"/><circle cx="1043" cy="173" r="2.3" fill="#A7F3D0"/>
+    </g>
+    <g filter="url(#bubble-shadow)">
+      <path d="M 856 109 L 872 130 L 886 109 Z" fill="#FCD34D"/>
+      <rect x="798" y="64" width="140" height="50" rx="15" fill="url(#bubble-amber)"/>
+      <rect x="798.75" y="64.75" width="138.5" height="48.5" rx="14.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.48" stroke-width="1.5"/>
+      <text x="868" y="98" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="26" font-weight="700" fill="#172033">Hello!</text>
+      <path d="M 1124 143 L 1106 162 L 1140 144 Z" fill="#ECFEFF"/>
+      <rect x="1098" y="94" width="130" height="53" rx="16" fill="#ECFEFF"/>
+      <text x="1163" y="130" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif" font-size="26" font-weight="700" fill="#0F766E">你好！</text>
+      <path d="M 912 278 L 931 289 L 912 297 Z" fill="#0B2538"/>
+      <rect x="786" y="256" width="128" height="49" rx="15" fill="#0B2538"/>
+      <rect x="786.75" y="256.75" width="126.5" height="47.5" rx="14.25" fill="none" stroke="#2DD4BF" stroke-opacity="0.72" stroke-width="1.5"/>
+      <text x="850" y="288" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="23" font-weight="600" fill="#99F6E4">Quest</text>
+      <path d="M 1111 297 L 1094 307 L 1129 300 Z" fill="#FDA4AF"/>
+      <rect x="1110" y="268" width="122" height="53" rx="16" fill="url(#bubble-rose)"/>
+      <text x="1171" y="303" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif" font-size="26" font-weight="700" fill="#9F1239">任务</text>
+    </g>
+    <rect x="72" y="54" width="292" height="36" rx="18" fill="#2DD4BF" fill-opacity="0.11" stroke="#5EEAD4" stroke-opacity="0.36"/>
+    <circle cx="92" cy="72" r="4" fill="#5EEAD4"/>
+    <text x="106" y="78" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="2.1" fill="#99F6E4">OPEN SOURCE · CLIENT-SIDE</text>
+    <text x="72" y="174" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="82" font-weight="800" letter-spacing="-2" fill="#F8FAFC">MC AUTO</text>
+    <text x="72" y="248" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="66" font-weight="800" letter-spacing="-1" fill="url(#title-accent)">TRANSLATION TOOL</text>
+    <text x="74" y="300" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="24" font-weight="500" fill="#B8D4E3">Every sign, every quest — in your language.</text>
+    <rect x="72" y="334" width="143" height="34" rx="17" fill="#2DD4BF" fill-opacity="0.11" stroke="#5EEAD4" stroke-opacity="0.28"/>
+    <text x="143.5" y="356" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#99F6E4">Offline-first</text>
+    <rect x="225" y="334" width="116" height="34" rx="17" fill="#FBBF24" fill-opacity="0.10" stroke="#FBBF24" stroke-opacity="0.28"/>
+    <text x="283" y="356" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#FDE68A">Java 8–25</text>
+    <rect x="351" y="334" width="258" height="34" rx="17" fill="#93C5FD" fill-opacity="0.08" stroke="#93C5FD" stroke-opacity="0.24"/>
+    <text x="480" y="356" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#BFDBFE">Fabric · Forge · NeoForge</text>
+  </g>
+  <rect x="8.75" y="8.75" width="1262.5" height="402.5" rx="31.25" fill="none" stroke="url(#border)" stroke-width="1.5"/>
+</svg>
