@@ -3,6 +3,7 @@ package org.universaltranslator.forge.mixin;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -24,17 +25,25 @@ import org.universaltranslator.forge.TranslationRenderContext;
  * <p>Everything it draws comes from {@code HudIndicatorSettings}: the corner, size, margin, colour,
  * what appears inside the square, and when it is drawn at all. Only the optional label needs a lang
  * entry; the rest is rectangles and literal text.
- * This variant targets the {@code Hud} HUD class used by Minecraft 26.2, and runs on official Mojang
- * mappings, hence {@code remap = false}. All state lives in locals on purpose: a mixin that declares
- * extra fields or helper methods risks colliding with members of the target class.
+ * This variant targets the {@code Hud} HUD class used by Minecraft 26.4, and runs on official Mojang
+ * mappings, hence {@code remap = false}. Painting state stays in locals; the only declared member is
+ * the {@code @Shadow} of {@code Hud.isHidden}, which F1 sets while the HUD render hook still runs.
  */
 @Mixin(remap = false, value = Hud.class)
 abstract class InGameHudStatusIndicatorMixin {
+    @Shadow
+    private boolean isHidden;
+
     @Inject(
             method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V",
             at = @At("RETURN"))
     private void universalTranslator$renderStatusIndicator(
             GuiGraphicsExtractor graphics, CallbackInfo callback) {
+        // The RETURN hook still runs while F1 hides the HUD, so respect Hud.isHidden before drawing
+        // the square, label or outgoing preview; otherwise they remain over an otherwise empty HUD.
+        if (this.isHidden) {
+            return;
+        }
         // Read the settings first: a disabled indicator draws nothing at all.
         // One read per frame: the runtime publishes a finished snapshot, and this method needs
         // four different fields off the same one.

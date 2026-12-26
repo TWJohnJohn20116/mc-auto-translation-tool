@@ -358,6 +358,25 @@ tasks.register("validateDualLayerApiParity") {
                 ("src/main/java/org/universaltranslator/forge/ForgeChatInputTracker.java"):
                         ["trackRenderedInput"] as Set
         ]
+        // Minecraft 26.4 is a deliberate API fork, not a mirror of 26.3: AbstractWidget.visible
+        // became protected, Screen/AbstractWidget render signatures lost their mouse/delta
+        // parameters, and FormattedText lost getString(). Only this one pair may skip the
+        // strict comparison, and only for files named here with the reason they diverged.
+        def dualLayerForkExempt = [
+                ("platforms/forge/26.x/shared/api/26.3 -> platforms/forge/26.x/shared/api/26.4"): [
+                        // 26.4-only copies that replace common/shared originals for this target.
+                        "src/main/java/org/universaltranslator/forge/RenderedTextBridge.java",
+                        "src/main/java/org/universaltranslator/forge/UniversalTranslatorConfigScreenBase.java",
+                        "src/main/java/org/universaltranslator/forge/mixin/SignEditScreenMixin.java",
+                        "src/main/java/org/universaltranslator/forge/mixin/TextFieldWidgetMixin.java",
+                        // Same-named files whose API-facing members or bodies changed in 26.4.
+                        "src/main/java/org/universaltranslator/forge/UniversalTranslatorDiagnosticsScreen.java",
+                        "src/main/java/org/universaltranslator/forge/UniversalTranslatorLlmConfigScreen.java",
+                        "src/main/java/org/universaltranslator/forge/mixin/InGameHudContextMixin.java",
+                        "src/main/java/org/universaltranslator/forge/mixin/InGameHudStatusIndicatorMixin.java",
+                        "src/main/java/org/universaltranslator/forge/mixin/PlayerListHudContextMixin.java"
+                ] as Set
+        ]
         // Name plus parameter count: comparing bare names called two methods equal when one copy had
         // grown an argument, which is how the misses this task exists for survived a green check. The
         // name pattern is a parameter because a mixin handler is called universalTranslator$... and $
@@ -502,6 +521,9 @@ tasks.register("validateDualLayerApiParity") {
             if (!leftRoot.isDirectory() || !rightRoot.isDirectory()) {
                 return
             }
+            def pairKey = "${pair[0]} -> ${pair[1]}".toString()
+            def forkExempt = dualLayerForkExempt.containsKey(pairKey)
+                    ? dualLayerForkExempt.get(pairKey) : Collections.emptySet()
             // Both directions: walking only the left layer could never see a file that exists in the
             // right one alone, which is the other half of the same drift.
             def relatives = new TreeSet<String>()
@@ -518,12 +540,15 @@ tasks.register("validateDualLayerApiParity") {
                 def right = new File(rightRoot, relative)
                 def normalised = relative.replace('\\', '/')
                 if (!left.isFile() || !right.isFile()) {
-                    if (!dualLayerFileExempt.contains(normalised)) {
+                    if (!dualLayerFileExempt.contains(normalised) && !forkExempt.contains(normalised)) {
                         failures.add("${normalised} exists in ${left.isFile() ? pair[0] : pair[1]} " +
                                 "but not in ${left.isFile() ? pair[1] : pair[0]}; add the missing file " +
-                                "or list it in dualLayerFileExempt with the layer that makes the " +
-                                "omission safe")
+                                "or list it in dualLayerFileExempt / dualLayerForkExempt with the layer " +
+                                "that makes the omission safe")
                     }
+                    return
+                }
+                if (forkExempt.contains(normalised)) {
                     return
                 }
                 def leftMembers = declaredMembers(left, '\\w+')

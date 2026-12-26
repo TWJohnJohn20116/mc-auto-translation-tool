@@ -254,6 +254,9 @@ int formWidth = Math.max(180, Math.min(360, this.width - 20));
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() != 0) {
+            return super.mouseClicked(event, doubleClick);
+        }
         if (modelListOpen) {
             // `|| super` keeps the "did the overlay consume this click" contract: a click it did
             // not take still reaches the form. The overlay used to swallow every click, including

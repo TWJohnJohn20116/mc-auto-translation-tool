@@ -945,6 +945,11 @@ abstract class UniversalTranslatorConfigScreenBase extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        // The handlers below take coordinates only and commit state. Match Fabric 26.4: a right click
+        // must not start a HUD drag or select a list row.
+        if (event.button() != 0) {
+            return super.mouseClicked(event, doubleClick);
+        }
         if (activeTab == Tab.ENGINE && modelListOpen) {
             handleModelListClick(event.x(), event.y());
             return true;

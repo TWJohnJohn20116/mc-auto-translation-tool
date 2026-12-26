@@ -143,7 +143,7 @@ public final class RenderedTextBridge {
         if (!FabricTranslationRuntime.renderTranslationActive()) {
             return text;
         }
-        String original = text.getString(Integer.MAX_VALUE) // 26.4: FormattedText only has getString(limit);
+        String original = text.getString(Integer.MAX_VALUE); // 26.4: FormattedText only has getString(limit)
         // The measuring hook is handed the component the drawing hook already answered.
         if (TranslationRenderContext.isTranslatedResult(original)
                 || TranslationRenderContext.isUnchangedResult(original)) {
@@ -299,7 +299,7 @@ public final class RenderedTextBridge {
         if (!FabricTranslationRuntime.renderTranslationActive()) {
             return text;
         }
-        String original = text.getString(Integer.MAX_VALUE) // 26.4: FormattedText only has getString(limit);
+        String original = text.getString(Integer.MAX_VALUE); // 26.4: FormattedText only has getString(limit)
         // Same paired hooks as the two overloads above: the second call is handed what the first one
         // already translated.
         if (TranslationRenderContext.isTranslatedResult(original)

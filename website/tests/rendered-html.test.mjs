@@ -952,8 +952,9 @@ const FORGE_FAMILY_GUIDES = [
   "../../docs/Zh-tw/USER_GUIDE.md",
   "../../docs/en/USER_GUIDE.md",
 ];
-// 26.2 有自己的單列（`Forge 65.1.1`），不採 `版本＝Forge 版本` 的對照格式。
-const FORGE_FAMILY_STANDALONE = new Set(["26.2", "26.3"]);
+// 26.2、26.3、26.4 各自有單列（`Forge 65.1.1`／`66.1.0`／`67.0.0`），不採 `版本＝Forge 版本` 的家族對照格式；
+// 下面的斷言仍逐列比對 `| <版本> | Forge <版本> |`，不是略過檢查。
+const FORGE_FAMILY_STANDALONE = new Set(["26.2", "26.3", "26.4"]);
 
 test("keeps the documented Forge loader versions equal to each version's build.gradle", async () => {
   const expected = new Map();
@@ -980,7 +981,13 @@ test("keeps the documented Forge loader versions equal to each version's build.g
   for (const relative of FORGE_FAMILY_GUIDES) {
     const text = await readFile(new URL(relative, import.meta.url), "utf8");
     for (const [version, forgeVersion] of expected) {
-      if (FORGE_FAMILY_STANDALONE.has(version)) continue;
+      if (FORGE_FAMILY_STANDALONE.has(version)) {
+        assert.ok(
+          text.includes(`| ${version} | Forge ${forgeVersion} |`),
+          `${relative}：找不到「| ${version} | Forge ${forgeVersion} |」（platforms/forge 該版本目錄的 ext.forgeVersion）`,
+        );
+        continue;
+      }
       // 錨點抓不到也算失敗：整段被刪掉或改寫成區間時，這條才會紅。
       if (!text.includes(`${version}＝${forgeVersion}`)) {
         problems.push(

@@ -245,8 +245,9 @@ class BuildTargetsTest(unittest.TestCase):
 
     def test_prepare_release_java_matches_the_toolchain_prefixes(self):
         entries = target_entries(PREPARE_WORKFLOW, with_project=True)
-        # 50 是 prepare-release 的目標數（另含 2 個獨立 Forge 舊版），也是 publish-release 的 expected 陣列長度；抓不到就代表
-        # 清單形狀變了，不能讓下面的斷言在空集合上通過。
+        # 52 是 prepare-release 的 TARGETS_JSON 總筆數（50 個一般目標 + 2 個獨立 Forge 舊版）；
+        # publish-release.yml 沒有手寫 expected 陣列，而是從 downloads/<version>/SHA256SUMS.txt 推導。
+        # 抓不到清單就代表形狀變了，不能讓下面的斷言在空集合上通過。
         self.assertEqual(52, len(entries), "prepare-release.yml 的目標清單筆數變了")
         self.assertTrue(
             all(entry["java"] for entry in entries),
@@ -310,7 +311,7 @@ class BuildTargetsTest(unittest.TestCase):
     def test_every_forge_and_neoforge_project_is_built_or_declared(self):
         # 「settings.gradle 有這個專案、卻沒有被任何 workflow 清單建置」在三棵樹裡只有兩棵會叫：
         # Fabric 由 settings.gradle 的 undeclaredProjects throw、Forge 由 releaseOnlyForgeTargets 明列
-        # 例外，NeoForge 兩者都沒有。於是「加一個 NeoForge 版本進 platformProjects 而漏掉 48／23／21
+        # 例外，NeoForge 兩者都沒有。於是「加一個 NeoForge 版本進 platformProjects 而漏掉 52／23／21
         # 三份清單」完全無聲：它永遠不建置、也不進 downloads/，而 AGENTS.md 記載的兩次事故
         # （26. 前綴漏接、4 個 26.x 從未建置成功）都正好在這個載入器上。
         settings = SETTINGS.read_text(encoding="utf-8")

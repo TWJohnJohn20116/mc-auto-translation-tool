@@ -2,6 +2,15 @@
 
 ## 1.4.1-beta1 - 2026-11-14
 
+### 未發布（Minecraft 26.4；尚未納入現行 downloads／Release）
+
+> 以下條目尚未發布：`gradle.properties` 的 `mod_version` 仍為 `1.4.1-beta1`，既有 `downloads/` 與 GitHub Release 還沒有 26.4 資產。需待 CI 完成建置與驗證，並由 `prepare-release.yml` 重新產生 52 顆目標 JAR（50 顆一般目標加 2 顆獨立 Forge 舊版）與 35 顆可安裝 JAR 後才生效。
+
+- **新增 Minecraft 26.4 的 Fabric、Forge、NeoForge 建置目標**：Fabric 使用 Loom 1.19.7（wrapper 升至 Gradle 9.8.0，其餘 26.x 維持原 Loom），Forge 為 67.0.0，NeoForge 為 26.4.0.2-beta（FML `[10,)`）；三者 Java 目標皆為 25，resource pack format 為 104。
+- **26.4 API 調適層**：Fabric 與 Forge 各自新增 `api/26.4` 副本，處理 `Screen.extractRenderState` 移除 mouse／delta 參數、`FormattedText.getString` 移除、`AbstractWidget.visible` 改為 protected、Hud `extractRenderState` 不再帶 `DeltaTracker`，以及玩家列表改由 `PlayerTabOverlay` 渲染；三載入器的 mixin 設定皆補上 `PlayerListHudContextMixin`。
+- **發布清單擴大**：`prepare-release.yml` 的 `TARGETS_JSON` 增為 52 筆，Fabric 精確實作增為 52 個，NeoForge 目標增為 21 個，可安裝 JAR 增為 35 顆（含 `SHA256SUMS.txt` 共 36 個 Release 資產）；四份 README、三語使用／建置／相容性文件、網站與腳本計數已同步。
+- **驗證狀態**：26.4 的建置、mixin 注入、Loader 選版與發布資產驗證尚待 CI 完成；完成前不應把 26.4 標成已驗證或已發布。
+
 **1.4.1 是修復版，不引入新的翻譯行為**：修掉 1.4 帶進來的六條嚴重缺陷（設定存不進去、批次收集空轉、快取被污染、截斷譯文永久入快取、快取跨實例互相覆蓋、未知外觀值讓翻譯全滅），補上 20 顆 NeoForge JAR 缺失的語言檔，並讓 gzip 回應、CJK 短譯文、zh-TW 簡繁轉換回到正常路徑。畫面結構與設定鍵不變，升級後不需要重新配置。
 
 ### 一、六條嚴重缺陷（1.4 帶進來的）

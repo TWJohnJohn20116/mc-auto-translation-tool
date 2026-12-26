@@ -4,14 +4,14 @@
 這是 ``AGENTS.md`` 描述的「手動版發布流程」，也是 ``.github/workflows/prepare-release.yml``
 的參考實作。它原本是 1.3.11-beta.1 時代的產物，內建 33 個目標（其中 ``mc1.16.5-fabric`` 早已
 不存在，真正的發布目標是 bundle ``mc1.16.x-fabric``，而 12 個 NeoForge 目標完全缺席），而且
-``main()`` 會先無條件把 ``downloads/<mod_version>`` 清空再寫入——照文件跑一次，已提交的 48
+``main()`` 會先無條件把 ``downloads/<mod_version>`` 清空再寫入——照文件跑一次，已提交的 52
 目標佈局（含 8 組 ``.jar.part-*`` 分片）就被換成一個自洽但錯誤的 33 目標版本，
-``publish-release.yml`` 的 ``-ne 48`` 之後必定失敗，而錯誤訊息完全看不出真正原因。
+``publish-release.yml`` 從 ``SHA256SUMS.txt`` 推導的 52 筆預期清單之後必定失敗，而錯誤訊息完全看不出真正原因。
 
 因此這支腳本現在遵守三條規則：
 
 1. **清單只有一個來源**：目標、``project`` 與 ``jar_dir`` 全部從
-   ``.github/workflows/prepare-release.yml`` 的 ``TARGETS_JSON`` 讀出（那是 50 個發布目標的
+   ``.github/workflows/prepare-release.yml`` 的 ``TARGETS_JSON`` 讀出（那是 52 個發布目標、含 50 個一般目標與 2 個獨立 Forge 舊版的
    權威清單），並用 ``settings.gradle`` 的 ``platformProjects`` 交叉驗證 ``project`` 名稱。
    分片門檻與後綴公式也只有一份：``scripts/release_layout.py``。
 2. **不靜默毀資料**：目標目錄若已存在且不是這次產生的，預設拒絕執行（要覆蓋得明確加
@@ -50,7 +50,7 @@ from prepare_release_assets import (  # noqa: E402  (同上)
     installable_names,
 )
 
-#: 50 個發布目標的權威清單（prepare-release.yml 的 TARGETS_JSON）。
+#: 52 個發布目標的權威清單（prepare-release.yml 的 TARGETS_JSON）。
 PREPARE_WORKFLOW = ROOT / ".github" / "workflows" / "prepare-release.yml"
 
 #: 平台專案的 include 清單，用來交叉驗證 prepare-release.yml 的 project 名稱。

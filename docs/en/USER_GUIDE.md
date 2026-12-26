@@ -5,11 +5,11 @@
 ## Choose the correct file
 
 Each Minecraft version requires its matching JAR. Do not mix them. The table below is the complete
-set of 33 directly installable 1.4.1-beta1 JARs: one row per file.
+set of 35 directly installable 1.4.1-beta1 JARs: one row per file.
 
 | Minecraft | Mod loader | Java | Also required |
 | --- | --- | --- | --- |
-| 1.13–1.13.2, 1.14–1.15.2, 1.16–1.16.5, 1.17–1.18.2, 1.19–1.19.4, 1.20–1.20.6, 1.21–1.21.11, 26.1–26.3 (single JAR, 51 exact implementations) | Fabric **Loader ≥ 0.19.3** | 8 / 17 / 21 / 25 depending on the game | Matching Fabric API |
+| 1.13–1.13.2, 1.14–1.15.2, 1.16–1.16.5, 1.17–1.18.2, 1.19–1.19.4, 1.20–1.20.6, 1.21–1.21.11, 26.1–26.4 (single JAR, 52 exact implementations) | Fabric **Loader ≥ 0.19.3** | 8 / 17 / 21 / 25 depending on the game | Matching Fabric API |
 | 1.8.9 | Forge 11.15.1.x | 8 | No additional mod |
 | 1.12.2 | Forge 14.23.5.x | 8 | No additional mod |
 | 1.16.5 | Forge 36.2.42 | 8 | No additional mod |
@@ -22,6 +22,7 @@ set of 33 directly installable 1.4.1-beta1 JARs: one row per file.
 | 26.1–26.1.2 | Forge family JAR (26.1＝62.0.9, 26.1.1＝63.0.2, 26.1.2＝64.1.0) | 25 | No additional mod |
 | 26.2 | Forge 65.1.1 | 25 | No additional mod |
 | 26.3 | Forge 66.1.0 | 25 | No additional mod |
+| 26.4 | Forge 67.0.0 | 25 | No additional mod |
 | 1.20.1 | NeoForge 47.1.106 | 17 | No additional mod |
 | 1.20.4 | NeoForge 20.4.251 | 17 | No additional mod |
 | 1.20.6 | NeoForge 20.6.139 | 21 | No additional mod |
@@ -42,11 +43,13 @@ set of 33 directly installable 1.4.1-beta1 JARs: one row per file.
 | 26.1.2 | NeoForge 26.1.2.95 | 25 | No additional mod |
 | 26.2 | NeoForge 26.2.0.59 | 25 | No additional mod |
 | 26.3 | NeoForge 26.3.0.115 | 25 | No additional mod |
+| 26.4 | NeoForge 26.4.0.2-beta | 25 | No additional mod |
 
 Place the correct JAR in the game instance's `mods` folder. The server does not need this mod.
 The single Fabric JAR accepts only the versions listed one by one above and requires Fabric Loader
 ≥ 0.19.3 on that instance (the floor the bundle's `fabric.mod.json` declares); on an older Loader it
-fails during load with a dependency error. Forge family JARs declare a comma-separated union of exact
+fails during load with a dependency error. Minecraft 26.4's embedded member requires Fabric Loader 0.20.1
+or newer; the bundle-level 0.19.3 floor only covers the older members. Forge family JARs declare a comma-separated union of exact
 version restrictions listing only the versions that have an implementation, so 1.21.2 is not in it and
 Forge refuses to load the JAR with a dependency error rather than loading it with a missing
 implementation. Each NeoForge JAR covers exactly one game version, and there is no 1.20.2, 1.20.3, or
@@ -433,9 +436,10 @@ chat verification may impose their own restrictions, which is why the feature is
 
 ## Current version
 
-This guide covers the `1.4.1-beta1` release. Fifty release build targets are packaged into 33
+This guide covers the `1.4.1-beta1` release. Fifty-two release build targets are packaged into 35
 installable JARs. Every target must pass clean builds, shared-core tests, and release-structure checks;
-the Fabric bundles also run real Loader selection checks. Back up the configuration before updating.
+the Fabric bundles also run real Loader selection checks. Minecraft 26.4 build and release validation is
+still pending in CI. Back up the configuration before updating.
 When reporting untranslated
 interface text, include the Minecraft version, loader version, interface location, and `latest.log`,
 but omit API keys and private chat content.

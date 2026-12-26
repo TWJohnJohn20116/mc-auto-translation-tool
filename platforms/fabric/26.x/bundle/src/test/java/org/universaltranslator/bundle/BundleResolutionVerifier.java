@@ -126,7 +126,7 @@ public final class BundleResolutionVerifier {
         public Collection<BuiltinMod> getBuiltinMods() {
             return List.of(
                     builtin("minecraft", minecraftVersion),
-                    builtin("fabricloader", "0.19.3"),
+                    builtin("fabricloader", "0.20.1"),
                     builtin("fabric-api", "1.0.0")
             );
         }
