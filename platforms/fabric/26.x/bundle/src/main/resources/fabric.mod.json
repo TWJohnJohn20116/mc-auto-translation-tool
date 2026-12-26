@@ -32,6 +32,9 @@
     },
     {
       "file": "META-INF/jars/universal-translator-26.4.jar"
+    },
+    {
+      "file": "META-INF/jars/universal-translator-26.4.1.jar"
     }
   ],
   "depends": {
@@ -42,7 +45,8 @@
       "26.1.2",
       "26.2",
       "26.3",
-      "26.4"
+      "26.4",
+      "26.4.1"
     ],
     "java": ">=${javaFloor}",
     "${fabricDependency}": "*",

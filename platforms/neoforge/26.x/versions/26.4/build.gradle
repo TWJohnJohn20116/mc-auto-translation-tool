@@ -9,8 +9,8 @@ ext.neoforgeMinecraftVersion = "26.4"
 ext.neoforgeVersion = project.neoforge_26_4_version
 // Loader metadata coordinates for platforms/neoforge/shared/metadata/common (FML versionRange checks).
 ext.neoforgeLoaderVersion = "[10,)"
-ext.neoforgeDependencyRange = "[26.4.0.2-beta,26.5.0.0)"
-ext.neoforgeMinecraftRange = "[26.4,26.5)"
+ext.neoforgeDependencyRange = "[26.4.0.2-beta,26.4.1.0)"
+ext.neoforgeMinecraftRange = "[26.4,26.4.1)"
 ext.neoforgeJavaRelease = 25
 ext.neoforgeEntryLayer = "26.4"
 ext.neoforgeMetadataLayer = "26.x"

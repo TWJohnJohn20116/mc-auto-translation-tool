@@ -1,5 +1,21 @@
 # 更新记录
 
+## 1.4.1-beta3 - 2026-12-26
+
+**1.4.1-beta3 新增 Minecraft 26.4.1 的 Fabric／Forge／NeoForge 支援，並以新的發布版本產生完整資產。** 發布清單擴為 **54 個建置目標**（52 個一般目標 + 2 個獨立 Forge 舊版），整理為 **37 個可直接安裝 JAR**（加上 `SHA256SUMS.txt` 共 **38 個 Release 資產**）；`fabric-all` 內含 **53 個精確實作**，NeoForge 共 **22 個版本**各一顆獨立 JAR。本版為測試版（prerelease）。
+
+### 新增：Minecraft 26.4.1
+
+- **Fabric**：`fabric-26.x` 與 `fabric-all` 加入 `platform-fabric-26.4.1`，使用獨立的 `platforms/fabric/26.x/version-26.4.1.gradle`（合法的 `${loom_26_4_1_version}` 屬性插值）與 Loom 1.19.7；與 26.4 共用 `api/26.4` 調適層、`shared.gradle` 與座標慣例。26.4.1 內嵌成員要求 Fabric Loader ≥ 0.20.1 與 Fabric API `0.170.1+26.4.1`；外層 bundle 的 0.19.3 下限只覆蓋較舊成員。
+- **Forge**：新增 `platform-forge-26.4.1`，使用 Forge 68.0.2（loader major 68）、Java 25、resource pack format 104，重用 `api/26.4` 調適層。26.4 的下一版本界線同步收緊至 26.4.1，26.4.1 的相容上限則為 26.5。
+- **NeoForge**：新增 `platform-neoforge-26.4.1`，使用 NeoForge 26.4.1.5-beta、FML `[10,)`、依賴範圍 `[26.4.1.5-beta,26.5.0.0)`、Minecraft 範圍 `[26.4.1,26.5)`、Java 25、resource pack format 104，重用 entrypoint 層 26.4、metadata 層 26.x 與 Forge `api/26.4` 層；26.4 的 NeoForge 依賴範圍同步收窄至 26.4.1 之前。
+
+### 發布與驗證
+
+- **完整重新打包**：`prepare-release.yml` 的 `TARGETS_JSON` 增為 54 筆，包含 `mc26.4.1-forge` 與 `mc26.4.1-neoforge`；可安裝 JAR 增為 37 顆，加上 `SHA256SUMS.txt` 共 38 個 Release 資產。四份 README、三語指南與網站下載連結統一指向 `v1.4.1-beta3`，不再以已發布的 beta2 承載新增資產。
+- **驗證邊界**：核心、網站、三載入器建置與 `prepare-release` 的 54 目標發布驗證由本次 release 流程的 CI 結果確認；遊戲內人工回歸仍依相容性矩陣逐項記錄，建置或發布驗證完成不等於人工回歸已通過。
+- **網站工具鏈**：網站開發與建置環境要求 Node.js ≥ 22.19.0（`pnpm@11.16.0`），與更新後鎖定依賴的 `engines` 下限一致。
+
 ## 1.4.1-beta2 - 2026-12-26
 
 **1.4.1-beta2 納入 Minecraft 26.4 的 Fabric／Forge／NeoForge 支援，並修復 CI 暴露的建置與 26.4 執行期相容性問題。** 發布清單擴為 **52 個建置目標**（50 個一般目標 + 2 個獨立 Forge 舊版），整理為 **35 個可直接安裝 JAR**；Fabric 全版本 JAR 內含 **52 個精確實作**，NeoForge 共 **21 個版本**各一顆獨立 JAR。本版為測試版（prerelease）。

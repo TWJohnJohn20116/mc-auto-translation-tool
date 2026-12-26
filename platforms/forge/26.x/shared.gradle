@@ -13,7 +13,9 @@ def sourceLayers = [
         "26.1.2": "api/26.1-26.1.2",
         "26.2"  : "api/26.2",
         "26.3"  : "api/26.3",
-        "26.4"  : "api/26.4"
+        "26.4"  : "api/26.4",
+        // 26.4.1 is a hotfix of 26.4 and reuses its adapted api/26.4 layer unchanged.
+        "26.4.1": "api/26.4"
 ]
 
 // Groovy's String.minus removes the first occurrence of the substring, not a prefix, so this only
@@ -37,7 +39,8 @@ def resourcePackFormats = [
         "26.1.2": 84,
         "26.2"  : 88,
         "26.3"  : 92,
-        "26.4"  : 104
+        "26.4"  : 104,
+        "26.4.1": 104
 ]
 def expectedResourcePackFormat = resourcePackFormats[gameVersion]
 if (expectedResourcePackFormat == null || project.ext.forgeResourcePackFormat != expectedResourcePackFormat) {
@@ -53,7 +56,7 @@ def filteredCommonSources = []
 sourceSets {
     main {
         java.srcDir project(":translator-core").file("src/main/java")
-        if (gameVersion == "26.4") {
+        if (gameVersion in ["26.4", "26.4.1"]) {
             // 26.4 changed AbstractWidget.visible to protected, dropped the mouse/delta
             // parameters from Screen.extractRenderState and removed FormattedText.getString();
             // api/26.4 carries adapted copies of the screen base, the sign-edit mixin and
