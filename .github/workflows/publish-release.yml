@@ -179,23 +179,130 @@ jobs:
           fi
 
       # 釋出說明只有一份實作：資產路徑（gh release create/edit）與「只改 notes」路徑都讀這個檔案。
+      # 前段的下載導引從 downloads/<version>/release-assets.txt（可安裝 JAR 的權威清單）動態產生，
+      # 不手寫第二份檔名清單。刻意不讀 $ASSET_DIR：「只改 CHANGELOG」路徑不會產生 $ASSET_DIR，
+      # 而 release-assets.txt 已提交在倉庫裡，兩條路徑的 checkout 都有。
       - name: 讀取釋出說明
         if: steps.version.outputs.skip != 'true'
         shell: bash
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_DIR: ${{ steps.version.outputs.release_dir }}
         run: |
           set -euo pipefail
-          notes="$RUNNER_TEMP/release-notes.md"
+          section="$RUNNER_TEMP/changelog-section.md"
           awk -v version="$VERSION" '
             index($0, "## " version " - ") == 1 { found=1; next }
             found && /^## / { exit }
             found { print }
-          ' CHANGELOG.md > "$notes"
-          if [[ ! -s "$notes" ]]; then
+          ' CHANGELOG.md > "$section"
+          if [[ ! -s "$section" ]]; then
             echo "Missing CHANGELOG section for $VERSION" >&2
             exit 1
           fi
+          python3 - "$RELEASE_DIR" "$VERSION" "$RUNNER_TEMP/download-guide.md" <<'PY'
+          import sys
+          from pathlib import Path
+
+          release_dir = Path(sys.argv[1])
+          version = sys.argv[2]
+          out_path = Path(sys.argv[3])
+          manifest = release_dir / "release-assets.txt"
+          repo_url = "https://github.com/TWJohnJohn20116/mc-auto-translation-tool"
+          base_url = f"{repo_url}/releases/download/v{version}"
+
+          names = []
+          if manifest.is_file():
+              names = [
+                  line.strip()
+                  for line in manifest.read_text(encoding="utf-8").splitlines()
+                  if line.strip()
+              ]
+          else:
+              print(f"::warning::{manifest} 不存在，Release 說明只會附精簡下載提醒")
+
+          def url(name):
+              return f"{base_url}/{name}"
+
+          def parse(name):
+              prefix = f"MCAutoTranslationTool-{version}-"
+              target = name[len(prefix):-4] if name.startswith(prefix) and name.endswith(".jar") else name
+              if target == "fabric-all":
+                  return "fabric", "全版本單一 JAR", False
+              if target.startswith("mc") and target.endswith("-forge"):
+                  label = target[2:-len("-forge")]
+                  return "forge", label, "-" in label
+              if target.startswith("mc") and target.endswith("-neoforge"):
+                  return "neoforge", target[2:-len("-neoforge")], False
+              return "other", target, False
+
+          def sort_key(label):
+              numbers = []
+              for piece in label.replace("-", ".").split("."):
+                  if piece.isdigit():
+                      numbers.append(int(piece))
+                  else:
+                      break
+              return (numbers, label)
+
+          groups = {"fabric": [], "forge": [], "neoforge": [], "other": []}
+          seen_urls = set()
+          for name in names:
+              loader, label, is_family = parse(name)
+              link = url(name)
+              if link in seen_urls:
+                  raise SystemExit(f"release-assets.txt 有重複項目：{name}")
+              seen_urls.add(link)
+              shown = f"{label}（族群共用檔）" if is_family else label
+              groups[loader].append((sort_key(label), f"| {shown} | [⬇️ 下載 JAR]({link}) |"))
+
+          total_rows = sum(len(rows) for rows in groups.values())
+          if total_rows != len(names):
+              raise SystemExit(f"下載表列數 {total_rows} 與 release-assets.txt 筆數 {len(names)} 不一致")
+
+          lines = [
+              "> [!IMPORTANT]",
+              "> ## ⬇️ 只需要下載 1 個 `.jar` 檔",
+              ">",
+              "> 1. **先確認載入器與遊戲版本**：你的實例用的是 Fabric、Forge 還是 NeoForge？Minecraft 版本號是幾號？（啟動器的版本名稱或模組頁面可看到。）",
+              "> 2. **點下方對應的「下載 JAR」連結**，把那一顆 `.jar` 放進遊戲實例的 `mods` 資料夾（更新前先刪掉舊的 `MCAutoTranslationTool-*.jar`）。**不用捲到頁面最底部從一整排檔案裡自己找。**",
+              "> 3. **這些都不用下載**：`Source code (zip / tar.gz)`（原始碼，不是模組）、`SHA256SUMS.txt`（校驗碼）；倉庫 `downloads/` 目錄裡 `.part-aa` 等結尾的檔案是分片暫存檔，**不能放進 `mods`**。",
+              "",
+              f"💡 **找不到版本？** 在本頁按 `Ctrl+F`（Mac：`Cmd+F`）搜尋遊戲版本號（例如 `1.20.1`）。Loader 與 Java 版本需求詳見 [下載與版本選擇說明]({repo_url}#下载与版本选择)。",
+              "",
+          ]
+
+          if groups["fabric"]:
+              fabric_links = [row.split("[⬇️ 下載 JAR](")[1][:-1] for _, row in groups["fabric"]]
+              lines += [
+                  "## Fabric：一顆 JAR 涵蓋多個版本",
+                  "",
+                  " ".join(f"[⬇️ 下載 Fabric 單一 JAR]({u})" for u in fabric_links) + "（適用版本與 Loader 下限請先看上方說明連結）",
+                  "",
+              ]
+
+          for key, heading, note in [
+              ("forge", "Forge", "族群共用檔的檔名區間是歷史標籤，**不代表區間內每個小版本都支援**（例如 `1.21-1.21.5` 不含 `1.21.2`），請確認你的確切版本有支援再下載。"),
+              ("neoforge", "NeoForge（每個版本獨立一顆）", ""),
+          ]:
+              if groups[key]:
+                  lines += [f"## {heading}", "", "| Minecraft 版本標示 | 下載連結 |", "| --- | --- |"]
+                  lines += [row for _, row in sorted(groups[key])]
+                  if note:
+                      lines += ["", f"> 注意：{note}"]
+                  lines.append("")
+
+          if groups["other"]:
+              lines += ["## 其他可安裝檔案", "", "| 檔案標示 | 下載連結 |", "| --- | --- |"]
+              lines += [row for _, row in groups["other"]]
+              lines.append("")
+
+          lines += ["---", "", "## 更新內容", ""]
+          out_path.write_text("\n".join(lines), encoding="utf-8")
+          print(f"下載導引已產生，涵蓋 {total_rows} 顆可安裝 JAR")
+          PY
+          notes="$RUNNER_TEMP/release-notes.md"
+          cat "$RUNNER_TEMP/download-guide.md" "$section" > "$notes"
 
       - name: 驗證發布 JAR 與 checksum
         if: steps.version.outputs.skip != 'true' && steps.diff.outputs.assets_changed == 'true'
