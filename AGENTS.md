@@ -130,12 +130,13 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
 6. 確認你要的 job 真的有跑，而不是被略過：`gh run view <run-id> --json jobs` 中該 job 的
    `conclusion` 不能是 `skipped`。分支保護要求 **`CI 總結`**（彙總 job，**只接受 `success`**；
    `skipped` 也會讓它紅，因為這個 workflow 沒有任何 job 層級 `if`，要省成本一律用「步驟略過、
-   job 成功」表達）與 **`AI 審查`**（自架審查，見下一節）。
+   job 成功」表達）。
 
 ### 分支保護（`main`）
 
-`main` 已設定分支保護，要求兩個檢查：**`CI 總結`**（建置彙總 job）與 **`AI 審查`**（2026-11-29
-起的自架審查，見下一節）。更早的 `開 PR 時自動審查`（PR-Agent）與 `CodeRabbit` 都已移除。目前設定：
+`main` 已設定分支保護，要求 **`CI 總結`**（建置彙總 job）。更早的 `開 PR 時自動審查`
+（PR-Agent）與 `CodeRabbit` 都已移除；自架 AI 審查的程式碼與 workflow 也已移除。若 GitHub
+分支保護仍保留 `AI 審查` 必要檢查，必須同步移除。目前設定：
 
 - 不要求 review（單人維護，無法核准自己的 PR）、不要求分支先與 `main` 同步（`strict: false`）。
 - `enforce_admins: false`：倉庫擁有者仍可直接推送 `main` 做緊急修正，但其他人的 PR 會被擋下。
@@ -458,46 +459,6 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
   整份 workflow 解析失敗：run 名稱會變成檔案路徑 `.github/workflows/build.yml`、`jobs` 數為 0。
   遇到這種症狀時，去 run 頁面的 HTML 找 `Invalid workflow file` 的訊息，裡面有行號與原因。
 - 修改 workflow 後，仍需以 GitHub Actions 的實際執行結果為準，不得以「看起來沒問題」結案。
-
-## AI 程式審查（自架，Anthropic 相容端點）
-
-- **不再依賴任何 SaaS 審查服務**（2026-11-29）：CodeRabbit 已移除——它不支援 BYOK，OSS 方案每小時
-  只有 1 次 PR review 且**以 repository 為單位**，連續推送立刻撞限。PR-Agent 更早已刪。現在由
-  `.github/workflows/ai-review.yml` 直接呼叫 Anthropic 相容端點。
-- **端點與金鑰只存在 repo secret，絕不進版控**：`AI_RELAY_BASE`（端點根，不要帶 /v1）、
-  `AI_RELAY_KEY`。模型由 workflow 的 `AI_RELAY_MODEL` 指定（目前 deepseek-v4.1-flash）。
-  這個 repo 是 public：**Actions log 與所有檔案都公開**，所以
-  `scripts/ci/test_ai_review_migration.py` 會擋 sk- 形式與 https://api.* 位址出現在 workflow／腳本裡。
-  要換端點就改 secret，不要改檔案。
-- **`AI 審查` 是分支保護的必要檢查**：它紅了就不能合併。因此**不要**給這個 workflow 加
-  `paths`／`paths-ignore`——檢查沒出現，PR 會永遠卡在 waiting。草稿也照樣審（沒有 job 層 if）：
-  草稿轉正式時不會補跑，漏審反而更麻煩。
-- **fork PR 不審查，而且它的綠燈不代表審過**：fork 拿不到 repo secret，腳本印 warning 後 exit 0，
-  所以 `AI 審查` 會 success。這是刻意的取捨（fork PR 不會自動合併），但要知道這個 check 在 fork
-  PR 上等於沒有把關效果。
-- **不做成本控制**（2026-11-29 依維護者要求）：diff 不截斷、`MAX_OUTPUT_TOKENS` 拉到 32000、
-  同一個 PR 的每次 push 都完整審查（沒有 concurrency 取消）、草稿也審。代價是 token 用量隨 PR
-  大小與推送次數線性成長——要省就自己控制推送頻率，**不要**回來加 diff 上限或 draft 跳過。
-- **停止條件（重要）**：自架審查沒有「已解決」狀態，每輪 push 都可能產生新意見，無限修下去
-  沒有意義。合併判準是：`CI 總結` 與 `AI 審查` 都綠、且**沒有未處理的高嚴重度意見**。
-  中／低嚴重度可人工判定為設計取捨後合併，並在 PR 留言記錄判斷依據。
-  不要為了消掉意見而改壞程式碼——這套是第二雙眼睛，不是判決。
-- **知識來源**：`load_knowledge()` 優先從 base 分支讀 AGENTS.md。PR 可以改它，
-  用它當規則等於讓 PR 自己寫考題；`BASE_REF` 由 workflow 傳入。
-- **base 分支沒有腳本時跳過審查**：首次導入時 main 還沒有 `scripts/ci/ai_review.py`，
-  workflow 印 warning 後**跳過**，**不要** fallback 到 PR 分支的版本——那等於讓 PR 提供
-  要執行的程式碼，能偷 secret。合併後 main 有了腳本，之後的 PR 才會真的被審。
-- **prompt 分成固定前綴與變動部分**（2026-11-29）：`call_relay(base, key, model, fixed, variable)`，
-  `fixed`（審查規則＋AGENTS.md 慣例）標 `cache_control: ephemeral` 讓中轉快取，
-  `variable`（檔案內容＋diff）每次不同。實測命中後 `input_tokens` 從 1018 降到 250。
-  **前綴必須跨請求完全一致**才命中：動態內容（`path_instructions`、檔案內容）一律放變動部分。
-- **錯誤訊息只印型別、不印 URL**：urllib 的例外字串帶完整端點，而 log 是公開的。
-- **改審查邏輯或 prompt 只改 `scripts/ci/ai_review.py`**，不要回到「workflow 裡塞一長串 bash」。
-- 驗證端點與模型：在本機用環境變數跑
-  `curl -s "$AI_RELAY_BASE/v1/models" -H "x-api-key: $AI_RELAY_KEY" -H "anthropic-version: 2023-06-01"`；
-  不要把金鑰貼進 shell 歷史、issue 或任何檔案。
-- 與 CI 的分工：`CI 總結` 負責「建置能不能過」，`AI 審查` 負責「程式碼該不該改」。兩者是不同層，
-  不要把審查意見硬接進 `ci-status` 的 `needs`。
 
 ## 其他專案慣例
 
