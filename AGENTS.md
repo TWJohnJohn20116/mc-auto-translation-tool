@@ -468,6 +468,7 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
 - 版本號只保留給真正的 release／version bump commit。
 - 小型機械式修改可以只寫標題；其他變更在 body 說明「為什麼要改／改了什麼／驗證與影響」。破壞性變更在 type 後加 `!`，並在 footer 寫 `BREAKING CHANGE: ...`。
 - Squash merge 時 PR 標題就是最終 commit 標題，套用相同規則；關聯 issue 放 footer，例如 `Closes #205`、`Refs #214`。
+- 使用者只說「提交」時，代表直接完成本機 commit 並 push 到 `origin` 的目前分支（`main` 用 `git push origin main`，其他分支用 `git push origin <branch>`），不必再等第二次指示；推送失敗或遠端有分歧時回報，不要 force push。
 
 ## 其他專案慣例
 
