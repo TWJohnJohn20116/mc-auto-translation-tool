@@ -608,7 +608,7 @@ tasks.register("validateDualLayerApiParity") {
         // legitimately differs from its 26.3 mirror.
         def mirrorExemptMembers = [
                 ("${fabricApi}/26.3/${fabricHudMixin}".toString()):
-                        ["universalTranslator$renderStatusIndicator"] as Set
+                        ['universalTranslator$renderStatusIndicator'] as Set
         ]
         mirrorFilePairs.each { pair ->
             def left = project.file(pair[0])
