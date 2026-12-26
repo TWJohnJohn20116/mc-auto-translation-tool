@@ -341,7 +341,8 @@ tasks.register("validateDualLayerApiParity") {
         // exists in one layer and not the other is the shape every one of those misses took.
         def pairs = [
                 ["platforms/forge/26.x/shared/api/26.1-26.1.2", "platforms/forge/26.x/shared/api/26.2"],
-                ["platforms/forge/26.x/shared/api/26.2", "platforms/forge/26.x/shared/api/26.3"]
+                ["platforms/forge/26.x/shared/api/26.2", "platforms/forge/26.x/shared/api/26.3"],
+                ["platforms/forge/26.x/shared/api/26.3", "platforms/forge/26.x/shared/api/26.4"]
         ]
         // A file that legitimately exists in one layer only still has to be named here, or the next
         // omission is indistinguishable from it. ForgeLocalTextGuard is 26.2's own copy on purpose:
@@ -356,6 +357,25 @@ tasks.register("validateDualLayerApiParity") {
         def dualLayerBodyExempt = [
                 ("src/main/java/org/universaltranslator/forge/ForgeChatInputTracker.java"):
                         ["trackRenderedInput"] as Set
+        ]
+        // Minecraft 26.4 is a deliberate API fork, not a mirror of 26.3: AbstractWidget.visible
+        // became protected, Screen/AbstractWidget render signatures lost their mouse/delta
+        // parameters, and FormattedText lost getString(). Only this one pair may skip the
+        // strict comparison, and only for files named here with the reason they diverged.
+        def dualLayerForkExempt = [
+                ("platforms/forge/26.x/shared/api/26.3 -> platforms/forge/26.x/shared/api/26.4"): [
+                        // 26.4-only copies that replace common/shared originals for this target.
+                        "src/main/java/org/universaltranslator/forge/RenderedTextBridge.java",
+                        "src/main/java/org/universaltranslator/forge/UniversalTranslatorConfigScreenBase.java",
+                        "src/main/java/org/universaltranslator/forge/mixin/SignEditScreenMixin.java",
+                        "src/main/java/org/universaltranslator/forge/mixin/TextFieldWidgetMixin.java",
+                        // Same-named files whose API-facing members or bodies changed in 26.4.
+                        "src/main/java/org/universaltranslator/forge/UniversalTranslatorDiagnosticsScreen.java",
+                        "src/main/java/org/universaltranslator/forge/UniversalTranslatorLlmConfigScreen.java",
+                        "src/main/java/org/universaltranslator/forge/mixin/InGameHudContextMixin.java",
+                        "src/main/java/org/universaltranslator/forge/mixin/InGameHudStatusIndicatorMixin.java",
+                        "src/main/java/org/universaltranslator/forge/mixin/PlayerListHudContextMixin.java"
+                ] as Set
         ]
         // Name plus parameter count: comparing bare names called two methods equal when one copy had
         // grown an argument, which is how the misses this task exists for survived a green check. The
@@ -501,6 +521,9 @@ tasks.register("validateDualLayerApiParity") {
             if (!leftRoot.isDirectory() || !rightRoot.isDirectory()) {
                 return
             }
+            def pairKey = "${pair[0]} -> ${pair[1]}".toString()
+            def forkExempt = dualLayerForkExempt.containsKey(pairKey)
+                    ? dualLayerForkExempt.get(pairKey) : Collections.emptySet()
             // Both directions: walking only the left layer could never see a file that exists in the
             // right one alone, which is the other half of the same drift.
             def relatives = new TreeSet<String>()
@@ -517,12 +540,15 @@ tasks.register("validateDualLayerApiParity") {
                 def right = new File(rightRoot, relative)
                 def normalised = relative.replace('\\', '/')
                 if (!left.isFile() || !right.isFile()) {
-                    if (!dualLayerFileExempt.contains(normalised)) {
+                    if (!dualLayerFileExempt.contains(normalised) && !forkExempt.contains(normalised)) {
                         failures.add("${normalised} exists in ${left.isFile() ? pair[0] : pair[1]} " +
                                 "but not in ${left.isFile() ? pair[1] : pair[0]}; add the missing file " +
-                                "or list it in dualLayerFileExempt with the layer that makes the " +
-                                "omission safe")
+                                "or list it in dualLayerFileExempt / dualLayerForkExempt with the layer " +
+                                "that makes the omission safe")
                     }
+                    return
+                }
+                if (forkExempt.contains(normalised)) {
                     return
                 }
                 def leftMembers = declaredMembers(left, '\\w+')
@@ -571,12 +597,19 @@ tasks.register("validateDualLayerApiParity") {
                 ["${fabricApi}/26.1-26.1.2/${fabricClient}", "${fabricApi}/26.2/${fabricClient}"],
                 ["${fabricApi}/26.2/${fabricClient}", "${fabricApi}/26.3/${fabricClient}"],
                 ["${fabricApi}/26.2/${fabricHudMixin}", "${fabricApi}/26.3/${fabricHudMixin}"],
+                ["${fabricApi}/26.3/${fabricClient}", "${fabricApi}/26.4/${fabricClient}"],
+                ["${fabricApi}/26.3/${fabricHudMixin}", "${fabricApi}/26.4/${fabricHudMixin}"],
                 ["${fabricApi}/26.1-26.1.2/${fabricHudMixin}", "${fabricApi}/26.2/${fabricHudMixin}"]
         ]
         // No member of a mirror pair differs today, and that is the state this task protects. A
         // generation change that makes one legitimately different has to be named here, member by
         // member, so that an unnamed difference keeps failing.
-        def mirrorExemptMembers = [:]
+        // 26.4 dropped DeltaTracker from Hud.extractRenderState and needs an @Shadow isHidden
+        // field for F1, so that field and its one handler legitimately differ from the 26.3 mirror.
+        def mirrorExemptMembers = [
+                ("${fabricApi}/26.3/${fabricHudMixin}".toString()):
+                        ['<fields>', 'universalTranslator$renderStatusIndicator'] as Set
+        ]
         mirrorFilePairs.each { pair ->
             def left = project.file(pair[0])
             def right = project.file(pair[1])
@@ -585,8 +618,9 @@ tasks.register("validateDualLayerApiParity") {
                         "has to stay complete, otherwise one generation silently loses the class")
                 return
             }
-            def exempt = mirrorExemptMembers.containsKey(pair[0])
-                    ? mirrorExemptMembers.get(pair[0]) : Collections.emptySet()
+            def mirrorKey = pair[0].toString()
+            def exempt = mirrorExemptMembers.containsKey(mirrorKey)
+                    ? mirrorExemptMembers.get(mirrorKey) : Collections.emptySet()
             def leftBodies = memberBodies(left)
             def rightBodies = memberBodies(right)
             leftBodies.each { String member, String bodyText ->
@@ -781,7 +815,8 @@ tasks.register("validateSharedPlatformLayouts") {
                 "platforms/neoforge/shared/entrypoints/1.21.9-1.21.11/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeMod.java",
                 "platforms/neoforge/shared/entrypoints/26.1-26.1.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeMod.java",
                 "platforms/neoforge/shared/entrypoints/26.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeMod.java",
-                "platforms/neoforge/shared/entrypoints/26.3/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeMod.java"
+                "platforms/neoforge/shared/entrypoints/26.3/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeMod.java",
+                "platforms/neoforge/shared/entrypoints/26.4/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeMod.java"
         ]
         def missing = requiredSharedFiles.findAll { !file(it).isFile() }
         if (!missing.isEmpty()) {
@@ -995,7 +1030,8 @@ tasks.register("validateSharedPlatformLayouts") {
                 "org.universaltranslator.fabric.ScreenWorkerPool"         : [
                         "platforms/fabric/1.19/shared/screens/1.19-1.19.4/src/client/java/org/universaltranslator/fabric/ScreenWorkerPool.java",
                         "platforms/fabric/1.21/shared/screens/1.20.1-1.21.11/src/client/java/org/universaltranslator/fabric/ScreenWorkerPool.java",
-                        "platforms/fabric/26.x/shared/api/26.1-26.3/src/client/java/org/universaltranslator/fabric/ScreenWorkerPool.java"],
+                        "platforms/fabric/26.x/shared/api/26.1-26.3/src/client/java/org/universaltranslator/fabric/ScreenWorkerPool.java",
+                        "platforms/fabric/26.x/shared/api/26.4/src/client/java/org/universaltranslator/fabric/ScreenWorkerPool.java"],
                 "org.universaltranslator.forge.ScreenWorkers"             : [
                         "platforms/forge/26.x/shared/common/src/main/java/org/universaltranslator/forge/ScreenWorkers.java",
                         "platforms/forge/modern/1.16.5/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java"],
@@ -1218,7 +1254,7 @@ def anchorSubjectFiles = { String guardName, Collection anchors, Collection decl
     return carrying.collect { project.file(it) }
 }
 
-// Every screen that renders a selection list label belongs to this set, and these eight files are the
+// Every screen that renders a selection list label belongs to this set, and these ten files are the
 // ones that carry SettingsSelectionList.displayName. LegacyConfigScreen carries the same anchor but
 // was outside the filename glob the colour rule used, so the one file whose colours that rule exists
 // for was the file it never inspected.
@@ -1226,21 +1262,25 @@ def selectionColorSubjects = [
         "platforms/fabric/1.0-1.12/shared/screens/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
         "platforms/fabric/1.13/shared/screens/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
         "platforms/fabric/26.x/shared/api/26.1-26.3/src/client/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
+        "platforms/fabric/26.x/shared/api/26.4/src/client/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
         "platforms/fabric/shared/screens-shared/src/client/java/org/universaltranslator/fabric/UniversalTranslatorSettingsScreen.java",
         "platforms/forge/26.x/shared/common/src/main/java/org/universaltranslator/forge/UniversalTranslatorConfigScreenBase.java",
+        "platforms/forge/26.x/shared/api/26.4/src/main/java/org/universaltranslator/forge/UniversalTranslatorConfigScreenBase.java",
         "platforms/forge/modern/1.16.5/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java",
         "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyConfigScreen.java",
         "platforms/forge/shared/screens/1.18.2-1.21.11/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java"
 ]
 
-// The layout rule has the same eight subjects for the wider anchor: every screen that draws the
+// The layout rule has the same ten subjects for the wider anchor: every screen that draws the
 // settings animation, including the 1.8.9/1.12.2 one whose label offsets nobody compared.
 def settingsLabelSubjects = [
         "platforms/fabric/1.0-1.12/shared/screens/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
         "platforms/fabric/1.13/shared/screens/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
         "platforms/fabric/26.x/shared/api/26.1-26.3/src/client/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
+        "platforms/fabric/26.x/shared/api/26.4/src/client/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
         "platforms/fabric/shared/screens-shared/src/client/java/org/universaltranslator/fabric/UniversalTranslatorSettingsScreen.java",
         "platforms/forge/26.x/shared/common/src/main/java/org/universaltranslator/forge/UniversalTranslatorConfigScreenBase.java",
+        "platforms/forge/26.x/shared/api/26.4/src/main/java/org/universaltranslator/forge/UniversalTranslatorConfigScreenBase.java",
         "platforms/forge/modern/1.16.5/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java",
         "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyConfigScreen.java",
         "platforms/forge/shared/screens/1.18.2-1.21.11/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java"
@@ -1371,6 +1411,7 @@ tasks.register("validateOutgoingTranslationReentryGuards") {
                 "platforms/forge/26.x/shared/api/26.1-26.1.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeClient.java",
                 "platforms/forge/26.x/shared/api/26.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeClient.java",
                 "platforms/forge/26.x/shared/api/26.3/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeClient.java",
+                "platforms/forge/26.x/shared/api/26.4/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeClient.java",
                 "platforms/forge/modern/1.16.5/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeClient.java",
                 "platforms/forge/modern/1.18.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeClient.java",
                 "platforms/forge/modern/1.19.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeClient.java",
@@ -1382,6 +1423,7 @@ tasks.register("validateOutgoingTranslationReentryGuards") {
                 "platforms/neoforge/shared/entrypoints/26.1-26.1.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeClient.java",
                 "platforms/neoforge/shared/entrypoints/26.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeClient.java",
                 "platforms/neoforge/shared/entrypoints/26.3/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeClient.java",
+                "platforms/neoforge/shared/entrypoints/26.4/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeClient.java",
                 "platforms/neoforge/shared/entrypoints/common/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeClient.java"
         ]
         // Two shapes carry the guard. The Forge clients, the NeoForge clients and the Fabric base class

@@ -15,7 +15,8 @@ group = project.maven_group
 // 1.20 bundle's members declare 0.15.11/0.16.9, a generation older than that harness. The floor
 // players see is bundleLoaderFloor below; this value only picks the test-time Loader, and
 // verifyLoaderSelection prints it so a bump shows up in the CI log instead of staying an edit.
-def bundleLoaderVersion = "0.19.3"
+// 26.4 requires fabricloader >=0.20.1; keep the harness on the newest member's floor.
+def bundleLoaderVersion = "0.20.1"
 
 dependencies {
     testImplementation "net.fabricmc:fabric-loader:${bundleLoaderVersion}"
@@ -31,7 +32,7 @@ base {
     archivesName = "mc-auto-translation-tool-fabric-26.x"
 }
 
-def supportedVersions = ["26.1", "26.1.1", "26.1.2", "26.2", "26.3"]
+def supportedVersions = ["26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4"]
 supportedVersions.each { gameVersion ->
     evaluationDependsOn(":platform-fabric-${gameVersion}")
 }

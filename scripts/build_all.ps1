@@ -2,12 +2,12 @@
 #
 # 介面說明用；AGENTS.md 禁止在本機編譯／建置／測試，唯一可信的建置途徑是 GitHub Actions。
 #
-# 目標清單的權威來源是 .github/workflows/prepare-release.yml 的 TARGETS_JSON（48 個發布目標）。
-# 下面的分組只是把那 48 個目標依 JDK 分群後的結果：
-#   JDK 25 -> 26.x（fabric-26.x bundle + 4 forge + 4 neoforge）
-#   JDK 21 -> 8 個 fabric bundle／1.13–1.21、其餘 forge／neoforge，以及 forge modern 1.16.5–1.20.1
-#             與 neoforge-1.20.1（根 build.gradle 的 subprojects 對它們要求的 toolchain 也是 21）
-#   JDK 8  -> platforms/forge/legacy 的 1.8.9、1.12.2（各自獨立 Gradle 建置）
+# 目標清單的權威來源是 .github/workflows/prepare-release.yml 的 TARGETS_JSON（52 個發布目標：
+# 50 個一般目標 + 2 個獨立 Forge 舊版）。下面的分組只是把那 52 個目標依 JDK 分群後的結果：
+#   JDK 25 -> 26.x（fabric-26.x bundle + 6 forge + 6 neoforge，共 13 個平台專案）
+#   JDK 21 -> 其餘 37 個目標：7 個 fabric bundle、11 個 forge 1.21、14 個 neoforge
+#             （1.20.4／1.20.6／1.21 系列），以及 4 個 forge modern 與 neoforge-1.20.1
+#   JDK 8  -> platforms/forge/legacy 的 1.8.9、1.12.2（各自獨立 Gradle 建置，共 2 個）
 # 改動任一份清單時，prepare-release.yml、settings.gradle 與這裡必須一起改。
 $ErrorActionPreference = "Continue"
 
@@ -84,18 +84,22 @@ $failed = 0
 
 # === JDK 25: 26.x platforms (Fabric + Forge + NeoForge) ===
 $j25 = Resolve-Jdk 25
-$jdk25Platforms = "fabric-26.x,forge-26.1,forge-26.1.1,forge-26.1.2,forge-26.2," +
-    "neoforge-26.1,neoforge-26.1.1,neoforge-26.1.2,neoforge-26.2"
+$jdk25Platforms = "fabric-26.x,forge-26.1,forge-26.1.1,forge-26.1.2,forge-26.2,forge-26.3,forge-26.4," +
+    "neoforge-26.1,neoforge-26.1.1,neoforge-26.1.2,neoforge-26.2,neoforge-26.3,neoforge-26.4"
 $jdk25Tasks = @(
     ":platform-fabric-26.x:build",
     ":platform-forge-26.1:build",
     ":platform-forge-26.1.1:build",
     ":platform-forge-26.1.2:build",
     ":platform-forge-26.2:build",
+    ":platform-forge-26.3:build",
+    ":platform-forge-26.4:build",
     ":platform-neoforge-26.1:build",
     ":platform-neoforge-26.1.1:build",
     ":platform-neoforge-26.1.2:build",
-    ":platform-neoforge-26.2:build"
+    ":platform-neoforge-26.2:build",
+    ":platform-neoforge-26.3:build",
+    ":platform-neoforge-26.4:build"
 )
 $failed += Invoke-TargetBuild "jdk25-combined" $j25 $jdk25Platforms $jdk25Tasks
 

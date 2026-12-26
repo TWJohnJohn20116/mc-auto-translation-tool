@@ -20,7 +20,7 @@ VERSION_SCRIPT = ROOT / "scripts" / "ci" / "read-mod-version.sh"
 TARGETS = ROOT / "scripts" / "ci" / "build-targets.json"
 #: `downloads/<version>` 的手動生產者：它寫的檔名清單決定清單守衛會不會退化成略過。
 ASSEMBLE = ROOT / "scripts" / "tools" / "_assemble_1_3_11_beta.py"
-#: 四份 README 是「31 個可安裝檔名」的手抄副本（`publish-release.yml` 只在資產變動時才會比對）。
+#: 四份 README 是「35 個可安裝檔名」的手抄副本（`publish-release.yml` 只在資產變動時才會比對）。
 READMES = (
     ROOT / "README.md",
     ROOT / "docs" / "Zh-cn" / "README.md",
@@ -29,7 +29,7 @@ READMES = (
 )
 
 GRADLE_PROPERTIES = ROOT / "gradle.properties"
-#: `build-targets.json` 的群組 → README 用的顯示名（`scripts/README.md` 那句「平台 16 筆、舊版 7 筆」）。
+#: `build-targets.json` 的群組 → README 用的顯示名（`scripts/README.md` 那句「平台 18 筆、舊版 7 筆」）。
 TARGET_LABELS = {"platform": "平台", "legacy": "舊版"}
 
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -150,7 +150,7 @@ class ScriptsReadmeTest(unittest.TestCase):
 
     def test_readmes_list_the_committed_installable_assets(self):
         # 這條比對原本只存在於 publish-release.yml，而那一版需要「剛重建的資產」在場，於是任何只動
-        # 文件的 push 都會重解 48 顆 JAR、再用 --clobber 把 31 顆先刪後傳（位元組完全沒變）。清單
+        # 文件的 push 都會重解 52 顆 JAR、再用 --clobber 把 35 顆先刪後傳（位元組完全沒變）。清單
         # 本身是已提交的（prepare-release 產生），所以在 PR 上用純文字比對就夠，而且提早一輪變紅。
         manifests = sorted((ROOT / "downloads").glob("*/" + MANIFEST_NAME))
         if not manifests:

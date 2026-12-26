@@ -1,10 +1,10 @@
 name: 準備發布資產
 
-# 一鍵把 downloads/<mod_version> 準備好：建置 48 個目標、用標準檔名收集、產生
+# 一鍵把 downloads/<mod_version> 準備好：建置 52 個目標、用標準檔名收集、產生
 # SHA256SUMS.txt、跑 verify_release_jars.py 驗證，然後開 PR。
 # 原本這一步是在本機手動做的（見 AGENTS.md 的發布流程）。
 #
-# 刻意不放在 PR 路徑上：48 個目標各要 2-8 分鐘，一次約 10～20 分鐘牆鐘時間。
+# 刻意不放在 PR 路徑上：52 個目標各要 2-8 分鐘，一次約 10～20 分鐘牆鐘時間。
 
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ on:
         type: string
       targets:
         description: >-
-          逗號分隔的目標名稱（例如 mc1.21.7-forge），留空則全部 48 個。
+          逗號分隔的目標名稱（例如 mc1.21.7-forge），留空則全部 52 個。
           只指定部分目標時不會開 PR，僅用來煙霧測試。
         required: false
         default: ""
@@ -58,7 +58,7 @@ jobs:
           set -euo pipefail
           # 平台 JAR 的檔名由 Gradle 的 mod_version 決定，但 version 只被當成檔名與目錄名。
           # 兩者不一致時（例如 version=1.5 而 mod_version=1.4），收集步驟會用
-          # "*-<version>.jar" 找不到任何產物，48 個 build-target 全部建完（10～20 分鐘）才在
+          # "*-<version>.jar" 找不到任何產物，52 個 build-target 全部建完（10～20 分鐘）才在
           # 最後一步集體失敗，assemble 也跟著不執行。這裡在幾秒內就擋下來。
           # 讀取與字元白名單都在 scripts/ci/read-mod-version.sh，與 publish-release.yml 共用。
           mod_version="$(bash scripts/ci/read-mod-version.sh)"
@@ -77,7 +77,7 @@ jobs:
             echo "full=false" >> "$GITHUB_OUTPUT"
           fi
 
-          # 48 個發布目標的權威清單，必須與 publish-release.yml 的 expected 陣列一致。
+          # 52 個發布目標的權威清單（含 2 個獨立 Forge 舊版）；publish-release.yml 從 downloads 的 SHA256SUMS.txt 推導，沒有第二份手寫清單。
           # 放在這裡才能用動態 matrix：只有被要求的目標會開 runner。
           TARGETS_JSON="$(cat <<'JSON'
           [
@@ -111,6 +111,7 @@ jobs:
             {"target": "mc26.1.2-forge", "project": "platform-forge-26.1.2", "jar_dir": "platforms/forge/26.x/versions/26.1.2", "java": "25"},
             {"target": "mc26.2-forge", "project": "platform-forge-26.2", "jar_dir": "platforms/forge/26.x/versions/26.2", "java": "25"},
             {"target": "mc26.3-forge", "project": "platform-forge-26.3", "jar_dir": "platforms/forge/26.x/versions/26.3", "java": "25"},
+            {"target": "mc26.4-forge", "project": "platform-forge-26.4", "jar_dir": "platforms/forge/26.x/versions/26.4", "java": "25"},
             {"target": "mc1.20.1-neoforge", "project": "platform-neoforge-1.20.1", "jar_dir": "platforms/neoforge/1.20.1", "java": "21"},
             {"target": "mc1.21.1-neoforge", "project": "platform-neoforge-1.21.1", "jar_dir": "platforms/neoforge/1.21/versions/1.21.1", "java": "21"},
             {"target": "mc1.21.3-neoforge", "project": "platform-neoforge-1.21.3", "jar_dir": "platforms/neoforge/1.21/versions/1.21.3", "java": "21"},
@@ -130,7 +131,8 @@ jobs:
             {"target": "mc26.1.1-neoforge", "project": "platform-neoforge-26.1.1", "jar_dir": "platforms/neoforge/26.x/versions/26.1.1", "java": "25"},
             {"target": "mc26.1.2-neoforge", "project": "platform-neoforge-26.1.2", "jar_dir": "platforms/neoforge/26.x/versions/26.1.2", "java": "25"},
             {"target": "mc26.2-neoforge", "project": "platform-neoforge-26.2", "jar_dir": "platforms/neoforge/26.x/versions/26.2", "java": "25"},
-            {"target": "mc26.3-neoforge", "project": "platform-neoforge-26.3", "jar_dir": "platforms/neoforge/26.x/versions/26.3", "java": "25"}
+            {"target": "mc26.3-neoforge", "project": "platform-neoforge-26.3", "jar_dir": "platforms/neoforge/26.x/versions/26.3", "java": "25"},
+            {"target": "mc26.4-neoforge", "project": "platform-neoforge-26.4", "jar_dir": "platforms/neoforge/26.x/versions/26.4", "java": "25"}
           ]
           JSON
           )"
@@ -198,6 +200,10 @@ jobs:
           java-version: ${{ matrix.java }}
 
       - name: 設定 Gradle
+        # Standalone Forge 1.8.9／1.12.2 use Gradle 2.14.1, which cannot compile the
+        # Develocity init script injected by setup-gradle v6. Their wrapper downloads
+        # Gradle itself, so skip setup-gradle only for those two matrix entries.
+        if: ${{ !matrix.standalone }}
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
@@ -262,7 +268,7 @@ jobs:
       - name: 取出原始碼
         uses: actions/checkout@v7
         with:
-          # 需要完整的 ref 歷史：下面要用 origin/release/prepare-<version> 的實際 commit 當
+          # 需要完整的 ref 歷史：下面要用 origin/$branch 的實際 commit 當
           # --force-with-lease 的預期值，並確認那個分支上只有本 workflow 產生的 commit。
           fetch-depth: 0
 
@@ -393,11 +399,11 @@ jobs:
         run: |
           set -euo pipefail
           # downloads/<版本>/release-assets.txt 是四份 README 與官網唯一的「真實檔名」權威：
-          # 31 個可安裝檔名只有 prepare_release_assets.py 推得出來（fabric-all 加四個 Forge
+          # 35 個可安裝檔名只有 prepare_release_assets.py 推得出來（fabric-all 加四個 Forge
           # 家族合併），而 downloads/ 只由這支 workflow 提交，所以在這裡用同一支腳本、只留清單。
           # 少了這一步，網站測試裡「有 manifest 就以它為權威」的分支永遠走不到。
           # --manifest-only 只讀檔名（外加 FORGE_FAMILIES）就推出同一份清單；先前是整支腳本跑一遍，
-          # 於是 48 顆 JAR 在這裡被完整解壓、fabric-all.jar 被重建，而那份產物立刻被丟掉，
+          # 於是 52 顆 JAR 在這裡被完整解壓、fabric-all.jar 被重建，而那份產物立刻被丟掉，
           # 同一個版本隨後又在 build.yml 與 publish-release.yml 各重建一次。
           python3 scripts/prepare_release_assets.py \
             --release-dir "downloads/$VERSION" \
@@ -424,7 +430,9 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
-          branch="release/prepare-$VERSION"
+          # 舊版本週期留下的同名分支可能含人工 commit；run ID 讓每次新派送有獨立分支，
+          # 同一個 run 重跑時才由下面的 force-with-lease 與 bot-commit 檢查保護。
+          branch="release/prepare-$VERSION-${GITHUB_RUN_ID}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
@@ -436,7 +444,7 @@ jobs:
           fi
           git commit -m "chore(release): 準備 $VERSION 的發布資產"
           # 「重跑」是這支 workflow 最常見的情境，而 actions/checkout 預設 fetch-depth: 1 不會建立
-          # refs/remotes/origin/release/prepare-<version>，於是 --force-with-lease 的語意變成
+          # refs/remotes/origin/release/prepare-<version>-<run_id>，於是 --force-with-lease 的語意變成
           # 「遠端不得存在這個 ref」：分支一存在，push 必被拒（! [rejected] ... stale info）。
           # 這裡先 fetch，再用明確的預期 SHA 當 lease；同時確認遠端分支上只有本 workflow 產生的
           # commit——AGENTS.md 要求在 release PR 裡人工補 CHANGELOG 區段、四份 README 的下載連結與
