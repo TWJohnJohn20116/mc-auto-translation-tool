@@ -291,7 +291,10 @@ sourceSets {
                 filteredForgeCommonSources.add(fileTree(dir: new File(layer, "src/main/java"),
                         excludes: ["**/UniversalTranslatorConfigScreenBase.java",
                                    "**/mixin/SignEditScreenMixin.java",
-                                   "**/mixin/TextFieldWidgetMixin.java"]))
+                                   "**/mixin/TextFieldWidgetMixin.java",
+                                   // Raw task sources bypass the sourceSet-wide excludes below.
+                                   "**/UniversalTranslatorForgeMod.java",
+                                   "**/UniversalTranslatorForgeClient.java"]))
             } else {
                 java.srcDir new File(layer, "src/main/java")
             }
