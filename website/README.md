@@ -4,7 +4,7 @@
 
 ## 本地开发
 
-需要 Node.js 22.18+ 与 pnpm 11（`package.json` 的 `engines` 与 `packageManager` 是唯一来源）。
+需要 Node.js 22.19+ 与 pnpm 11（`package.json` 的 `engines` 与 `packageManager` 是唯一来源）。
 
 ```bash
 pnpm install
