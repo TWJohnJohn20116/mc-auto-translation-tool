@@ -6,7 +6,7 @@
 
 | Workflow | 檔案 | 觸發條件 | 用途 |
 | --- | --- | --- | --- |
-| 主要建置 | `.github/workflows/build.yml` | PR、push `main`、`workflow_dispatch` | workflow 靜態檢查（actionlint + shellcheck）、核心檢查、網站檢查（只在 PR 動到 `website/` 時才真的跑）、19 個平台目標、7 個舊版目標（各自獨立 job 平行跑）、發布資產驗證，最後由 `CI 總結` 彙總。這是 PR 必經路徑，牆鐘約 5～6 分（由最慢的 job 決定） |
+| 主要建置 | `.github/workflows/build.yml` | PR、push `main`、`workflow_dispatch` | workflow 靜態檢查（actionlint + shellcheck）、核心檢查、網站檢查（PR 動到 `website/`、`README.md` 或 `docs/` 才跑）、由 `plan` 依事件與變更路徑選出的 19 個平台目標與 7 個舊版目標（動態 matrix，各自獨立 job 平行跑）、發布資產驗證，最後由 `CI 總結` 彙總。這是 PR 必經路徑，牆鐘依變更範圍而異（實測見下方「受影響目標偵測」） |
 | 舊版目標 | `.github/workflows/legacy-targets.yml` | 每週排程（週一 03:17 UTC）、`workflow_dispatch` | 4 個 Ornithe／舊版 Fabric bundle（1.3.1–1.15）、2 個獨立 Forge 1.8.9／1.12.2 建置，以及 18 個 NeoForge 目標（1.20.4～26.4.1）。這些要 remap／decompile 或跑 Minecraft Mavenizer，刻意不放在 PR 路徑 |
 | 準備發布資產 | `.github/workflows/prepare-release.yml` | 只有 `workflow_dispatch` | 一鍵準備 `downloads/<mod_version>`：建置 54 個目標、用標準檔名收集、產生 `SHA256SUMS.txt`、跑 `verify_release_jars.py` 驗證，再開 PR。手動觸發，不在 PR 路徑上（一次約 10～20 分鐘牆鐘時間） |
 | 發布下載資產 | `.github/workflows/publish-release.yml` | push `main`（限特定路徑）、`workflow_dispatch` | 驗證 `downloads/<version>` 並建立或更新 GitHub Release |
@@ -97,14 +97,17 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
 - 留空 → 執行該 workflow 的全部目標（排程觸發亦然）。
 - 逗號分隔的目標名稱 → 只執行符合的 job，例如 `fabric-1.21.x,forge-1.21.11`。
 - `主要建置` 額外關鍵字：`legacy`（7 個 1.16.5–1.20.1 舊版目標）、`release`（發布資產驗證）。
-- 目標名稱必須與該 workflow 的 matrix 完全一致。名稱打錯時該項目會被略過，而整體仍顯示成功，
-  因此一定要用 `gh run view <run-id> --json jobs` 確認 `conclusion` 不是 `skipped`。
-- **`legacy-targets.yml` 已改成動態 matrix**：`plan` 持有 24 個目標的權威清單，依 `targets` 過濾後
-  輸出三組 `fromJSON` matrix；沒被要求的分組**整個 job 不會出現**（或顯示 `skipped`），所以
-  `--json jobs` 的 `conclusion` 就足以判斷，不必再看 `steps[]`。打錯的目標名稱會在 `plan` 以
-  `::error::` 失敗並列出可用目標。**要增刪 legacy 目標，改 `plan` 裡那份 JSON 就好**，三個 job 的
-  matrix 會自動跟隨（`build.yml` 仍是靜態 matrix）。
-  2026-10-21 之前 matrix 是靜態的：未指定的目標仍會開 job、建置步驟被 `if` 略過、job 卻回報
+- 目標名稱必須與 `scripts/ci/build-targets.json` 完全一致。`主要建置` 的 `plan` 會先驗證名稱，
+  打錯或只打逗號會直接以 `::error::` 失敗並列出可用目標；不再有「名稱打錯但 job 全部 skipped、
+  整體仍成功」的假綠燈。
+- **`build.yml` 與 `legacy-targets.yml` 都使用動態 matrix**：`build.yml` 的 `plan` 呼叫
+  `scripts/ci/affected-targets.py`，由 `build-targets.json` 產生 `platform_matrix`／`legacy_matrix`
+  與 count；`platform-build`／`legacy-build` 以 `fromJSON` 消費。沒被選到的群組整個 job 顯示
+  `skipped`（不開 runner），由 `CI 總結` 對照 count 明確接受；其餘任何 `skipped` 仍算失敗。
+  `legacy-targets.yml` 的 `plan` 持有自己的 24 個目標清單，依 `targets` 過濾三組 matrix。
+- **`legacy-targets.yml`**：打錯的目標名稱會在 `plan` 以 `::error::` 失敗並列出可用目標；要增刪
+  legacy 目標，改 `plan` 裡那份 JSON 就好，三個 job 的 matrix 會自動跟隨。
+- 2026-10-21 之前 matrix 是靜態的：未指定的目標仍會開 job、建置步驟被 `if` 略過、job 卻回報
   `success`，於是誤以為 4 個 26.x NeoForge 目標建置通過，錯誤直到 `prepare-release` 第一次真正
   編譯 50 個目標才暴露。
 
@@ -161,9 +164,8 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
     它的 `build/release-assets`、`build/release` 或 `build/libs` 下）。收集時是用**版本號精確比對**
     `*-<version>.jar`，不要改成「目錄裡唯一的 JAR」：本機與快取目錄常留有舊版本的 JAR。
 - `prepare-release.yml` 用動態 matrix（`fromJSON`）：54 個目標的清單在 `plan` job 裡，只有被要求的
-  目標才會開 runner，打錯名稱會直接以 `::error::` 失敗（`build.yml` 的靜態 matrix 遇到打錯的名稱
-  只會靜默略過，所以那邊仍要用 `gh run view --json jobs` 確認）。`build.yml` 維持靜態 matrix：它是
-  PR 必經路徑、目標也少，不值得為偶爾的手動篩選去改動那條路徑。
+  目標才會開 runner，打錯名稱會直接以 `::error::` 失敗。`build.yml` 現在同樣使用 `plan`＋動態
+  matrix，但矩陣來源是 `scripts/ci/build-targets.json`，並多了 PR 的受影響目標偵測（見下方）。
 - **沒有**對 PR 開啟 Gradle 快取寫入（`cache-read-only: false`），這是刻意的：GitHub 每個倉庫的快取
   上限是 10 GB，讓每個 PR 各寫一份快取會把 `main` 的快取擠掉（LRU），反而讓每次合併後的建置變慢。
   單一 PR 內重複推送所省下的時間不值得這個代價。若確定要開，就在 `setup-gradle` 加
@@ -175,9 +177,10 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
   等同讓「改版本號」與「必經檢查」互鎖（bump 後第一次 PR 必紅，且每個無關 PR 都要重掃 54 顆 JAR）。
   現在它是獨立任務，由 `verifyPublishedRelease` 聚合，只由 `prepare-release.yml`／`release-assets`
   job 明確呼叫。改動時不要把它加回 `check`，也不要讓 `check` 依賴 `downloads/`。
-- 新增或調整平台目標時，必須同步四處：`settings.gradle` 的 `platformProjects`、對應 workflow 的 matrix
-  （`build.yml` 是靜態 matrix；`legacy-targets.yml` 是 `plan` job 裡那份 JSON）、`gradle.properties`
-  的版本變數，以及本檔的目標名稱清單。
+- 新增或調整平台目標時，必須同步四處：`settings.gradle` 的 `platformProjects`、`build.yml` 的權威清單
+  `scripts/ci/build-targets.json`（動態 matrix 由此投影；`legacy-targets.yml` 是 `plan` job 裡那份
+  JSON）、`gradle.properties` 的版本變數，以及本檔的目標名稱清單。若新增版本樹或共用目錄，也要同步
+  `scripts/ci/affected-targets.py` 的路徑對應與 `scripts/ci/test_affected_targets.py`。
 - **新增 26.x 平台時要同步 `build.gradle` 的 toolchain 清單**：`subprojects` 區塊只對
   `platform-fabric-26.`、`platform-forge-26.`、`platform-neoforge-26.` 開頭的專案給 Java 25
   toolchain，其餘一律 21。漏掉一個前綴，該平台的 `options.release = 25` 就會以
@@ -222,16 +225,37 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
   `legacy-targets.yml`。PR 的牆鐘時間由最慢的 job 決定——曾經有一個 job 序列跑 7 個舊版目標，
   讓整體變成 15.9 分；拆成各自獨立的 matrix job 平行跑之後瓶頸才回到單一目標。
   同類目標一律拆成獨立 job，不要串在同一條 Gradle 指令裡。
-- **Forge／NeoForge 的建置在 PR 上條件化**：`plan` job 用 `git diff` 判斷這個 PR 有沒有動到
-  Forge 相關路徑，結果放在 `forge_changed` 輸出。只有「所有變更都落在 `docs/`、`website/`、
-  `downloads/`、`platforms/fabric/`、`*.md`、`LICENSE`、`.gitignore`」時，才會略過那些目標的
-  **建置步驟**。這是保守策略：清單以外一律建置。
-  - **不要改成 job 層級的 `if:`**：job 被略過會讓 `CI 總結` 的 `needs` 缺一項結果而卡在
-    waiting。略過的必須是步驟，job 本身仍要執行並回報成功。
-  - 非 PR 觸發（push `main`、排程、`workflow_dispatch`）一律建置全部目標，所以每次合併仍會
-    完整驗證一輪；`workflow_dispatch` 明確指定 `targets` 時也一律照做，不受 `forge_changed` 影響。
-  - 目的：Forge 家族的 Mavenizer 與 decompile 單一目標就要 3～5 分鐘，PR 只動文件、網站或
-    Fabric 時是白白消耗 runner。
+- **受影響目標偵測（#221）**：`build.yml` 的 `plan` 依事件決定模式，再呼叫
+  `scripts/ci/affected-targets.py` 產生 `platform_matrix`／`legacy_matrix` 與 count：
+  - `push main`、未指定 `targets` 的 `workflow_dispatch` → `all`：全部 19＋7 個目標照常建置，
+    作為合併後的兜底。
+  - 指定 `targets` 的 `workflow_dispatch` → `requested`：只建置點名的目標；`legacy` 選 7 個舊版
+    目標、`release` 不選建置目標（發布資產由 `release_verify` 另行驅動）。
+  - PR → `changed`：用 `git diff --no-renames --name-only FETCH_HEAD HEAD` 取得變更路徑，再保守對應。
+    文件（`docs/`、`*.md`）、`website/`、`downloads/`、`.gitignore` 不觸發建置；但 `LICENSE` 與
+    `docs/en/THIRD_PARTY_OFFLINE.md` 會被打包進每顆 JAR，仍全量建置。
+  - 共用層（`translator-core/`、`build.gradle`、`settings.gradle`、`gradle.properties`、`gradle/`、
+    wrapper、`.github/`、`scripts/`）與任何無法辨識的路徑一律全量。`platforms/forge/26.x` 只建
+    Forge 26.x（NeoForge 26.x 不在 build.yml）；`platforms/forge/1.21` 同時建 Forge 與 NeoForge 的
+    1.21 目標（NeoForge 重用 Forge 1.21 來源）；`platforms/forge/modern/1.20.1` 同時建 legacy
+    `forge-1.20.1` 與 `neoforge-1.20.1`；`platforms/forge/shared/` 建所有 Forge／NeoForge 目標。
+  - Fabric 依版本樹映射：`1.16` 建 `fabric-1.16.x` 與 legacy `fabric-1.16.5`；`1.19`、`1.20` 同理
+    含 legacy 的 `1.19.2`／`1.20.1`；`1.21/shared/screens/1.20.1-1.21.11` 與 `input/pre-1.21.9`
+    同時建 `fabric-1.21.x`、`fabric-1.20.x`、`fabric-1.20.1`（1.20.x 共用這兩個層）；
+    `platforms/fabric/shared/`、`legacy/`、`modmenu/`、`bundles/` 等共用目錄建所有 Fabric 目標。
+    只由 `legacy-targets.yml` 建置的樹（`platforms/forge/legacy/`、Fabric 1.0–1.15、
+    `platforms/neoforge/1.20/` 與 `26.x/`）不選任何 build.yml 目標。
+  - 空矩陣不能傳給 GitHub，所以腳本輸出只有 `none` 的哨兵；`platform-build`／`legacy-build` 的
+    job 層級 `if` 讀 count，`0` 時整批略過（不開 runner）。`CI 總結` 只在 `plan` 成功且對應 count
+    為 `0` 時接受該矩陣 job 為 `skipped`；count>0 卻 skipped、count=0 卻真的跑、或 count 不是數字
+    都會失敗。其他 job 仍只接受 `success`，`skipped` 不再被一律當通過。
+  - 新增版本樹或共用目錄時，必須同步更新 `scripts/ci/affected-targets.py` 的路徑對應與
+    `scripts/ci/test_affected_targets.py`；不確定時回傳全量，不要靠目錄名稱猜。
+  - 建置 job 的 checkout 以 `sparse-checkout-cone-mode: false`＋`/*`、`!/downloads/` 排除約 52MB 的
+    已發布資產；`release-assets` 需要 `downloads/<mod_version>`，刻意保留完整 checkout。`website`
+    改用 `fetch-depth: 1`，需要比對 base 時再 `git fetch --no-tags --depth=1 origin "$BASE_REF"`，
+    不再拉完整 `.git` 歷史。
+  - 實測牆鐘（2026-12-26，GitHub Actions run 建立至結束）：全量 26 目標的 PR #224（動到 `.github/workflows`）9 分 48 秒；只動 `docs/agent/CI.md` 的 PR 50 秒（平台／舊版皆 0 個建置 job）；只動 `platforms/fabric/26.x` 的 PR 2 分 33 秒（只建 `fabric-26.x`）；`workflow_dispatch` 指定 `targets=fabric-1.16.x` 2 分 20 秒（只建該目標）。以上是單次實測，牆鐘仍受 runner 排隊與快取狀態影響。
 - **產物只在非 PR 的執行上傳**：所有 `upload-artifact` 步驟的 `if:` 都帶
   `github.event_name != 'pull_request'`，`retention-days` 一律 **3 天**。PR 是最頻繁的觸發來源，
   產物對審查沒有幫助卻會佔用儲存與頻寬（2026-10-05 之前是 7～30 天）。要取產物就手動觸發，
@@ -263,7 +287,8 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
   「消費端」（`website/`、`README.md`、`docs/`）。所以「產生端變了、文件沒動」的 PR 不會啟動
   website job，數字會在 13 份文件上靜默漂移，直到下一個動到文件或網站的 PR（可能只是無關的 npm
   更新）或發布派送才紅。要補這一半得改 `scripts/ci/` 或 `build.yml` 的 `git diff` 正則
-  （見 `website/README.md` 的「驗證」一節）。
+  （見 `website/README.md` 的「驗證」一節）。website job 的 checkout 已改 `fetch-depth: 1`，只在需要
+  比對 base 時單獨淺抓 `$BASE_REF`，不要改回 `fetch-depth: 0`。
 - `fabric-1.0-1.8.x` 這個 bundle 覆蓋 **1.3.1～1.8.8 當中的 26 個版本**，排除 12 個上游 mappings
   有問題的版本：1.0.0～1.2.5 上游只發佈帶側別後綴的 feather（`1.0.0-client+build.3`），而
   `ploceus.featherMappings` 只會組出一般命名（`1.0.0+build.31`）；1.6.2／1.7.3／1.7.5／1.7.7 雖然
