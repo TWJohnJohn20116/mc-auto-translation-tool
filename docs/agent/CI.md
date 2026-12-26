@@ -333,3 +333,6 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
   整份 workflow 解析失敗：run 名稱會變成檔案路徑 `.github/workflows/build.yml`、`jobs` 數為 0。
   遇到這種症狀時，去 run 頁面的 HTML 找 `Invalid workflow file` 的訊息，裡面有行號與原因。
 - 修改 workflow 後，仍需以 GitHub Actions 的實際執行結果為準，不得以「看起來沒問題」結案。
+
+<!-- #221 路徑偵測驗證：僅文件變更 -->
+
