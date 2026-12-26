@@ -1,5 +1,9 @@
 # 更新记录
 
+## 待發布
+
+- **Forge 26.2／26.3 API 层共用**：将两版完全相同的 9 个 API 文件收敛到 `platforms/forge/26.x/shared/api/26.2-26.3`，版本层各自只保留按键常数不同的 `UniversalTranslatorForgeClient.java`；Forge `sourceLayers` 改为按顺序挂载共用层与版本 override，NeoForge 26.2／26.3 的 `neoforgeForgeLayers` 同步声明。`validateDualLayerApiParity` 改为比较各版本实际挂载的有效来源并挡下重复，`validateNeoForgeModuleCoordinates` 改为比对完整层顺序；共用层惯例已补进 `AGENTS.md`、共用层 README 与三语架构文档。四颗 CI 产物 JAR（Forge／NeoForge 26.2、26.3）与抽取前逐字节相同，安装方式与文件命名不变。
+
 ## 1.4.1-beta3 - 2026-12-26
 
 **1.4.1-beta3 新增 Minecraft 26.4.1 的 Fabric／Forge／NeoForge 支援，並以新的發布版本產生完整資產。** 發布清單擴為 **54 個建置目標**（52 個一般目標 + 2 個獨立 Forge 舊版），整理為 **37 個可直接安裝 JAR**（加上 `SHA256SUMS.txt` 共 **38 個 Release 資產**）；`fabric-all` 內含 **53 個精確實作**，NeoForge 共 **22 個版本**各一顆獨立 JAR。本版為測試版（prerelease）。

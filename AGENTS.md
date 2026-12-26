@@ -541,6 +541,7 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
   2026-10-06 就因此白做了一次無效的 `overrides`。要重新產生 lockfile 時用專案指定的版本，
   不要用系統上剛好裝的那個（版本不同會產生大量無關的 lockfile 變動）。
 - 文件為三語：`docs/Zh-cn`（主）、`docs/Zh-tw`、`docs/en`；改一份時要考慮同步其餘兩份。
+- **`CHANGELOG.md` 待發布區塊**：日常功能、修復、重構、CI／文件等值得記錄的變更，完成時要寫進 `CHANGELOG.md` 最上方（最新已發布版本之前）的 `## 待發布` 區塊；沒有這個區塊就新增，不要直接改已發布版本的區段。真正發版時才把待發布條目整理成 `## <mod_version> - <日期>` 區段並依發布流程更新版本號。
 - 不要提交 `build/` 產物或 `hs_err_pid*.log`；也不要為了方便而修改 `.gitignore` 讓產物進版控。
 - 回報時附上對應的 GitHub Actions run 連結。尚未推送、尚未經 CI 驗證的變更，必須明確說明
   「尚未經 CI 驗證」，不得描述成「已通過」。
