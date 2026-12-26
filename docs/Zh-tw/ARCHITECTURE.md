@@ -35,7 +35,7 @@ flowchart TD
 
     subgraph Layer4 [第 4 層：打包聚合層 Bundle Layer]
         SubBundle["次級 Bundle (例: fabric-1.21.x, fabric-1.20.x)<br/>內部巢狀打包各版本 JAR (META-INF/jars)"]
-        AllBundle["超級聚合 Bundle<br/>MCAutoTranslationTool-&lt;mod_version&gt;-fabric-all.jar (52 版本合一)"]
+        AllBundle["超級聚合 Bundle<br/>MCAutoTranslationTool-&lt;mod_version&gt;-fabric-all.jar (53 版本合一)"]
     end
 
     subgraph Layer5 [第 5 層：建置與自動化工具 Scripts]
@@ -69,7 +69,7 @@ flowchart TD
 | `platforms/fabric/1.19/` | 1.19 家族 | 1.19.0 ~ 1.19.4 (5 個版本) | Fabric Loom | **Java 17**| Fabric Loom 1.17 |
 | `platforms/fabric/1.20/` | 1.20 家族 | 1.20.0 ~ 1.20.6 (7 個版本) | Fabric Loom | **Java 17/21**| Fabric Loom 1.17 |
 | `platforms/fabric/1.21/` | 當前主流 | 1.21.0 ~ 1.21.11 (12 個版本)| Fabric Loom | **Java 21**| Fabric Loom 1.17 |
-| `platforms/fabric/26.x/` | 已納入本版（26.1–26.4.1） | 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1 | Fabric Loom | **Java 25**| Fabric Loom 1.17（26.4 用 1.19） |
+| `platforms/fabric/26.x/` | 已納入本版（26.1–26.4.1） | 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1 | Fabric Loom | **Java 25**| Fabric Loom 1.17（26.4、26.4.1 各自使用 Loom 1.19.7） |
 | `platforms/forge/modern/` | 現代過渡 Forge | 1.16.5, 1.18.2, 1.19.2, 1.20.1 | Forge | **Java 8/17** | ForgeGradle 5.1 |
 | `platforms/forge/1.21/` | 現代 Forge 1.21 | 1.21.0 ~ 1.21.11 | Forge | **Java 21**| ForgeGradle 6 / NeoDev |
 | `platforms/forge/26.x/` | 已納入本版（26.1–26.4.1） | 26.1 ~ 26.4.1 | Forge | **Java 25**| ForgeGradle / NeoDev |

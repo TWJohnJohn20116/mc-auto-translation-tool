@@ -4,7 +4,7 @@
 
 ## 本地开发
 
-需要 Node.js 22.18+ 与 pnpm 11（`package.json` 的 `engines` 与 `packageManager` 是唯一来源）。
+需要 Node.js 22.19+ 与 pnpm 11（`package.json` 的 `engines` 与 `packageManager` 是唯一来源）。
 
 ```bash
 pnpm install
@@ -42,7 +42,7 @@ pnpm test
 这类目录重构之后最容易漏）；把产物档名、`downloads/<版本>` 与 `--version` 的版本号绑回
 `gradle.properties` 的 `mod_version`；把四份 README、`page.tsx` 与三份 `USER_GUIDE.md` 的 Fabric
 版本区间清单展开后比对 `platforms/fabric/*/versions` 的目录集合（数字有守、清单没守，新增版本时
-就会变成「内含 53 个实作」但只列出 52 个版本名）。另外三条守的是「贴上去就会被照抄」的形式：
+就会变成「内含 54 个实作」但只列出 53 个版本名）。另外三条守的是「贴上去就会被照抄」的形式：
 资产档名 `MCAutoTranslationTool-<版本>-<目标>.jar` 的版本段必须是 `mod_version`，或用
 `<mod_version>` 占位符（写少了版本段，读者会去找一个不存在的档案）；三份 `USER_GUIDE.md` 的
 Forge 家族列要逐版本对上 `platforms/forge/{1.21,26.x}/versions/<版本>/build.gradle` 的

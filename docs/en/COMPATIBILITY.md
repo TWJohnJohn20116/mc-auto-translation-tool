@@ -57,22 +57,22 @@ fix notes for 1.3.6 / 1.3.5 / 1.3.4 are in the sections above.
 | 1.21.11 | Fabric Loader 0.18.1 + Fabric API 0.141.4 | 21 | Passed | Historical baseline passed | Pending confirmation |
 | All 1.21 releases (1.21–1.21.11), single JAR | Fabric Loader 0.19.3 | 21 | Passed; Loader selection passed for all twelve versions | Pending | Pending |
 | 1.21, 1.21.1, 1.21.3–1.21.11 | Forge 51.0.33–61.2.0 | 21 | Compile passed for every published game target; exact metadata ranges | 1.21.11 client initialized and reloaded resources, audio, and atlases | Pending |
-| 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1 | Forge 62.0.9–68.0.2 | 25 | CI build and prepare-release validation passed for every 26.x target; exact metadata ranges | Pending | Pending |
+| 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1 | Forge 62.0.9–68.0.2 | 25 | CI build and prepare-release validation passed for 26.1–26.4; 26.4.1 is included in 1.4.1-beta3, with its build and prepare-release validation subject to this release CI result; exact metadata ranges | Pending | Pending |
 | 26.1, 26.1.1, 26.1.2, 26.2, 26.3, single JAR | Fabric Loader 0.19.3+ | 25 | Passed; Loader selection passed for all five versions | 26.1 baseline passed | Pending |
 | 26.4 | NeoForge 26.4.0.2-beta | 25 | Passed CI build and prepare-release validation | Pending | Pending |
-| 26.4.1 | NeoForge 26.4.1.5-beta | 25 | Awaiting CI build and prepare-release validation | Pending | Pending |
+| 26.4.1 | NeoForge 26.4.1.5-beta | 25 | Included in 1.4.1-beta3; build and prepare-release validation subject to this release CI result | Pending | Pending |
 | 26.4 single-JAR member | Fabric Loader 0.20.1 + Fabric API 0.169.3+26.4 | 25 | Passed CI build and prepare-release validation | Pending | Pending |
-| 26.4.1 single-JAR member | Fabric Loader 0.20.1 + Fabric API 0.170.1+26.4.1 | 25 | Awaiting CI build and prepare-release validation | Pending | Pending |
+| 26.4.1 single-JAR member | Fabric Loader 0.20.1 + Fabric API 0.170.1+26.4.1 | 25 | Included in 1.4.1-beta3; build and prepare-release validation subject to this release CI result | Pending | Pending |
 
 > The table mixes two kinds of Fabric rows: the single JARs are validated on Fabric Loader 0.19.3,
 > while the 1.20.1 and 1.21.11 rows are historical records of the earlier per-version JARs on Loader
 > 0.18.1. 1.4 ships only `fabric-all`, whose `fabric.mod.json` declares `fabricloader >= 0.19.3`, so
 > an instance below 0.19.3 (including the Legacy Fabric 0.16.10 commonly used on 1.13.2) loads none
-> of the embedded implementations. The Minecraft 26.4 member requires Fabric Loader ≥ 0.20.1;
+> of the embedded implementations. The Minecraft 26.4 and 26.4.1 members require Fabric Loader ≥ 0.20.1;
 > the outer 0.19.3 floor only covers older members.
 
-The stable release starts from 52 formally shipped target JARs that share the same translation core
-and reduces them to 37 directly installable release JARs (36 release assets together with
+The stable release starts from 54 formally shipped target JARs that share the same translation core
+and reduces them to 37 directly installable release JARs (38 release assets together with
 `SHA256SUMS.txt`). Additional adjacent-version source targets
 are build-tested separately and are not counted as stable downloads. Fabric 1.20.1 completed Loom remapping.
 The Forge 1.20.1 artifact was renamed into the SRG runtime namespace and contains a refmap for all

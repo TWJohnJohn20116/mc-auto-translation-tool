@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 // Single source of truth for the released version. Every mention on the page
 // (title, description, buttons) derives from it, so a bump cannot leave one of
 // them behind; the CI version check reads this exact declaration.
-const releaseVersion = "1.4.1-beta2";
+const releaseVersion = "1.4.1-beta3";
 
 // 這個數字在頁面上出現三次（metadata description、Fabric 卡片說明、卡片版本欄），
 // 但它真正的權威是 `platforms/fabric/*/versions` 的實作目錄總數；測試會拿目錄數與
@@ -50,7 +50,7 @@ const versions = [
   ["1.20.1、1.20.4、1.20.6、1.21–1.21.11、26.1–26.1.2、26.2、26.3", "NeoForge 每版本独立 JAR（无 1.20.2／1.20.3／1.20.5）", "正式版已发布", "ready"],
   ["26.1–26.1.2、26.2、26.3", "Fabric 单一 JAR / Forge（26.1–26.1.2 为族群，26.2、26.3 各自独立）", "正式版已发布", "ready"],
   ["26.4", "Fabric 单一 JAR / Forge 67.0.0 / NeoForge 26.4.0.2-beta", "正式版已发布", "ready"],
-  ["26.4.1", "Fabric 单一 JAR / Forge 68.0.2 / NeoForge 26.4.1.5-beta", "已纳入建置目标，待发布资产", "planned"],
+  ["26.4.1", "Fabric 单一 JAR / Forge 68.0.2 / NeoForge 26.4.1.5-beta", "正式版已发布", "ready"],
 ];
 
 const githubDownloadBase =
@@ -64,7 +64,7 @@ const releaseFile = (target: string) => releaseJar(`mc${target}`);
 const downloadGroups = [
   {
     title: "Fabric",
-    note: `一个 JAR 内含 ${fabricImplementations} 个精确版本实现：1.13–1.13.2、1.14–1.15.2、1.16–1.16.5、1.17–1.18.2、1.19–1.19.4、1.20–1.20.6、1.21–1.21.11、26.1–26.4.1。前提是 Fabric Loader ≥ 0.19.3（bundle 的 fabric.mod.json 就是这么声明的）；低于此版本会在加载阶段报依赖错误，整个模组不加载。1.14–1.14.2 为引导实现。其中 Minecraft 26.4 的内嵌成员要求 Fabric Loader ≥ 0.20.1；bundle 外层的 0.19.3 下限只覆盖较旧成员。26.4 已纳入本版并通过 CI 建置与发布验证。`,
+    note: `一个 JAR 内含 ${fabricImplementations} 个精确版本实现：1.13–1.13.2、1.14–1.15.2、1.16–1.16.5、1.17–1.18.2、1.19–1.19.4、1.20–1.20.6、1.21–1.21.11、26.1–26.4.1。前提是 Fabric Loader ≥ 0.19.3（bundle 的 fabric.mod.json 就是这么声明的）；低于此版本会在加载阶段报依赖错误，整个模组不加载。1.14–1.14.2 为引导实现。其中 Minecraft 26.4 与 26.4.1 的内嵌成员均要求 Fabric Loader ≥ 0.20.1；bundle 外层的 0.19.3 下限只覆盖较旧成员。26.4 与 26.4.1 已纳入本版，并由本次 release 的 CI 构建与发布流程验证。`,
     featured: true,
     items: [
       {
@@ -105,7 +105,7 @@ const downloadGroups = [
   },
   {
     title: "NeoForge",
-    note: "无法像 Fabric 那样合成单档：FML 不允许同一 JAR 内嵌多套同 modId 实现，且 1.20.1 与 1.21.1 / 1.21.3 / 1.21.11 的 API 互不兼容。只提供下列 22 个版本各一颗：1.20.2 的坐标无法解析、1.20.3 与 1.20.5 没有对应目标，三者都没有下载。26.4 已纳入本版并通过 CI 建置与发布验证。",
+    note: "无法像 Fabric 那样合成单档：FML 不允许同一 JAR 内嵌多套同 modId 实现，且 1.20.1 与 1.21.1 / 1.21.3 / 1.21.11 的 API 互不兼容。只提供下列 22 个版本各一颗：1.20.2 的坐标无法解析、1.20.3 与 1.20.5 没有对应目标，三者都没有下载。26.4 与 26.4.1 已纳入本版，并由本次 release 的 CI 构建与发布流程验证。",
     featured: false,
     items: [
       { version: "1.20.1", loader: "NeoForge 47.1.106", java: "Java 17", file: releaseFile("1.20.1-neoforge") },

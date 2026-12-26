@@ -51,17 +51,17 @@
 | 1.21.11 | Fabric Loader 0.18.1 + Fabric API 0.141.4 | 21 | 通過 | 歷史基準通過 | 待確認 |
 | 全部 1.21 版本（1.21–1.21.11）單一 JAR | Fabric Loader 0.19.3 | 21 | 通過；十二個版本的 Loader 選擇測試皆通過 | 待驗證 | 待驗證 |
 | 1.21、1.21.1、1.21.3–1.21.11 | Forge 51.0.33–61.2.0 | 21 | 所有已發佈遊戲目標皆編譯通過；中繼資料範圍精確 | 1.21.11 用戶端已初始化並完成資源、音訊與圖集重載 | 待驗證 |
-| 26.1、26.1.1、26.1.2、26.2、26.3、26.4、26.4.1 | Forge 62.0.9–68.0.2 | 25 | 所有 26.x 精確目標已通過 CI 建置與 prepare-release 發佈驗證；中繼資料範圍精確 | 待驗證 | 待驗證 |
+| 26.1、26.1.1、26.1.2、26.2、26.3、26.4、26.4.1 | Forge 62.0.9–68.0.2 | 25 | 26.1–26.4 已通過既有 CI 建置與 prepare-release 發佈驗證；26.4.1 已納入 1.4.1-beta3，其建置與 prepare-release 發佈驗證以本次 release CI 結果為準；中繼資料範圍精確 | 待驗證 | 待驗證 |
 | 26.1、26.1.1、26.1.2、26.2、26.3 單一 JAR | Fabric Loader 0.19.3+ | 25 | 通過；五個版本的 Loader 選擇測試皆通過 | 26.1 歷史基準通過 | 待驗證 |
 | 26.4 | NeoForge 26.4.0.2-beta | 25 | 已通過 CI 建置與 prepare-release 發佈驗證 | 待驗證 | 待驗證 |
-| 26.4.1 | NeoForge 26.4.1.5-beta | 25 | 待 CI 建置與 prepare-release 發佈驗證 | 待驗證 | 待驗證 |
+| 26.4.1 | NeoForge 26.4.1.5-beta | 25 | 已納入 1.4.1-beta3；建置與 prepare-release 發佈驗證以本次 release CI 結果為準 | 待驗證 | 待驗證 |
 | 26.4 單一 JAR 成員 | Fabric Loader 0.20.1 + Fabric API 0.169.3+26.4 | 25 | 已通過 CI 建置與 prepare-release 發佈驗證 | 待驗證 | 待驗證 |
-| 26.4.1 單一 JAR 成員 | Fabric Loader 0.20.1 + Fabric API 0.170.1+26.4.1 | 25 | 待 CI 建置與 prepare-release 發佈驗證 | 待驗證 | 待驗證 |
+| 26.4.1 單一 JAR 成員 | Fabric Loader 0.20.1 + Fabric API 0.170.1+26.4.1 | 25 | 已納入 1.4.1-beta3；建置與 prepare-release 發佈驗證以本次 release CI 結果為準 | 待驗證 | 待驗證 |
 
 > 表中有兩類 Fabric 列：單一 JAR 以 Fabric Loader 0.19.3 驗證；1.20.1 與 1.21.11 那兩列是
 > 早期單顆 JAR 在 Loader 0.18.1 上的歷史紀錄。1.4 只發佈 `fabric-all`，它的 `fabric.mod.json`
 > 宣告 `fabricloader >= 0.19.3`，因此 Loader 低於 0.19.3 的執行個體（包括 1.13.2 常用的
-> Legacy Fabric 0.16.10）不會載入任何內嵌實作。Minecraft 26.4 的內嵌成員要求 Fabric Loader ≥ 0.20.1；
+> Legacy Fabric 0.16.10）不會載入任何內嵌實作。Minecraft 26.4 與 26.4.1 的內嵌成員均要求 Fabric Loader ≥ 0.20.1；
 > 外層的 0.19.3 下限只覆蓋較舊成員。
 
 正式版以 54 個共用同一翻譯核心的發行目標 JAR 為輸入，並整理為 37 個可直接安裝的發行 JAR

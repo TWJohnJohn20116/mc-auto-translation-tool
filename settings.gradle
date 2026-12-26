@@ -470,9 +470,9 @@ def fabricVersionBuildScript = { String dir ->
         case "1.21":
             return "platforms/fabric/1.21/version.gradle"
         case "26.x":
-            // 26.4 and its 26.4.1 hotfix need Loom 1.19; the rest of the tree stays on the shared loom_version.
-            return version in ["26.4", "26.4.1"] ?
-                    "platforms/fabric/26.x/version-26.4.gradle" :
+            // 26.4 與 26.4.1 都用 Loom 1.19，各自使用合法的屬性替換版本腳本；其餘沿用共用 loom_version。
+            return version == "26.4" ? "platforms/fabric/26.x/version-26.4.gradle" :
+                    version == "26.4.1" ? "platforms/fabric/26.x/version-26.4.1.gradle" :
                     "platforms/fabric/26.x/version.gradle"
         default:
             return null

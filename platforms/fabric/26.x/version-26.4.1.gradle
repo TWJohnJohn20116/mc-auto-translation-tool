@@ -1,0 +1,12 @@
+plugins {
+    // Minecraft 26.4.1 also uses Loom 1.19. Keep the plugin version as a literal
+    // property replacement: Gradle's plugins DSL cannot call fabricVersionCoordinate() here.
+    id "net.fabricmc.fabric-loom" version "${loom_26_4_1_version}"
+}
+
+// Same coordinates as version.gradle; only the Loom version differs.
+ext.fabricMinecraftVersion = gradle.ext.fabricVersionCoordinate(project, "minecraft", "minecraft", "_version")
+ext.fabricLoaderVersion = gradle.ext.fabricVersionCoordinate(project, "loader", "loader", "_version")
+ext.fabricApiVersion = gradle.ext.fabricVersionCoordinate(project, "fabricApi", "fabric_api", "_version")
+
+apply from: rootProject.file("platforms/fabric/26.x/shared.gradle")

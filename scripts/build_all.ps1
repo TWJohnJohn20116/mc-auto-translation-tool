@@ -4,7 +4,7 @@
 #
 # 目標清單的權威來源是 .github/workflows/prepare-release.yml 的 TARGETS_JSON（54 個發布目標：
 # 52 個一般目標 + 2 個獨立 Forge 舊版）。下面的分組只是把那 54 個目標依 JDK 分群後的結果：
-#   JDK 25 -> 26.x（fabric-26.x bundle + 6 forge + 6 neoforge，共 13 個平台專案）
+#   JDK 25 -> 26.x（fabric-26.x bundle + 7 forge + 7 neoforge，共 15 個平台專案）
 #   JDK 21 -> 其餘 37 個目標：7 個 fabric bundle、11 個 forge 1.21、14 個 neoforge
 #             （1.20.4／1.20.6／1.21 系列），以及 4 個 forge modern 與 neoforge-1.20.1
 #   JDK 8  -> platforms/forge/legacy 的 1.8.9、1.12.2（各自獨立 Gradle 建置，共 2 個）

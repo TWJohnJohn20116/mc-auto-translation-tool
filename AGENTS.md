@@ -158,7 +158,7 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
 - `主要建置` 額外關鍵字：`legacy`（7 個 1.16.5–1.20.1 舊版目標）、`release`（發布資產驗證）。
 - 目標名稱必須與該 workflow 的 matrix 完全一致。名稱打錯時該項目會被略過，而整體仍顯示成功，
   因此一定要用 `gh run view <run-id> --json jobs` 確認 `conclusion` 不是 `skipped`。
-- **`legacy-targets.yml` 已改成動態 matrix**：`plan` 持有 23 個目標的權威清單，依 `targets` 過濾後
+- **`legacy-targets.yml` 已改成動態 matrix**：`plan` 持有 24 個目標的權威清單，依 `targets` 過濾後
   輸出三組 `fromJSON` matrix；沒被要求的分組**整個 job 不會出現**（或顯示 `skipped`），所以
   `--json jobs` 的 `conclusion` 就足以判斷，不必再看 `steps[]`。打錯的目標名稱會在 `plan` 以
   `::error::` 失敗並列出可用目標。**要增刪 legacy 目標，改 `plan` 裡那份 JSON 就好**，三個 job 的
@@ -169,7 +169,7 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
 
 ### 目標名稱
 
-`build.yml` → `platform-build`（18 個，PR 必經）：
+`build.yml` → `platform-build`（19 個，PR 必經）：
 
 `fabric-1.16.x`、`fabric-1.17-1.18.x`、`fabric-1.19.x`、`fabric-1.20.x`、`fabric-1.21.x`、
 `fabric-26.x`、`neoforge-1.20.1`、`forge-1.21.1`、`forge-1.21.7`、
@@ -340,7 +340,7 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
   | `26.1-26.1.2` | 26.1、26.1.1、26.1.2 | 舊 `gui.getChat()`／`gui.screen()` 形式 |
   | `26.2` | 26.2 | 新 `hud.getChat()`／`gui.screen()` 形式 |
   | `26.3` | 26.3 | 與 26.2 相同，但按鍵改用 `InputConstants.Type.KEYBOARD`／`InputConstants.KEY_*`（26.2 是 `Type.KEYSYM`／`GLFW.GLFW_KEY_*`） |
-  | `26.4` | 26.4 | 獨立的 NeoForge entrypoint 層（目前兩個 entrypoint 與 26.3 相同）；差異在重用的 Forge `api/26.4` 調適層、Forge 67.0.0、FML `[10,)` 與 resource pack format 104 |
+  | `26.4` | 26.4、26.4.1 | 兩版共用 NeoForge entrypoint 層 `26.4`（目前兩個 entrypoint 與 26.3 相同）；差異在重用的 Forge `api/26.4` 調適層、FML `[10,)` 與 resource pack format 104。Forge 67.0.0 用於 26.4，Forge 68.0.2 用於 26.4.1 |
 
   metadata 層則只有 4 種（`1.20-1.20.4`、`1.20.6`、`1.21`、`26.x`），差異在 mixin 清單
   （1.20.x 沒有 `InGameHudStatusIndicatorMixin`，26.x 沒有 `ChatHudContextMixin`；`PlayerListHudContextMixin` 已登記）與 `compatibilityLevel`。
@@ -451,7 +451,7 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
   以前七個 job 各貼一份，改一處漏六處；現在各 job 只呼叫這個腳本並傳入自己的引數，
   要調整顯示格式時只改那一個檔案。
 - runner 固定為 `ubuntu-24.04`，不要改回 `ubuntu-latest`：`ubuntu-latest` 將於 2026-10-19 遷移到
-  Ubuntu 26，會讓 23 個建置目標同時面對環境突變。要升級時應一次性改版號並用 CI 驗證。
+  Ubuntu 26，會讓 24 個建置目標同時面對環境突變。要升級時應一次性改版號並用 CI 驗證。
 - 不要為了讓 CI 變綠而刪除測試或放寬驗證；要修的是程式碼。
 - GitHub 運算式**沒有** `replace`、`trim` 這類字串函式；可用的只有 `contains`、`startsWith`、
   `endsWith`、`format`、`join`、`toJSON`、`fromJSON`、`hashFiles` 與狀態函式。需要字串正規化時，
@@ -511,7 +511,7 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
 - **改到非 PR 路徑的程式碼要手動觸發 `legacy-targets.yml` 驗證**：`platforms/forge/shared/legacy-common`
   （Forge 1.8.9／1.12.2）與 `platforms/fabric/shared/{settings/legacy,runtime-legacy}`（Fabric 1.0–1.15）
   只在 `legacy-targets.yml` 編譯，PR 的 `主要建置` 完全看不到它們。改到那些層之後要跑
-  `gh workflow run legacy-targets.yml --ref <branch>` 並確認 23 個目標全綠，否則會等到每週排程
+  `gh workflow run legacy-targets.yml --ref <branch>` 並確認 24 個目標全綠，否則會等到每週排程
   才發現紅燈（2026-10-22 就差點把未編譯過的 `legacy-common` 改動合進 `main`）。
 - **NeoForge 複用 Forge 的層**：`neoforgeForgeLayers`（各版本 `build.gradle`）決定 NeoForge 從哪幾個
   `platforms/forge/<樹>/shared` 層取 Java 原始碼。把某個類別從那些層搬到新的共用層時，**必須同時**
