@@ -10,11 +10,13 @@ from pathlib import Path
 
 from prepare_release_assets import (
     FORGE_FAMILIES,
+    NEOFORGE_FAMILIES,
     PreparationError,
     installable_manifest,
     list_installable,
     prepare_release,
     unmerged_forge_groups,
+    unmerged_neoforge_groups,
 )
 from release_layout import PART_SIZE
 from verify_release_jars import VerificationError, verify_checksums
@@ -67,6 +69,19 @@ versionRange="[{version},{version}.1)"
     })
 
 
+def classic_forge_jar(version: str = "1.12.2", payload: bytes = b"legacy") -> bytes:
+    """舊式 Forge（1.8.9／1.12.2）：只有 mcmod.info，沒有 META-INF/mods.toml。"""
+    metadata = json.dumps([
+        {
+            "modid": "universal_translator",
+            "name": "MC Auto Translation Tool",
+            "version": "test",
+            "mcversion": version,
+        }
+    ])
+    return jar({"mcmod.info": metadata, "example/LegacyClass.class": payload})
+
+
 def neoforge_1201_jar(payload: bytes = b"same") -> bytes:
     metadata = '''modLoader="javafml"
 loaderVersion="[47,)"
@@ -97,6 +112,34 @@ versionRange="[1.20.1,1.20.2)"
     })
 
 
+def neoforge_family_jar(
+    version: str,
+    loader_lower: str = "5",
+    neoforge_range: str = "[21.2.1-beta,21.3.0)",
+    payload: bytes = b"same",
+    extra: str = "",
+) -> bytes:
+    metadata = f'''modLoader="javafml"
+loaderVersion="[{loader_lower},)"
+license="MIT"
+{extra}[[mods]]
+modId="universal_translator"
+[[dependencies.universal_translator]]
+modId="neoforge"
+type="required"
+versionRange="{neoforge_range}"
+[[dependencies.universal_translator]]
+modId="minecraft"
+type="required"
+versionRange="[{version},{version}.1)"
+'''
+    return jar({
+        "META-INF/MANIFEST.MF": "Manifest-Version: 1.0\n",
+        "META-INF/neoforge.mods.toml": metadata,
+        "example/Class.class": payload,
+    })
+
+
 class PrepareReleaseAssetsTest(unittest.TestCase):
     def _fixture(self, release: Path) -> None:
         for version in ("1.16.5", "1.19.2", "1.20.1"):
@@ -108,6 +151,14 @@ class PrepareReleaseAssetsTest(unittest.TestCase):
                 (release / f"MCAutoTranslationTool-1.2.3-mc{version}-forge.jar").write_bytes(
                     forge_jar(version)
                 )
+        for family in NEOFORGE_FAMILIES:
+            for version in family.members:
+                (release / f"MCAutoTranslationTool-1.2.3-mc{version}-neoforge.jar").write_bytes(
+                    neoforge_family_jar(version)
+                )
+        (release / "MCAutoTranslationTool-1.2.3-mc1.12.2-forge.jar").write_bytes(
+            classic_forge_jar("1.12.2")
+        )
         (release / "MCAutoTranslationTool-1.2.3-mc1.20.1-forge.jar").write_bytes(
             forge_jar("1.20.1")
         )
@@ -129,6 +180,12 @@ class PrepareReleaseAssetsTest(unittest.TestCase):
             self.assertIn("MCAutoTranslationTool-1.2.3-mc1.20.1-neoforge.jar", names)
             self.assertIn("MCAutoTranslationTool-1.2.3-mc1.21.9-1.21.11-forge.jar", names)
             self.assertNotIn("MCAutoTranslationTool-1.2.3-mc1.21.5-forge.jar", names)
+            self.assertIn("MCAutoTranslationTool-1.2.3-mc26.4-26.4.1-forge.jar", names)
+            self.assertNotIn("MCAutoTranslationTool-1.2.3-mc26.4.1-forge.jar", names)
+            self.assertIn("MCAutoTranslationTool-1.2.3-mc1.12.2-forge.jar", names)
+            self.assertIn("MCAutoTranslationTool-1.2.3-mc1.21.2-1.21.5-neoforge.jar", names)
+            self.assertIn("MCAutoTranslationTool-1.2.3-mc26.4-26.4.1-neoforge.jar", names)
+            self.assertNotIn("MCAutoTranslationTool-1.2.3-mc1.21.4-neoforge.jar", names)
 
             with zipfile.ZipFile(root / "assets/MCAutoTranslationTool-1.2.3-fabric-all.jar") as archive:
                 metadata = json.loads(archive.read("fabric.mod.json"))
@@ -210,6 +267,65 @@ class PrepareReleaseAssetsTest(unittest.TestCase):
             broken = release / "MCAutoTranslationTool-1.2.3-mc1.21.5-forge.jar"
             broken.write_bytes(forge_jar("1.21.5", b"different"))
             with self.assertRaisesRegex(PreparationError, "not byte-compatible"):
+                prepare_release(release, root / "assets", "1.2.3")
+
+    def test_neoforge_family_rewrites_loader_and_dependency_ranges(self) -> None:
+        loader_versions = {"1.21.2": "5", "1.21.3": "5", "1.21.4": "6", "1.21.5": "7"}
+        neoforge_ranges = {
+            "1.21.2": "[21.2.1-beta,21.3.0)",
+            "1.21.3": "[21.3.97,21.4.0)",
+            "1.21.4": "[21.4.157,21.5.0)",
+            "1.21.5": "[21.5.98,21.6.0)",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            release = root / "release"
+            release.mkdir()
+            self._fixture(release)
+            for version, loader_lower in loader_versions.items():
+                (release / f"MCAutoTranslationTool-1.2.3-mc{version}-neoforge.jar").write_bytes(
+                    neoforge_family_jar(version, loader_lower, neoforge_ranges[version])
+                )
+            prepare_release(release, root / "assets", "1.2.3")
+            with zipfile.ZipFile(
+                root / "assets/MCAutoTranslationTool-1.2.3-mc1.21.2-1.21.5-neoforge.jar"
+            ) as archive:
+                metadata = archive.read("META-INF/neoforge.mods.toml").decode()
+                self.assertEqual(b"same", archive.read("example/Class.class"))
+            # FML 下限取各成員 [N,) 的聯集（等價於最小 N）；neoforge 相依範圍則是四段原始範圍的聯集。
+            self.assertIn('loaderVersion="[5,)"', metadata)
+            self.assertIn(
+                'versionRange="[21.2.1-beta,21.3.0),[21.3.97,21.4.0),'
+                '[21.4.157,21.5.0),[21.5.98,21.6.0)"',
+                metadata,
+            )
+            self.assertIn(
+                'versionRange="[1.21.2,1.21.2],[1.21.3,1.21.3],'
+                '[1.21.4,1.21.4],[1.21.5,1.21.5]"',
+                metadata,
+            )
+            self.assertNotIn("1.21.6", metadata)
+
+    def test_rejects_neoforge_family_with_different_payloads(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            release = root / "release"
+            release.mkdir()
+            self._fixture(release)
+            broken = release / "MCAutoTranslationTool-1.2.3-mc1.21.4-neoforge.jar"
+            broken.write_bytes(neoforge_family_jar("1.21.4", payload=b"different"))
+            with self.assertRaisesRegex(PreparationError, "not byte-compatible"):
+                prepare_release(release, root / "assets", "1.2.3")
+
+    def test_rejects_neoforge_metadata_drift_outside_version_ranges(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            release = root / "release"
+            release.mkdir()
+            self._fixture(release)
+            drifted = release / "MCAutoTranslationTool-1.2.3-mc1.21.4-neoforge.jar"
+            drifted.write_bytes(neoforge_family_jar("1.21.4", extra="# unexpected difference\n"))
+            with self.assertRaisesRegex(PreparationError, "metadata differs outside version ranges"):
                 prepare_release(release, root / "assets", "1.2.3")
 
     def test_rejects_release_filename_with_wrong_version(self) -> None:
@@ -337,6 +453,71 @@ class PrepareReleaseAssetsTest(unittest.TestCase):
             )
             for family in FORGE_FAMILIES
             for member in family.members
+        }
+        self.assertEqual([], unmerged_forge_groups(jars, "1.2.3"))
+
+    def test_neoforge_family_ranges_list_only_implemented_versions(self) -> None:
+        grouped = set()
+        for family in NEOFORGE_FAMILIES:
+            declared = family.minecraft_version_range
+            self.assertEqual(len(family.members), declared.count("["), declared)
+            for member in family.members:
+                self.assertIn(f"[{member},{member}]", declared)
+                grouped.add(member)
+        # 22 個 NeoForge 版本中，17 個有相同 payload 可合併；其餘 5 個保持獨立一顆。
+        self.assertEqual(
+            {
+                "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4", "1.21.5",
+                "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11",
+                "26.1", "26.1.1", "26.1.2", "26.4", "26.4.1",
+            },
+            grouped,
+        )
+        for standalone in ("1.20.1", "1.20.4", "1.20.6", "26.2", "26.3"):
+            self.assertNotIn(standalone, grouped)
+
+    def test_reports_identical_neoforge_payloads_outside_declared_families(self) -> None:
+        jars = {
+            "MCAutoTranslationTool-1.2.3-mc1.20.4-neoforge.jar": (
+                Path("a"),
+                neoforge_family_jar("1.20.4", payload=b"shared"),
+            ),
+            "MCAutoTranslationTool-1.2.3-mc1.20.6-neoforge.jar": (
+                Path("b"),
+                neoforge_family_jar("1.20.6", payload=b"shared"),
+            ),
+            "MCAutoTranslationTool-1.2.3-mc26.2-neoforge.jar": (
+                Path("c"),
+                neoforge_family_jar("26.2", payload=b"distinct"),
+            ),
+        }
+        self.assertEqual(
+            [("1.20.4", "1.20.6")], unmerged_neoforge_groups(jars, "1.2.3")
+        )
+
+    def test_declared_neoforge_families_are_not_reported_as_unmerged(self) -> None:
+        jars = {
+            f"MCAutoTranslationTool-1.2.3-mc{member}-neoforge.jar": (
+                Path(member),
+                neoforge_family_jar(member),
+            )
+            for family in NEOFORGE_FAMILIES
+            for member in family.members
+        }
+        self.assertEqual([], unmerged_neoforge_groups(jars, "1.2.3"))
+
+    def test_unmerged_forge_scan_tolerates_classic_forge_without_mods_toml(self) -> None:
+        # 真實 downloads 含 1.8.9／1.12.2 的舊式 Forge（只有 mcmod.info）。未宣告家族的掃描
+        # 必須略過缺少的 mods.toml，而不是讓整個發布準備以「forge JAR has no loader metadata」失敗。
+        jars = {
+            "MCAutoTranslationTool-1.2.3-mc1.12.2-forge.jar": (
+                Path("legacy"),
+                classic_forge_jar("1.12.2"),
+            ),
+            "MCAutoTranslationTool-1.2.3-mc1.19.2-forge.jar": (
+                Path("modern"),
+                forge_jar("1.19.2"),
+            ),
         }
         self.assertEqual([], unmerged_forge_groups(jars, "1.2.3"))
 

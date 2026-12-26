@@ -123,8 +123,20 @@ def _class_major_for_minecraft(minecraft: str) -> int | None:
     """
     # Aggregate labels first: they are checked before any prefix rule can claim them, because a
     # prefix rule would otherwise answer for a range (`26.x` is not `26.2`).
-    if "x" in minecraft or "-" in minecraft:
+    if "x" in minecraft:
         return None
+    # 合併家族（`1.21.2-1.21.5`、`26.4-26.4.1`）是一顆真的含類別的 JAR，不能像 `26.x`
+    # 這種只裝嵌套 JAR 的聚合包一樣跳過。取兩端成員中較高的上限：合併 payload 必須來自其中一個
+    # 成員，不得超過該家族任何成員允許的 class 版本；`1.20.4-1.20.6` 這種跨 Java 界限的範圍
+    # 會得到較高的 65，仍然擋得住超過 Java 21 的位元碼。
+    if "-" in minecraft:
+        bounds = minecraft.split("-")
+        if len(bounds) != 2 or not all(bounds):
+            raise VerificationError(f"invalid Minecraft family label: {minecraft}")
+        majors = [_class_major_for_minecraft(bound) for bound in bounds]
+        if any(major is None for major in majors):
+            raise VerificationError(f"cannot derive a class-version rule for family {minecraft}")
+        return max(majors)
     if minecraft in _CLASS_MAJORS:
         return _CLASS_MAJORS[minecraft]
     if minecraft.startswith(("1.13", "1.14", "1.15")):

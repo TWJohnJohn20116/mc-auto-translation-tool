@@ -25,9 +25,9 @@ pnpm test
 类型剥离；低于该版本会在 import 阶段直接失败，而不是把全部测试 skip 掉后回传成功。
 
 `rendered-html.test.mjs` 还会把页面渲染出的下载档名与根 `README.md`、三份 `docs/*/README.md`
-逐一比对（同一批 37 个档名被手抄了五份，原本没有任何关卡），权威则是
+逐一比对（同一批 25 个档名被手抄了五份，原本没有任何关卡），权威则是
 `downloads/<releaseVersion>/release-assets.txt`：那份清单由 `scripts/prepare_release_assets.py`
-与 37 颗可安装 JAR 同一批产生（`prepare-release.yml` 把它写进 `downloads/<版本>/` 并随 PR 提交），
+与 25 颗可安装 JAR 同一批产生（`prepare-release.yml` 把它写进 `downloads/<版本>/` 并随 PR 提交），
 测试在它存在时以它为准再比一次。只有 `downloads/<releaseVersion>` 这个目录本身还不存在
 （版本号 bump 后、`prepare-release` 还没跑）时才略过；目录在、清单不在一律算失败——
 清单是「文件 ↔ 真实资产」比对的唯一凭据。
@@ -36,7 +36,7 @@ pnpm test
 （`26.x` 的版本目录直接挂在 bundle 根）。改发布目标、家族档名或新增 Fabric 版本时，
 这五份文件与 `page.tsx` 必须一起改，否则网站检查会红。
 
-同一支测试还有七条关卡，都用来接住「照著文件做会失败」的漂移：把「37 个可直接安装的 JAR」
+同一支测试还有七条关卡，都用来接住「照著文件做会失败」的漂移：把「25 个可直接安装的 JAR」
 绑回页面渲染出的 `.jar` 连结数（13 份文件用四种措辞手抄，先前只守 `page.tsx` 的一种）；把文件里
 反引号内的仓库路径逐一比对实际目录（`legacy/` → `platforms/forge/legacy/`、版本专案 → `versions/`
 这类目录重构之后最容易漏）；把产物档名、`downloads/<版本>` 与 `--version` 的版本号绑回
@@ -46,9 +46,10 @@ pnpm test
 资产档名 `MCAutoTranslationTool-<版本>-<目标>.jar` 的版本段必须是 `mod_version`，或用
 `<mod_version>` 占位符（写少了版本段，读者会去找一个不存在的档案）；三份 `USER_GUIDE.md` 的
 Forge 家族列要逐版本对上 `platforms/forge/{1.21,26.x}/versions/<版本>/build.gradle` 的
-`ext.forgeVersion`；`page.tsx` 的「NeoForge N 个版本各一颗」绑回 `prepare-release.yml` 的
-neoforge 目标数，`CHANGELOG.md` 的第一段标题必须是 `## <mod_version> - `（发布派送拿它当 release
-notes，漏写会在合并之后才失败）。
+`ext.forgeVersion`；`page.tsx` 的「NeoForge 共 N 顆兼容族群 JAR」绑回
+`downloads/<releaseVersion>/release-assets.txt` 的 NeoForge 可安装 JAR 数（同时保留 22 个
+NeoForge 建置目标与版本目录的交叉比对），`CHANGELOG.md` 的第一段标题必须是 `## <mod_version> - `
+（发布派送拿它当 release notes，漏写会在合并之后才失败）。
 
 这些关卡只在 website job 里跑，而它由 `git diff` 决定是否启动：只有 `website/`、`README.md`、
 `docs/` 有变动才跑（`build.yml`），push `main` 时一律跑。所以**反方向没有守**——
