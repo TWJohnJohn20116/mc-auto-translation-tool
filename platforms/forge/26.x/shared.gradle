@@ -58,7 +58,7 @@ sourceSets {
             // api/26.4 carries adapted copies of the screen base, the sign-edit mixin and
             // RenderedTextBridge, so the common/rendered originals are left out here (a
             // sourceSet-wide exclude would also drop the api/26.4 copies: same file names).
-            java.source fileTree(dir: new File(sharedRoot, "common/src/main/java"),
+            java.srcDir fileTree(dir: new File(sharedRoot, "common/src/main/java"),
                     excludes: ["**/UniversalTranslatorConfigScreenBase.java",
                                "**/mixin/SignEditScreenMixin.java",
                                "**/mixin/TextFieldWidgetMixin.java"])

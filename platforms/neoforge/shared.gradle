@@ -287,7 +287,7 @@ sourceSets {
             if (project.ext.neoforgeMinecraftVersion == "26.4" && layer.name == "common") {
                 // Same 26.4 API changes as the Forge tree: api/26.4 carries adapted copies of
                 // the screen base and sign-edit mixin, so leave the common originals out.
-                java.source fileTree(dir: new File(layer, "src/main/java"),
+                java.srcDir fileTree(dir: new File(layer, "src/main/java"),
                         excludes: ["**/UniversalTranslatorConfigScreenBase.java",
                                    "**/mixin/SignEditScreenMixin.java",
                                "**/mixin/TextFieldWidgetMixin.java"])
