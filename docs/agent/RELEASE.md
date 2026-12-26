@@ -41,9 +41,15 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
    `scripts/release_layout.py`（分片門檻與後綴公式的唯一實作，改壞它會讓已提交的分片對不上）、
    `scripts/ci/read-mod-version.sh`（版本號白名單是這支 workflow 的入口邏輯）、
    `publish-release.yml` 自己。
-5. workflow 會驗證 54 顆 JAR 與 checksum、縮減成 **37 顆可直接安裝 JAR**（加 `SHA256SUMS.txt` 共
-   38 個資產），再建立或更新 `v<mod_version>` Release；版本號含 `-` 者視為 prerelease。
-   NeoForge **不做**版本範圍合併（同一顆 JAR 塞多個同 `modId` 實作會載入失敗），每個版本各一顆。
+5. workflow 會驗證 54 顆 JAR 與 checksum、縮減成 **25 顆可直接安裝 JAR**（加 `SHA256SUMS.txt` 共
+   26 個資產），再建立或更新 `v<mod_version>` Release；版本號含 `-` 者視為 prerelease。
+   Fabric 以 `fabric-all` 嵌套 53 個精確實作；Forge／NeoForge 只在排除載入器 metadata 後 payload
+   逐 entry 相同、其餘 metadata 逐字一致時，才由 `scripts/prepare_release_assets.py` 的
+   `FORGE_FAMILIES`／`NEOFORGE_FAMILIES` 合併成族群 JAR：Minecraft 範圍是各成員精確 restriction
+   的聯集，NeoForge 的 `neoforge` 相依範圍取各成員原始範圍的聯集、`loaderVersion` 取最小下限。
+   不可把多套同 `modId` 實作塞進同一個 JAR，也不可合併 payload 不同或 API 不相容的版本。目前是
+   1 顆 Fabric + 13 顆 Forge + 11 顆 NeoForge = 25 顆；新增或調整家族時同步更新這裡、家族宣告、
+   `downloads/<version>/release-assets.txt` 與文件。
    **注意**：`publish-release.yml` 沒有手寫的目標清單——`expected` 由
    `downloads/<version>/SHA256SUMS.txt` 逐行推導，數量檢查是兩條自我一致關係
    （`assets == jars + 1`、`checksum_lines == jars`）。所以「要發布什麼」完全由 `downloads/` 決定：
@@ -55,7 +61,8 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
    `website/app/page.tsx` 也要一起更新：`releaseVersion`、`metadata.title`／`description`、按鈕文字，
    以及文案裡的 **JAR 數量**與**覆蓋範圍**（1.3.11 的說明寫著「不含 1.16.0–1.16.4」，1.4 的 Fabric
    1.16 bundle 已涵蓋那 5 個版本）。這些**大多已由 `website/tests/rendered-html.test.mjs` 守住**：
-   37／54／53／22（可安裝、建置目標、Fabric 實作、NeoForge 版本）、9 處 Fabric 版本清單、23 份文件的反引號路徑與版本號、
+   25／54／53／22（可安裝、建置目標、Fabric 實作、NeoForge 建置版本；NeoForge 另有 11 顆可安裝 JAR，
+   網站卡片數以此為準，不再等於 22 個建置目標）、9 處 Fabric 版本清單、23 份文件的反引號路徑與版本號、
    `downloads/<版本>/release-assets.txt`、Forge 家族的 loader 版本、`CHANGELOG.md` 的本版區段——
    逐條清單見 `website/README.md` 的「驗證」一節，這裡不抄第二份。仍靠人工的只有措辭本身
    （例如「不含 1.16.0–1.16.4」這種歷史敘述）。漏掉的後果：PR 動到 `website/`、`README.md`、`docs/`

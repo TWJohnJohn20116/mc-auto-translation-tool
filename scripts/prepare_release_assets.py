@@ -40,29 +40,34 @@ class PreparationError(RuntimeError):
     pass
 
 
-#: 可安裝資產清單的檔名。網站測試以 `downloads/<版本>/release-assets.txt` 為 37 個可安裝檔名的權威。
+#: 可安裝資產清單的檔名。網站測試以 `downloads/<版本>/release-assets.txt` 為 25 個可安裝檔名的權威。
 MANIFEST_NAME = "release-assets.txt"
 
 
 def installable_manifest(names) -> str:
     """`release-assets.txt` 的內容：可安裝檔名排序後一行一個。
 
-    37 個「可直接安裝」的檔名包含發布階段合併出來的（四個 Forge 家族 + fabric-all）與其餘未合併的目標；
-    這份清單是「文件 ↔ 真實資產」比對的唯一真憑實據；沒有它，四邊一起漂移也照樣全綠。
+    25 個「可直接安裝」的檔名包含發布階段合併出來的（fabric-all、五個 Forge 家族、六個 NeoForge 家族）
+    與其餘未合併的目標；這份清單是「文件 ↔ 真實資產」比對的唯一真憑實據；沒有它，四邊一起漂移也照樣全綠。
     """
     return "".join(f"{name}\n" for name in sorted(names))
 
 
 @dataclass(frozen=True)
-class ForgeFamily:
-    """一個合併後的 Forge 家族：成員各一顆 JAR，共用同一份 payload。
+class ReleaseFamily:
+    """一個發布階段合併的家族：成員各一顆原始 JAR，共用同一份 payload。
 
     `members` 同時是「這個家族真的有實作的 Minecraft 版本」——`prepare_release` 要求每個成員
-    都提供一顆 JAR，缺一個就失敗。因此宣告給 Forge 的依賴範圍直接由它推導（見
+    都提供一顆 JAR，缺一個就失敗。因此宣告給 Minecraft 的依賴範圍直接由它推導（見
     `minecraft_version_range`），不再另存一份手寫的 `versionRange` 字串：那第二份真相就是
     「宣告放行、實際沒有實作」的來源。
+
+    `loader` 決定要讀寫哪一種 metadata：Forge 只改 Minecraft 範圍，沿用最低成員的
+    `loaderVersion` 與開放上界的 `forge` 相依範圍；NeoForge 的 `neoforge` 相依範圍有上界，
+    必須改成所有成員原始範圍的聯集，否則合併後在較新的成員版本上會被自己的 metadata 擋下。
     """
 
+    loader: str
     members: tuple[str, ...]
     output_range: str
 
@@ -71,7 +76,7 @@ class ForgeFamily:
         """只宣告真正有實作的版本：每個版本一個精確 restriction 的聯集。
 
         為什麼不用連續區間（原本的 `[1.21,1.21.6)`）：`platforms/forge/1.21/versions/` 沒有
-        1.21.2 的目錄，那個版本也沒有 JAR。連續區間會讓 1.21.2 通過 Forge 的依賴檢查，
+        1.21.2 的目錄，那個版本也沒有 JAR。連續區間會讓 1.21.2 通過依賴檢查，
         玩家裝上去之後才在載入 mixin／位元組碼時失敗——錯誤被延後到最難診斷的地方。
         聯集語法（逗號分隔多個 restriction）是 Maven `VersionRange` 的標準寫法，
         驗證端 `verify_release_jars.py` 會逐段要求「上下界都在」，所以不會退化成無界宣告。
@@ -84,13 +89,33 @@ def _minecraft_dependency_range(versions: tuple[str, ...]) -> str:
     return ",".join(f"[{version},{version}]" for version in ordered)
 
 
+LOADER_LABELS = {"forge": "Forge", "neoforge": "NeoForge"}
+
 FORGE_FAMILIES = (
     # 檔名（output_range）沿用歷史標籤，因為它已經是已發布資產的名稱；依賴範圍則逐版本列出。
-    ForgeFamily(("1.21", "1.21.1", "1.21.3", "1.21.4", "1.21.5"), "1.21-1.21.5"),
-    ForgeFamily(("1.21.6", "1.21.7", "1.21.8"), "1.21.6-1.21.8"),
-    ForgeFamily(("1.21.9", "1.21.10", "1.21.11"), "1.21.9-1.21.11"),
-    ForgeFamily(("26.1", "26.1.1", "26.1.2"), "26.1-26.1.2"),
+    ReleaseFamily("forge", ("1.21", "1.21.1", "1.21.3", "1.21.4", "1.21.5"), "1.21-1.21.5"),
+    ReleaseFamily("forge", ("1.21.6", "1.21.7", "1.21.8"), "1.21.6-1.21.8"),
+    ReleaseFamily("forge", ("1.21.9", "1.21.10", "1.21.11"), "1.21.9-1.21.11"),
+    ReleaseFamily("forge", ("26.1", "26.1.1", "26.1.2"), "26.1-26.1.2"),
+    # 26.4.1 是 26.4 的熱修復，payload 相同；兩版共用一顆，依賴範圍仍精確列出兩個版本。
+    ReleaseFamily("forge", ("26.4", "26.4.1"), "26.4-26.4.1"),
 )
+
+# NeoForge 只在排除 metadata 後 payload 逐 entry 相同時才合併；以下每組都是這樣驗出來的。
+# 1.20.1、1.20.4、1.20.6、26.2、26.3 的位元組不同（或 API 層不同），保持各自一顆。
+NEOFORGE_FAMILIES = (
+    ReleaseFamily("neoforge", ("1.21", "1.21.1"), "1.21-1.21.1"),
+    ReleaseFamily("neoforge", ("1.21.2", "1.21.3", "1.21.4", "1.21.5"), "1.21.2-1.21.5"),
+    ReleaseFamily("neoforge", ("1.21.6", "1.21.7", "1.21.8"), "1.21.6-1.21.8"),
+    ReleaseFamily("neoforge", ("1.21.9", "1.21.10", "1.21.11"), "1.21.9-1.21.11"),
+    ReleaseFamily("neoforge", ("26.1", "26.1.1", "26.1.2"), "26.1-26.1.2"),
+    ReleaseFamily("neoforge", ("26.4", "26.4.1"), "26.4-26.4.1"),
+)
+
+FAMILIES_BY_LOADER = {
+    "forge": FORGE_FAMILIES,
+    "neoforge": NEOFORGE_FAMILIES,
+}
 
 
 def _split_parts(jar: Path) -> list[Path]:
@@ -273,9 +298,11 @@ def _build_fabric_all(version: str, implementations: dict[str, bytes]) -> bytes:
     return output.getvalue()
 
 
-def _forge_version_from_name(name: str, release_version: str) -> str | None:
+def _loader_version_from_name(
+    name: str, release_version: str, loader: str
+) -> str | None:
     prefix = f"MCAutoTranslationTool-{release_version}-mc"
-    suffix = "-forge.jar"
+    suffix = f"-{loader}.jar"
     if name.startswith(prefix) and name.endswith(suffix):
         return name[len(prefix) : -len(suffix)]
     return None
@@ -291,52 +318,189 @@ def _archive_files(data: bytes, exclude: set[str] | None = None) -> dict[str, by
         }
 
 
-def _build_forge_family(
+#: NeoForge 1.20.2／1.20.4 的 FML 仍讀 mods.toml，較新的版本讀 neoforge.mods.toml；先找到的那一份
+#: 就是這個成員的載入器 metadata。Forge 只有 mods.toml。
+METADATA_PATHS = {
+    "forge": ("META-INF/mods.toml",),
+    "neoforge": ("META-INF/neoforge.mods.toml", "META-INF/mods.toml"),
+}
+
+
+def _metadata_path(data: bytes, loader: str) -> str:
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        names = set(archive.namelist())
+    for candidate in METADATA_PATHS[loader]:
+        if candidate in names:
+            return candidate
+    raise PreparationError(f"{loader} JAR has no loader metadata")
+
+
+def _dependency_range(metadata: str, mod_id: str, label: str) -> str:
+    match = re.search(
+        r'\[\[dependencies\.universal_translator]](?:(?!\[\[).)*?'
+        r'modId="' + re.escape(mod_id) + r'"(?:(?!\[\[).)*?versionRange="([^"]+)"',
+        metadata,
+        re.DOTALL,
+    )
+    if match is None:
+        raise PreparationError(f"missing {mod_id} dependency in {label}")
+    return match.group(1)
+
+
+def _replace_dependency_range(
+    metadata: str, mod_id: str, new_range: str, label: str
+) -> str:
+    dependency = re.compile(
+        r'(\[\[dependencies\.universal_translator]](?:(?!\[\[).)*?'
+        r'modId="' + re.escape(mod_id) + r'"(?:(?!\[\[).)*?versionRange=")([^"]+)(")',
+        re.DOTALL,
+    )
+    metadata, count = dependency.subn(
+        lambda match: match.group(1) + new_range + match.group(3),
+        metadata,
+        count=1,
+    )
+    if count != 1:
+        raise PreparationError(f"missing {mod_id} dependency in {label}")
+    return metadata
+
+
+def _normalized_loader_metadata(metadata: str, loader: str) -> str:
+    """把家族允許不同的版本欄位換成佔位符，其餘欄位必須逐字相同。
+
+    只比對 payload 不夠：若某個成員的 metadata 還改了別的欄位（例如 description 或 mixin 清單），
+    取第一位成員的內容會靜默丟掉那項差異。這裡要求 loaderVersion、載入器相依範圍與 Minecraft
+    範圍以外的正文完全一致；只有真的被合併器改寫的欄位才允許不同。
+    """
+    normalized, count = re.subn(
+        r'^(loaderVersion=")[^"]+(")',
+        lambda match: match.group(1) + "<loaderVersion>" + match.group(2),
+        metadata,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    if count != 1:
+        raise PreparationError(f"missing loaderVersion in {loader} metadata")
+    dependent = "forge" if loader == "forge" else "neoforge"
+    for mod_id in ("minecraft", dependent):
+        normalized = _replace_dependency_range(
+            normalized, mod_id, f"<{mod_id}>", f"{loader} metadata"
+        )
+    return normalized
+
+
+def _build_family(
     release_version: str,
-    family: ForgeFamily,
+    family: ReleaseFamily,
     members: list[tuple[str, bytes]],
 ) -> tuple[str, bytes]:
-    payloads = [
-        _archive_files(data, {"META-INF/mods.toml"}) for _, data in members
-    ]
+    """把 payload 相同的成員合成一顆，並改寫宣告範圍。
+
+    Forge 的 forge 相依範圍本來就是開放上界（[最低版本,)），所以沿用最低成員的
+    loaderVersion 與 forge 範圍，只改 Minecraft 範圍（沿用既有已發布家族的做法）。
+    NeoForge 的 neoforge 相依範圍有上界，例如 1.21 的 [21.0.167,21.1.0) 不接受 1.21.1 的
+    21.1.248；因此這裡把每個成員的原始 neoforge 範圍串成 Maven restriction 聯集，讓每個成員
+    原本允許的 NeoForge 版本仍然被允許，也不放行任何一個成員原本不接受的版本。
+    loaderVersion 是各成員的 [N,) 下限，聯集等於 [min(N),)；這是 FML 實際能載入所有成員的範圍。
+    """
+    label = f"{LOADER_LABELS[family.loader]} family {family.output_range}"
+    metadata_paths = [_metadata_path(data, family.loader) for _, data in members]
+    if len(set(metadata_paths)) != 1:
+        raise PreparationError(
+            f"{label} mixes loader metadata files: {sorted(set(metadata_paths))}"
+        )
+    metadata_path = metadata_paths[0]
+    payloads = [_archive_files(data, {metadata_path}) for _, data in members]
     if any(payload != payloads[0] for payload in payloads[1:]):
         changed = sorted(
             name
             for name in set().union(*(payload.keys() for payload in payloads))
             if len({payload.get(name) for payload in payloads}) > 1
         )
-        raise PreparationError(
-            f"Forge family {family.output_range} is not byte-compatible: {changed}"
-        )
+        raise PreparationError(f"{label} is not byte-compatible: {changed}")
 
-    representative = members[0][1]
-    with zipfile.ZipFile(io.BytesIO(representative)) as source:
-        metadata = source.read("META-INF/mods.toml").decode("utf-8")
-        dependency = re.compile(
-            r'(\[\[dependencies\.universal_translator]](?:(?!\[\[).)*?'
-            r'modId="minecraft"(?:(?!\[\[).)*?versionRange=")([^"]+)(")',
-            re.DOTALL,
+    metadatas: list[str] = []
+    for _, data in members:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            metadatas.append(archive.read(metadata_path).decode("utf-8"))
+    normalized = [_normalized_loader_metadata(text, family.loader) for text in metadatas]
+    if any(text != normalized[0] for text in normalized[1:]):
+        raise PreparationError(f"{label} metadata differs outside version ranges")
+
+    metadata = metadatas[0]
+    if family.loader == "forge":
+        metadata = _replace_dependency_range(
+            metadata, "minecraft", family.minecraft_version_range, label
         )
-        metadata, count = dependency.subn(
-            lambda match: match.group(1) + family.minecraft_version_range + match.group(3),
+    else:
+        loader_lower_bounds: list[int] = []
+        for text in metadatas:
+            match = re.search(r'^loaderVersion="([^"]+)"', text, re.MULTILINE)
+            bound = re.fullmatch(r"\[(\d+),\)", match.group(1)) if match else None
+            if bound is None:
+                raise PreparationError(f"{label} has an unsupported loaderVersion")
+            loader_lower_bounds.append(int(bound.group(1)))
+        merged_loader_version = f"[{min(loader_lower_bounds)},)"
+        metadata, count = re.subn(
+            r'^(loaderVersion=")[^"]+(")',
+            lambda match: match.group(1) + merged_loader_version + match.group(2),
             metadata,
             count=1,
+            flags=re.MULTILINE,
         )
         if count != 1:
-            raise PreparationError(f"missing Minecraft dependency in Forge {family.output_range}")
-        output = io.BytesIO()
+            raise PreparationError(f"missing loaderVersion in {label}")
+        neoforge_ranges: list[str] = []
+        for text in metadatas:
+            dependency_range = _dependency_range(text, "neoforge", label)
+            if dependency_range not in neoforge_ranges:
+                neoforge_ranges.append(dependency_range)
+        metadata = _replace_dependency_range(
+            metadata, "neoforge", ",".join(neoforge_ranges), label
+        )
+        metadata = _replace_dependency_range(
+            metadata, "minecraft", family.minecraft_version_range, label
+        )
+
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(members[0][1])) as source:
         with zipfile.ZipFile(output, "w") as target:
             for name in source.namelist():
                 data = (
                     metadata.encode("utf-8")
-                    if name == "META-INF/mods.toml"
+                    if name == metadata_path
                     else source.read(name)
                 )
                 _zip_entry(target, name, data)
     name = (
-        f"MCAutoTranslationTool-{release_version}-mc{family.output_range}-forge.jar"
+        f"MCAutoTranslationTool-{release_version}-mc{family.output_range}-"
+        f"{family.loader}.jar"
     )
     return name, output.getvalue()
+
+
+def _unmerged_groups(
+    jars: dict[str, tuple[Path, bytes]],
+    release_version: str,
+    loader: str,
+    families: tuple[ReleaseFamily, ...],
+) -> list[tuple[str, ...]]:
+    declared = {member for family in families for member in family.members}
+    payloads: dict[str, bytes] = {}
+    for name, (_, data) in jars.items():
+        version = _loader_version_from_name(name, release_version, loader)
+        if version is None or version in declared:
+            continue
+        entries = _archive_files(data, {_metadata_path(data, loader)})
+        payloads[version] = repr(sorted(entries.items())).encode("utf-8")
+    grouped: dict[bytes, list[str]] = {}
+    for version, digest in payloads.items():
+        grouped.setdefault(digest, []).append(version)
+    return [
+        tuple(sorted(group, key=_version_key))
+        for group in grouped.values()
+        if len(group) > 1
+    ]
 
 
 def unmerged_forge_groups(
@@ -344,26 +508,18 @@ def unmerged_forge_groups(
 ) -> list[tuple[str, ...]]:
     """Report Forge versions with identical payloads that no family merges together.
 
-    Byte-identical payloads are the precondition `_build_forge_family` enforces, so any
+    Byte-identical payloads are the precondition `_build_family` enforces, so any
     such group outside `FORGE_FAMILIES` is a release JAR that could have been merged and
     was not. Declared families are excluded because they are already collapsed.
     """
-    declared = {member for family in FORGE_FAMILIES for member in family.members}
-    payloads: dict[str, bytes] = {}
-    for name, (_, data) in jars.items():
-        forge_version = _forge_version_from_name(name, release_version)
-        if forge_version is None or forge_version in declared:
-            continue
-        entries = _archive_files(data, {"META-INF/mods.toml"})
-        payloads[forge_version] = repr(sorted(entries.items())).encode("utf-8")
-    grouped: dict[bytes, list[str]] = {}
-    for forge_version, digest in payloads.items():
-        grouped.setdefault(digest, []).append(forge_version)
-    return [
-        tuple(sorted(group, key=_version_key))
-        for group in grouped.values()
-        if len(group) > 1
-    ]
+    return _unmerged_groups(jars, release_version, "forge", FORGE_FAMILIES)
+
+
+def unmerged_neoforge_groups(
+    jars: dict[str, tuple[Path, bytes]], release_version: str
+) -> list[tuple[str, ...]]:
+    """Report NeoForge versions with identical payloads outside `NEOFORGE_FAMILIES`."""
+    return _unmerged_groups(jars, release_version, "neoforge", NEOFORGE_FAMILIES)
 
 
 def _logical_jar_names(release_dir: Path) -> list[str]:
@@ -386,34 +542,35 @@ def _logical_jar_names(release_dir: Path) -> list[str]:
     return sorted(names)
 
 
-def _forge_names_by_version(names, version: str) -> dict[str, str]:
-    """Forge 版本 → 檔名。兩個檔名指向同一個 Minecraft 版本是顯性錯誤。
+def _names_by_version(names, version: str, loader: str) -> dict[str, str]:
+    """載入器版本 → 檔名。兩個檔名指向同一個 Minecraft 版本是顯性錯誤。
 
     `prepare_release` 與 `--manifest-only` 都經過這裡：先前只有前者驗，於是清單會被一份比生產端
     寬的判定寫出來（`setdefault` 靜默取第一個檔名），而生產端對同一份佈局 raise 整個版本。
     """
-    forge_names: dict[str, str] = {}
+    names_by_version: dict[str, str] = {}
     for name in names:
-        forge_version = _forge_version_from_name(name, version)
-        if not forge_version:
+        item_version = _loader_version_from_name(name, version, loader)
+        if not item_version:
             continue
-        if forge_version in forge_names:
+        if item_version in names_by_version:
             raise PreparationError(
-                f"duplicate Forge JAR for {forge_version}: "
-                f"{forge_names[forge_version]} and {name}"
+                f"duplicate {LOADER_LABELS[loader]} JAR for {item_version}: "
+                f"{names_by_version[item_version]} and {name}"
             )
-        forge_names[forge_version] = name
-    return forge_names
+        names_by_version[item_version] = name
+    return names_by_version
 
 
 def installable_names(names, version: str) -> list[str]:
     """`downloads/<version>` 的邏輯檔名 → 可安裝檔名，不建置也不解壓任何 JAR。
 
-    `prepare-release.yml` 只需要那 37 個檔名，先前卻為它把整支腳本跑了一遍：54 顆 JAR 被完整
+    `prepare-release.yml` 只需要那 25 個檔名，先前卻為它把整支腳本跑了一遍：54 顆 JAR 被完整
     解壓、`fabric-all.jar` 被重建，那份產物立刻被丟掉，同一個版本隨後又在 `build.yml` 與
-    `publish-release.yml` 各重建一次。檔名只取決於 ``downloads/<version>`` 的檔名與
-    `FORGE_FAMILIES`，所以用檔名推導出與 `prepare_release` 相同的一組「可安裝」名稱——
-    `prepare_release` 的輸出名稱也由這個函式決定，兩條入口只剩一份實作。
+    `publish-release.yml` 各重建一次。檔名只取決於 `downloads/<version>` 的檔名與
+    `FAMILIES_BY_LOADER`（`FORGE_FAMILIES` 加 `NEOFORGE_FAMILIES`），所以用檔名推導出與
+    `prepare_release` 相同的一組「可安裝」名稱——`prepare_release` 的輸出名稱也由這個函式決定，
+    兩條入口只剩一份實作。
     """
     expected_prefix = f"MCAutoTranslationTool-{version}-"
     mismatched = sorted(name for name in names if not name.startswith(expected_prefix))
@@ -427,17 +584,19 @@ def installable_names(names, version: str) -> list[str]:
         raise PreparationError("release contains no Fabric implementations")
     consumed = set(fabric)
     generated = [f"MCAutoTranslationTool-{version}-fabric-all.jar"]
-    forge_names = _forge_names_by_version(names, version)
-    for family in FORGE_FAMILIES:
-        missing = [item for item in family.members if item not in forge_names]
-        if missing:
-            raise PreparationError(
-                f"Forge family {family.output_range} is missing: {', '.join(missing)}"
+    for loader, families in FAMILIES_BY_LOADER.items():
+        names_by_version = _names_by_version(names, version, loader)
+        for family in families:
+            missing = [item for item in family.members if item not in names_by_version]
+            if missing:
+                raise PreparationError(
+                    f"{LOADER_LABELS[loader]} family {family.output_range} is missing: "
+                    + ", ".join(missing)
+                )
+            consumed.update(names_by_version[item] for item in family.members)
+            generated.append(
+                f"MCAutoTranslationTool-{version}-mc{family.output_range}-{loader}.jar"
             )
-        consumed.update(forge_names[item] for item in family.members)
-        generated.append(
-            f"MCAutoTranslationTool-{version}-mc{family.output_range}-forge.jar"
-        )
     return generated + [name for name in names if name not in consumed]
 
 
@@ -511,34 +670,36 @@ def prepare_release(
         )
     fabric, _ = _fabric_implementations(jars)
 
-    for group in unmerged_forge_groups(jars, version):
-        print(
-            "NOTE: Forge "
-            + ", ".join(group)
-            + " have identical payloads and could share one JAR",
-            file=sys.stderr,
-        )
-
-    # 同名覆蓋會讓「這一版的 Forge JAR 是哪一顆」取決於迭代序；規則在 `_forge_names_by_version`
-    # 一處（`--manifest-only` 走同一條），兩個檔名指向同一個 Minecraft 版本一律 raise。
-    forge_by_version: dict[str, tuple[str, bytes]] = {
-        forge_version: (name, jars[name][1])
-        for forge_version, name in _forge_names_by_version(list(jars), version).items()
-    }
+    for loader, families in FAMILIES_BY_LOADER.items():
+        for group in _unmerged_groups(jars, version, loader, families):
+            print(
+                f"NOTE: {LOADER_LABELS[loader]} "
+                + ", ".join(group)
+                + " have identical payloads and could share one JAR",
+                file=sys.stderr,
+            )
 
     generated: dict[str, bytes] = {
         f"MCAutoTranslationTool-{version}-fabric-all.jar": _build_fabric_all(version, fabric)
     }
 
-    for family in FORGE_FAMILIES:
-        missing = [item for item in family.members if item not in forge_by_version]
-        if missing:
-            raise PreparationError(
-                f"Forge family {family.output_range} is missing: {', '.join(missing)}"
-            )
-        members = [forge_by_version[item] for item in family.members]
-        family_name, family_data = _build_forge_family(version, family, members)
-        generated[family_name] = family_data
+    for loader, families in FAMILIES_BY_LOADER.items():
+        # 同名覆蓋會讓「這一版的 JAR 是哪一顆」取決於迭代序；規則在 `_names_by_version`
+        # 一處（`--manifest-only` 走同一條），兩個檔名指向同一個 Minecraft 版本一律 raise。
+        by_version: dict[str, tuple[str, bytes]] = {
+            item_version: (name, jars[name][1])
+            for item_version, name in _names_by_version(list(jars), version, loader).items()
+        }
+        for family in families:
+            missing = [item for item in family.members if item not in by_version]
+            if missing:
+                raise PreparationError(
+                    f"{LOADER_LABELS[loader]} family {family.output_range} is missing: "
+                    + ", ".join(missing)
+                )
+            members = [by_version[item] for item in family.members]
+            family_name, family_data = _build_family(version, family, members)
+            generated[family_name] = family_data
 
     # 哪些檔名會變成資產只由 `installable_names` 決定（與 `--manifest-only` 同一份實作）；
     # 這裡只負責把「不是生成物」的那些換成原始位元組。
@@ -563,7 +724,7 @@ def prepare_release(
         encoding="ascii",
         newline="\n",
     )
-    # 37 個「可直接安裝」的檔名包含發布階段合併出來的（四個 Forge 家族 + fabric-all）與其餘未合併的目標；
+    # 25 個「可直接安裝」的檔名包含發布階段合併出來的（fabric-all、五個 Forge 家族、六個 NeoForge 家族）與其餘未合併的目標；
     # 四份 README 與官網依賴這份由同一批產物推導的清單，讓文件與網站測試有一個真的產生者：
     # 沒有這份檔案時，任何「文件 ↔ 真實資產」的比對都只是文件自我一致。
     manifest = output_dir / MANIFEST_NAME

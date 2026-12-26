@@ -1518,7 +1518,7 @@ tasks.register("testJarVerifier", Exec) {
 
 tasks.register("testReleaseAssetPreparer", Exec) {
     group = "verification"
-    description = "Tests compatible Forge-family and all-version Fabric JAR preparation."
+    description = "Tests compatible Forge/NeoForge-family and all-version Fabric JAR preparation."
     inputs.files(
             file("scripts/prepare_release_assets.py"),
             file("scripts/release_layout.py"),

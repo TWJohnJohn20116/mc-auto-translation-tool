@@ -344,7 +344,7 @@ The `./gradlew check` task that every pull request runs does **not** validate re
 it back into `check` would lock the version bump to the required check (C2-163). Release assets are
 validated by three tasks: `./gradlew verifyReleaseJars` checks any built JAR (ZIP/metadata/Mixin/
 refmap/version selection), `./gradlew verifyPreparedReleaseAssets` checks the 54 JARs of
-`downloads/<version>` plus the 37 reduced installable ones, and `./gradlew verifyPublishedRelease`
+`downloads/<version>` plus the 25 reduced installable ones, and `./gradlew verifyPublishedRelease`
 aggregates both and is invoked explicitly by `prepare-release.yml` and by the `release-assets` job of
 `build.yml` (that job skips the step entirely when `downloads/<mod_version>` is absent).
 
@@ -363,11 +363,13 @@ Fabric and Forge `build` tasks run the same verifier against their generated rel
 
 Validation and reduction are two separate steps: validation only confirms the artifacts are
 structurally sound, reduction changes how many artifacts exist. The publish workflow reduces the 54
-release build artifacts to 37 directly installable JARs. It
-flattens all 53 Fabric implementations into one Loader-selected bundle, broadens four Forge
-families after confirming compatible payloads, and keeps Forge/NeoForge 1.20.1 as separately
-verified loader-specific JARs. Different APIs remain separate. Reproduce and validate
-the publish set with:
+release build artifacts to 25 directly installable JARs. It
+flattens all 53 Fabric implementations into one Loader-selected bundle, merges five Forge families
+(including 26.4–26.4.1) and six NeoForge families only when member payloads are byte-identical entry
+by entry after excluding metadata, and writes the union of exact member restrictions into the
+metadata (NeoForge also unions the members' original `neoforge` dependency ranges). Forge/NeoForge
+1.20.1 and the other versions with distinct bytes remain separate, loader-specific JARs. Different
+APIs remain separate. Reproduce and validate the publish set with:
 
 ```bash
 python3 scripts/prepare_release_assets.py \
@@ -384,7 +386,7 @@ claims that contradict the published artifacts:
 
 | Kind | Contents | Published with a release |
 | --- | --- | --- |
-| Release target (54) | Fabric 1.13–26.4.1 (continuous), Forge 1.8.9 / 1.12.2 / 1.16.5 / 1.18.2 / 1.19.2 / 1.20.1 / 1.21, 1.21.1, 1.21.3–1.21.11 / 26.1–26.4.1 (gap versions are rejected by `mods.toml`), NeoForge 1.20.1, 1.20.4, 1.20.6, 1.21, 1.21.1–1.21.11, 26.1–26.4.1 (one JAR each; 1.20.2, 1.20.3, and 1.20.5 have no target) | Yes, reduced to 37 installable JARs |
+| Release target (54) | Fabric 1.13–26.4.1 (continuous), Forge 1.8.9 / 1.12.2 / 1.16.5 / 1.18.2 / 1.19.2 / 1.20.1 / 1.21, 1.21.1, 1.21.3–1.21.11 / 26.1–26.4.1 (gap versions are rejected by `mods.toml`), NeoForge 1.20.1, 1.20.4, 1.20.6, 1.21, 1.21.1–1.21.11, 26.1–26.4.1 (22 versions; 1.20.2, 1.20.3, and 1.20.5 have no target) | Yes, reduced to 25 installable JARs |
 | Source-only bundle (2) | `fabric-1.0-1.8.x` (26 of 1.3.1–1.8.8) and `fabric-1.8-1.12.x` (1.8.9–1.12.2, 15 versions) | No, built only by `legacy-targets.yml` and never present in `downloads/<version>/` |
 
 So `fabric-all` carries the 53 exact implementations for 1.13–26.4.1 only; 1.3.1–1.12.2 players have to

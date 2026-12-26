@@ -413,11 +413,14 @@ const IMPLEMENTATION_CLAIMS = [
   /(\d+)\s+個精確實作/,
 ];
 
-// 「NeoForge N 个版本各一颗」是同一頁的第三個頭條數字，也是 31 = 1(fabric-all) + 11(forge) + 19(neoforge)
-// 的那個分解項：48／51／31 都有守，這個沒有——補上一個 NeoForge 版本時同一頁會自相矛盾。
+// 「NeoForge 共 N 顆兼容族群 JAR」是同一頁的第三個頭條數字：NeoForge 建置目標仍是 22 個
+// （prepare-release.yml），但發布階段會把 payload 相同的版本合併，可安裝 JAR 才是 N。
+// N 由 downloads/<releaseVersion>/release-assets.txt 推導，不再拿建置目標數當成卡片數。
 const NEOFORGE_COUNT_CLAIMS = [
-  /(\d+)\s+个版本各一颗/,
-  /(\d+)\s+個版本各一顆/,
+  /NeoForge 共 (\d+) 颗/g,
+  /NeoForge 共 (\d+) 顆/g,
+  /共 (\d+) 颗[^。\n]*?覆盖 22 个版本/g,
+  /共 (\d+) 顆[^。\n]*?涵蓋 22 個版本/g,
 ];
 
 const COVERAGE_DOCS = [
@@ -533,21 +536,38 @@ test("keeps the headline coverage numbers in sync with their producers", async (
     [],
     `platforms/neoforge 有 versions/ 目錄、但 TARGETS_JSON 沒有目標的版本：${neoforgeMissingTargets.join("、")}`,
   );
+  const pageReleaseVersion = pageSource.match(/const releaseVersion = "([^"]+)"/)?.[1];
+  assert.ok(pageReleaseVersion, "app/page.tsx 找不到 releaseVersion");
+  const releaseManifest = await readFile(
+    new URL(`../../downloads/${pageReleaseVersion}/release-assets.txt`, import.meta.url),
+    "utf8",
+  );
+  const installableNeoForge = releaseManifest
+    .split(/\r?\n/)
+    .filter((name) => name.endsWith("-neoforge.jar")).length;
+  assert.ok(installableNeoForge > 0, "release-assets.txt 沒有任何 NeoForge 可安裝 JAR");
+  assert.ok(
+    neoforgeTargets >= installableNeoForge,
+    `NeoForge 建置目標 ${neoforgeTargets} 少於可安裝 JAR ${installableNeoForge}`,
+  );
   const neoforgeCards = (pageSource.match(/releaseFile\("[^"]*-neoforge"\)/g) ?? []).length;
   assert.equal(
     neoforgeCards,
-    neoforgeTargets,
-    `app/page.tsx 渲染 ${neoforgeCards} 張 NeoForge 下載卡，但 prepare-release.yml 有 ${neoforgeTargets} 個 neoforge 目標`,
+    installableNeoForge,
+    `app/page.tsx 渲染 ${neoforgeCards} 張 NeoForge 下載卡，但 downloads/${pageReleaseVersion}/release-assets.txt 有 ${installableNeoForge} 個可安裝 NeoForge JAR`,
   );
+  let neoforgeClaims = 0;
   for (const pattern of NEOFORGE_COUNT_CLAIMS) {
     for (const [matched, digits] of pageSource.matchAll(new RegExp(pattern.source, "g"))) {
+      neoforgeClaims += 1;
       assert.equal(
         Number(digits),
-        neoforgeTargets,
-        `app/page.tsx：「${matched}」寫 ${digits}，但 prepare-release.yml 有 ${neoforgeTargets} 個 neoforge 目標`,
+        installableNeoForge,
+        `app/page.tsx：「${matched}」寫 ${digits}，但 downloads/${pageReleaseVersion}/release-assets.txt 有 ${installableNeoForge} 個可安裝 NeoForge JAR`,
       );
     }
   }
+  assert.ok(neoforgeClaims > 0, "app/page.tsx 沒有寫 NeoForge 可安裝 JAR 數量（例如「NeoForge 共 11 顆兼容族群 JAR」）");
 
   const problems = [];
   for (const relative of COVERAGE_DOCS) {
@@ -699,10 +719,6 @@ const DOC_STALE_VERSION_OPTION = /--version\s+\d+\.\d+(?:\.\d+)?/g;
 // 逐字如此），而上面那條只認小寫的 `mc-auto-translation-tool-*` bundle 範例：31 個真實檔名一個都不會
 // 命中，於是「文件裡的產物檔名必須是現行版本」實際只守了一種從未上過 Release 的寫法。
 const DOC_ASSET_REFERENCE = /MCAutoTranslationTool-[A-Za-z0-9.<>*_-]+\.jar/g;
-// NeoForge 沒有家族合併，任何「a–b」範圍都會被讀成「每一版都有」，補不上的缺口必須明寫。CHANGELOG 與
-// 三語 BUILDING 的權威段落用同一條判準，抽成常數才不會一邊改了、另一邊把舊寫法留著。
-const NEOFORGE_RANGE_CLAIM = /NeoForge\s+\d+\.\d+(?:\.\d+)?\s*[–—-]\s*\d+\.\d+(?:\.\d+)?/;
-
 test("keeps the version numbers hard-coded in the docs equal to gradle.properties", async () => {
   const properties = await readFile(new URL("../../gradle.properties", import.meta.url), "utf8");
   const modVersion = properties.match(/^mod_version=(.+)$/m)?.[1]?.trim();
@@ -763,20 +779,14 @@ test("keeps the version numbers hard-coded in the docs equal to gradle.propertie
     `CHANGELOG.md 最上方的版本區段標題是「${newestVersionSection}」，不是「## ${modVersion} - <日期>」`,
   );
   // 標題以外的內容沒有任何關卡（`DOC_FILES` 不含這份檔案），而 release notes 逐字取自本版區段。
-  // NeoForge 沒有家族合併，任何「a–b」範圍都會被讀成「每一版都有」，補不上的缺口必須明寫。
+  // NeoForge 現在也有發布階段合併的家族 JAR；可安裝清單由 NEOFORGE_FAMILIES 與
+  // downloads/<version>/release-assets.txt 決定，本版區段可以如實描述這些範圍。
   const versionSection = changelog
     .split(/^## /m)
     .find((section) => section.startsWith(`${modVersion} - `));
   assert.ok(versionSection, `CHANGELOG.md 找不到 ${modVersion} 的版本區段`);
-  const notesBody = versionSection;
-  assert.doesNotMatch(
-    notesBody,
-    NEOFORGE_RANGE_CLAIM,
-    "CHANGELOG 的本版區段不得用範圍描述 NeoForge（它不是家族合併，範圍會被讀成每版都有）；請逐版列出或明確寫出缺口",
-  );
   // 三語 BUILDING 的「發布目標」表格被指定為 CHANGELOG／README 的引用來源（「引用这一节，不要另写一份数字」），
-  // 只掃 CHANGELOG 等於守了副本、沒守正本：那張表曾經留著舊的範圍寫法而 CHANGELOG 已經逐版列出。
-  // 錨點抓不到同樣算失敗，否則表格改版後這條守衛會靜默失效。
+  // 錨點抓不到算失敗，否則表格改版後這條守衛會靜默失效。
   // 目標數不是常數：由 prepare-release.yml 的 TARGETS_JSON 決定，錨點跟著算。
   const prepareWorkflowForAnchors = await readFile(
     new URL("../../.github/workflows/prepare-release.yml", import.meta.url),
@@ -793,11 +803,6 @@ test("keeps the version numbers hard-coded in the docs equal to gradle.propertie
       .split("\n")
       .find((line) => line.includes(anchor));
     assert.ok(releaseRow, `${relative} 找不到「${anchor}」那一行：發布目標表格的錨點失效了`);
-    assert.doesNotMatch(
-      releaseRow,
-      NEOFORGE_RANGE_CLAIM,
-      `${relative} 的發布目標表格不得用範圍描述 NeoForge（它不是家族合併，範圍會被讀成每版都有）；請逐版列出或明確寫出缺口`,
-    );
   }
 });
 
@@ -966,9 +971,10 @@ const FORGE_FAMILY_GUIDES = [
   "../../docs/Zh-tw/USER_GUIDE.md",
   "../../docs/en/USER_GUIDE.md",
 ];
-// 26.2、26.3、26.4 各自有單列（`Forge 65.1.1`／`66.1.0`／`67.0.0`），不採 `版本＝Forge 版本` 的家族對照格式；
-// 下面的斷言仍逐列比對 `| <版本> | Forge <版本> |`，不是略過檢查。
-const FORGE_FAMILY_STANDALONE = new Set(["26.2", "26.3", "26.4", "26.4.1"]);
+// 26.2、26.3 各自有單列（`Forge 65.1.1`／`66.1.0`），不採 `版本＝Forge 版本` 的家族對照格式；
+// 26.4 與 26.4.1 已合併為一族，三語 USER_GUIDE 以「26.4＝67.0.0、26.4.1＝68.0.2」逐版列出，
+// 下面的斷言仍逐版本比對，不是略過檢查。
+const FORGE_FAMILY_STANDALONE = new Set(["26.2", "26.3"]);
 
 test("keeps the documented Forge loader versions equal to each version's build.gradle", async () => {
   const expected = new Map();

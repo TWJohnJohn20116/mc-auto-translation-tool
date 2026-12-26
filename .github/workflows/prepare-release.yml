@@ -401,10 +401,10 @@ jobs:
         run: |
           set -euo pipefail
           # downloads/<版本>/release-assets.txt 是四份 README 與官網唯一的「真實檔名」權威：
-          # 37 個可安裝檔名只有 prepare_release_assets.py 推得出來（fabric-all 加四個 Forge
-          # 家族合併），而 downloads/ 只由這支 workflow 提交，所以在這裡用同一支腳本、只留清單。
+          # 25 個可安裝檔名只有 prepare_release_assets.py 推得出來（fabric-all 加五個 Forge
+          # 家族、六個 NeoForge 家族），而 downloads/ 只由這支 workflow 提交，所以在這裡用同一支腳本、只留清單。
           # 少了這一步，網站測試裡「有 manifest 就以它為權威」的分支永遠走不到。
-          # --manifest-only 只讀檔名（外加 FORGE_FAMILIES）就推出同一份清單；先前是整支腳本跑一遍，
+          # --manifest-only 只讀檔名（外加 FORGE_FAMILIES／NEOFORGE_FAMILIES）就推出同一份清單；先前是整支腳本跑一遍，
           # 於是 54 顆 JAR 在這裡被完整解壓、fabric-all.jar 被重建，而那份產物立刻被丟掉，
           # 同一個版本隨後又在 build.yml 與 publish-release.yml 各重建一次。
           python3 scripts/prepare_release_assets.py \

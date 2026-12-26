@@ -472,6 +472,29 @@ versionRange="[1.20.1,1.20.2)"
         for minecraft in ("1.16.x", "1.17-1.18.x", "1.19.x", "1.20.x", "26.x"):
             self.assertIsNone(_class_major_for_minecraft(minecraft), minecraft)
 
+    def test_merged_family_labels_are_gated_by_their_members(self) -> None:
+        # Forge 與 NeoForge 的合併 JAR 是真的含類別的檔案；連字號範圍標籤不得再被當成 x bundle 跳過。
+        self.assertEqual(65, _class_major_for_minecraft("1.21-1.21.5"))
+        self.assertEqual(65, _class_major_for_minecraft("1.21.2-1.21.5"))
+        self.assertEqual(65, _class_major_for_minecraft("1.21.6-1.21.8"))
+        self.assertEqual(65, _class_major_for_minecraft("1.21.9-1.21.11"))
+        self.assertEqual(69, _class_major_for_minecraft("26.1-26.1.2"))
+        self.assertEqual(69, _class_major_for_minecraft("26.4-26.4.1"))
+        self.assertEqual(
+            65,
+            _expected_class_major(
+                "MCAutoTranslationTool-1.4.1-beta3-mc1.21.2-1.21.5-neoforge.jar"
+            ),
+        )
+        self.assertEqual(
+            69,
+            _expected_class_major(
+                "MCAutoTranslationTool-1.4.1-beta3-mc26.4-26.4.1-forge.jar"
+            ),
+        )
+        with self.assertRaisesRegex(VerificationError, "invalid Minecraft family label"):
+            _class_major_for_minecraft("1.21.2-1.21.3-1.21.5")
+
     def test_one_point_twenty_six_may_not_exceed_release_21(self) -> None:
         # 1.20.5/1.20.6 moved to release 21 on every loader, so their ceiling is 65 rather than 61.
         self.assertEqual(65, _class_major_for_minecraft("1.20.6"))

@@ -2,14 +2,15 @@
 
 ## 待發布
 
-- **README 视觉与导览重整**：新增原创像素方块主视觉，重排四个语系 README 的功能、快速开始、下载选择、隐私与验证信息；加入加载器快速选择、快捷键表与 GitHub 提示框，并依实际发布状态标明 `v1.4.1-beta3` 为预发布版。保留全部 37 个下载链接、Fabric 版本清单、既有覆盖率措辞与文件同步规则。
+- **README 视觉与导览重整**：新增原创像素方块主视觉，重排四个语系 README 的功能、快速开始、下载选择、隐私与验证信息；加入加载器快速选择、快捷键表与 GitHub 提示框，并依实际发布状态标明 `v1.4.1-beta3` 为预发布版。保留全部既有下载入口、Fabric 版本清单、既有覆盖率措辞与文件同步规则（下载清单随后由 #220 合并为 25 颗）。
 - **CI 動態矩陣與受影響目標偵測**：#221 的 `build.yml` 改由 `plan` 呼叫 `scripts/ci/affected-targets.py`，依 PR 變更路徑只開受影響的 `platform-build`／`legacy-build` 目標；文件、網站與下載類 PR 不再空轉建置 job，`workflow_dispatch` 指定 `targets` 只建點名目標，push `main` 與未指定 targets 的手動觸發維持全量。共用層、跨載入器重用（Forge 1.21／modern、NeoForge）與 Fabric 1.20／1.21 共用層一律保守擴大建置。空矩陣以哨兵與 job 層級 count gate 處理，`CI 總結` 只在 plan 明確回報 count=0 時接受 skipped；建置 job checkout 排除 `downloads/`，`release-assets` 保留，website 改淺抓取。同步 AGENTS.md、CI.md、scripts/README.md 與交叉比對測試。
 - **Forge 26.2／26.3 API 层共用**：将两版完全相同的 9 个 API 文件收敛到 `platforms/forge/26.x/shared/api/26.2-26.3`，版本层各自只保留按键常数不同的 `UniversalTranslatorForgeClient.java`；Forge `sourceLayers` 改为按顺序挂载共用层与版本 override，NeoForge 26.2／26.3 的 `neoforgeForgeLayers` 同步声明。`validateDualLayerApiParity` 改为比较各版本实际挂载的有效来源并挡下重复，`validateNeoForgeModuleCoordinates` 改为比对完整层顺序；共用层惯例已补进 `docs/agent/CONVENTIONS.md`、共用层 README 与三语架构文档。四颗 CI 产物 JAR（Forge／NeoForge 26.2、26.3）与抽取前逐字节相同，安装方式与文件命名不变。
 - **代理规则文件瘦身**：把 `AGENTS.md` 的 CI、发布、平台与测试细则拆到 `docs/agent/CI.md`、`docs/agent/RELEASE.md`、`docs/agent/CONVENTIONS.md`，主档只保留每次自动载入的硬规则与必读索引；规则原文与约束不变。
+- **縮減發布 JAR 數量（#220）**：發布階段新增 NeoForge 族群合併（`NEOFORGE_FAMILIES`），並補上 Forge `26.4–26.4.1`。只有排除 `neoforge.mods.toml` 後 payload 逐 entry 相同、且其餘 metadata 逐字一致的成員才合併；Minecraft 範圍寫成各成員精確 restriction 的聯集，`neoforge` 相依範圍寫成各成員原始範圍的聯集，`loaderVersion` 取最小下限，任何非成員版本仍被依賴檢查拒絕。NeoForge 由 22 顆減為 11 顆、Forge 由 14 顆減為 13 顆，發布 JAR 由 37 顆減為 **25 顆**（加 `SHA256SUMS.txt` 共 26 個資產）；54 個建置目標與支援版本不變。同步更新 `downloads/1.4.1-beta3/release-assets.txt`、四份 README、三語 USER_GUIDE／BUILDING／COMPATIBILITY、網站下載卡與測試、`publish-release.yml` 下載導引、`prepare-release.yml` 註解，以及 `verify_release_jars.py` 對合併家族標籤的 class 版本閘門。合併家族由 CI 發布資產驗證；實機啟動與伺服器內回歸仍依相容性矩陣逐項標示，未驗證者維持待驗證。
 
 ## 1.4.1-beta3 - 2026-12-26
 
-**1.4.1-beta3 新增 Minecraft 26.4.1 的 Fabric／Forge／NeoForge 支援，並以新的發布版本產生完整資產。** 發布清單擴為 **54 個建置目標**（52 個一般目標 + 2 個獨立 Forge 舊版），整理為 **37 個可直接安裝 JAR**（加上 `SHA256SUMS.txt` 共 **38 個 Release 資產**）；`fabric-all` 內含 **53 個精確實作**，NeoForge 共 **22 個版本**各一顆獨立 JAR。本版為測試版（prerelease）。
+**1.4.1-beta3 新增 Minecraft 26.4.1 的 Fabric／Forge／NeoForge 支援，並以新的發布版本產生完整資產。** 發布清單為 **54 個建置目標**（52 個一般目標 + 2 個獨立 Forge 舊版），發布階段將 payload 相同的版本合併後整理為 **25 個可直接安裝 JAR**（加上 `SHA256SUMS.txt` 共 **26 個 Release 資產**）；`fabric-all` 內含 **53 個精確實作**，Forge 為 13 顆、NeoForge 把 22 個版本整理為 11 顆族群 JAR（#220）。本版為測試版（prerelease）。
 
 ### 新增：Minecraft 26.4.1
 
@@ -19,7 +20,7 @@
 
 ### 發布與驗證
 
-- **完整重新打包**：`prepare-release.yml` 的 `TARGETS_JSON` 增為 54 筆，包含 `mc26.4.1-forge` 與 `mc26.4.1-neoforge`；可安裝 JAR 增為 37 顆，加上 `SHA256SUMS.txt` 共 38 個 Release 資產。四份 README、三語指南與網站下載連結統一指向 `v1.4.1-beta3`，不再以已發布的 beta2 承載新增資產。
+- **完整重新打包**：`prepare-release.yml` 的 `TARGETS_JSON` 為 54 筆，包含 `mc26.4.1-forge` 與 `mc26.4.1-neoforge`；發布階段依相容 payload 合併後為 25 顆可安裝 JAR（Forge 13、NeoForge 11、Fabric 1），加上 `SHA256SUMS.txt` 共 26 個 Release 資產。四份 README、三語指南與網站下載連結統一指向 `v1.4.1-beta3`，不再以已發布的 beta2 承載新增資產。
 - **驗證邊界**：核心、網站、三載入器建置與 `prepare-release` 的 54 目標發布驗證由本次 release 流程的 CI 結果確認；遊戲內人工回歸仍依相容性矩陣逐項記錄，建置或發布驗證完成不等於人工回歸已通過。
 - **網站工具鏈**：網站開發與建置環境要求 Node.js ≥ 22.19.0（`pnpm@11.16.0`），與更新後鎖定依賴的 `engines` 下限一致。
 

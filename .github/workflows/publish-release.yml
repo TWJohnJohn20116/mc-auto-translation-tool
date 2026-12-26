@@ -233,7 +233,8 @@ jobs:
                   label = target[2:-len("-forge")]
                   return "forge", label, "-" in label
               if target.startswith("mc") and target.endswith("-neoforge"):
-                  return "neoforge", target[2:-len("-neoforge")], False
+                  label = target[2:-len("-neoforge")]
+                  return "neoforge", label, "-" in label
               return "other", target, False
 
           def sort_key(label):
@@ -283,7 +284,7 @@ jobs:
 
           for key, heading, note in [
               ("forge", "Forge", "族群共用檔的檔名區間是歷史標籤，**不代表區間內每個小版本都支援**（例如 `1.21-1.21.5` 不含 `1.21.2`），請確認你的確切版本有支援再下載。"),
-              ("neoforge", "NeoForge（每個版本獨立一顆）", ""),
+              ("neoforge", "NeoForge", "族群共用檔只在各成員 payload 逐 entry 相同時合併；`neoforge.mods.toml` 以精確版本 restriction 聯集與各成員原始 `neoforge` 相依範圍宣告，請確認你的確切版本有支援再下載。"),
           ]:
               if groups[key]:
                   lines += [f"## {heading}", "", "| Minecraft 版本標示 | 下載連結 |", "| --- | --- |"]
@@ -382,7 +383,7 @@ jobs:
           set -euo pipefail
           mapfile -t assets < <(find "$ASSET_DIR" -maxdepth 1 -type f \( -name '*.jar' -o -name 'SHA256SUMS.txt' \) -print | sort)
           # 可安裝 JAR 數不再寫死（31／32 是第三份真相）：它由 prepare_release_assets.py 的
-          # FORGE_FAMILIES 與 -fabric-all 推出，任何家族增減成員都會讓常數失效，而錯誤訊息只會說
+          # FAMILIES_BY_LOADER（FORGE_FAMILIES、NEOFORGE_FAMILIES）與 -fabric-all 推出，任何家族增減成員都會讓常數失效，而錯誤訊息只會說
           # 「預期 31 顆」，維護者得自己反推。改成檢查兩個自我一致的關係：assets == jars + 1（
           # SHA256SUMS.txt），且 SHA256SUMS.txt 的行數 == jars。
           installed_jars="$(find "$ASSET_DIR" -maxdepth 1 -type f -name '*.jar' -print | wc -l)"

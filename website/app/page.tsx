@@ -13,7 +13,7 @@ const fabricImplementations = 53;
 export const metadata: Metadata = {
   title: `MC 自动翻译工具｜${releaseVersion} 正式版`,
   description:
-    `MC 自动翻译工具 ${releaseVersion} 正式版，下载按 Fabric／Forge／NeoForge 分组；Fabric 单一 JAR 内含 ${fabricImplementations} 个精确版本实现（1.13–1.13.2、1.14–1.15.2、1.16–1.16.5、1.17–1.18.2、1.19–1.19.4、1.20–1.20.6、1.21–1.21.11、26.1–26.4.1），要求 Fabric Loader 0.19.3 或更新；Forge 覆盖 1.8.9、1.12.2、1.16.5、1.18.2、1.19.2、1.20.1、1.21／1.21.1／1.21.3–1.21.5、1.21.6–1.21.8、1.21.9–1.21.11、26.1–26.1.2、26.2、26.3、26.4、26.4.1；NeoForge 为 22 个版本各一颗独立 JAR（1.20.1、1.20.4、1.20.6、1.21–1.21.11、26.1–26.1.2、26.2、26.3、26.4、26.4.1），没有 1.20.2、1.20.3 与 1.20.5。1.3.1–1.12.2 的 Fabric／Ornithe 目标未随本版发布：1.3.1–1.8.8 共 26 个版本、1.8.9–1.12.2 共 15 个版本可自源码构建。`,
+    `MC 自动翻译工具 ${releaseVersion} 正式版，下载按 Fabric／Forge／NeoForge 分组；Fabric 单一 JAR 内含 ${fabricImplementations} 个精确版本实现（1.13–1.13.2、1.14–1.15.2、1.16–1.16.5、1.17–1.18.2、1.19–1.19.4、1.20–1.20.6、1.21–1.21.11、26.1–26.4.1），要求 Fabric Loader 0.19.3 或更新；Forge 覆盖 1.8.9、1.12.2、1.16.5、1.18.2、1.19.2、1.20.1、1.21／1.21.1／1.21.3–1.21.5、1.21.6–1.21.8、1.21.9–1.21.11、26.1–26.1.2、26.2、26.3、26.4–26.4.1；NeoForge 共 11 颗兼容族群 JAR，覆盖 22 个版本（1.20.1、1.20.4、1.20.6、26.2、26.3 各自独立，其余版本在 payload 逐 entry 相同时合并为 1.21–1.21.1、1.21.2–1.21.5、1.21.6–1.21.8、1.21.9–1.21.11、26.1–26.1.2、26.4–26.4.1），没有 1.20.2、1.20.3 与 1.20.5。1.3.1–1.12.2 的 Fabric／Ornithe 目标未随本版发布：1.3.1–1.8.8 共 26 个版本、1.8.9–1.12.2 共 15 个版本可自源码构建。`,
 };
 
 const features = [
@@ -47,10 +47,10 @@ const versions = [
   ["1.20.1", "Fabric / Forge / NeoForge", "正式版已发布", "ready"],
   ["1.21–1.21.11", "Fabric 单一 JAR", "正式版已发布", "ready"],
   ["1.21、1.21.1、1.21.3–1.21.5 / 1.21.6–1.21.8 / 1.21.9–1.21.11", "Forge 兼容族群 JAR（1.21.2 无实现）", "正式版已发布", "ready"],
-  ["1.20.1、1.20.4、1.20.6、1.21–1.21.11、26.1–26.1.2、26.2、26.3", "NeoForge 每版本独立 JAR（无 1.20.2／1.20.3／1.20.5）", "正式版已发布", "ready"],
+  ["1.20.1、1.20.4、1.20.6、1.21–1.21.11、26.1–26.1.2、26.2、26.3", "NeoForge 兼容族群／独立 JAR（无 1.20.2／1.20.3／1.20.5）", "正式版已发布", "ready"],
   ["26.1–26.1.2、26.2、26.3", "Fabric 单一 JAR / Forge（26.1–26.1.2 为族群，26.2、26.3 各自独立）", "正式版已发布", "ready"],
-  ["26.4", "Fabric 单一 JAR / Forge 67.0.0 / NeoForge 26.4.0.2-beta", "正式版已发布", "ready"],
-  ["26.4.1", "Fabric 单一 JAR / Forge 68.0.2 / NeoForge 26.4.1.5-beta", "正式版已发布", "ready"],
+  ["26.4", "Fabric 单一 JAR / Forge 兼容族群 26.4–26.4.1（Forge 67.0.0）/ NeoForge 兼容族群 26.4–26.4.1（26.4.0.2-beta）", "正式版已发布", "ready"],
+  ["26.4.1", "Fabric 单一 JAR / Forge 兼容族群 26.4–26.4.1（Forge 68.0.2）/ NeoForge 兼容族群 26.4–26.4.1（26.4.1.5-beta）", "正式版已发布", "ready"],
 ];
 
 const githubDownloadBase =
@@ -77,7 +77,7 @@ const downloadGroups = [
   },
   {
     title: "Forge",
-    note: "只在已验证兼容的相邻版本间共用 JAR。族群 JAR 的 mods.toml 用逗号分隔的精确 restriction 联集宣告（例如 [1.21,1.21],[1.21.1,1.21.1],[1.21.3,1.21.3]），只列真正有实现的版本：1.21.2 不在其中，Forge 会直接以依赖错误拒绝加载，而不是放行后缺失实现。",
+    note: "只在已验证兼容、payload 逐 entry 相同的相邻版本间共用 JAR。族群 JAR 的 mods.toml 用逗号分隔的精确 restriction 联集宣告（例如 [1.21,1.21],[1.21.1,1.21.1],[1.21.3,1.21.3]），只列真正有实现的版本：1.21.2 不在其中，Forge 会直接以依赖错误拒绝加载，而不是放行后缺失实现。26.4 与 26.4.1 的 payload 相同，同样共用一颗。",
     featured: false,
     items: [
       { version: "1.8.9", loader: "Forge", java: "Java 8", file: releaseFile("1.8.9-forge") },
@@ -99,37 +99,25 @@ const downloadGroups = [
       { version: "26.1–26.1.2", loader: "Forge 兼容族群", java: "Java 25", file: releaseFile("26.1-26.1.2-forge") },
       { version: "26.2", loader: "Forge 65.1.1", java: "Java 25", file: releaseFile("26.2-forge") },
       { version: "26.3", loader: "Forge 66.1.0", java: "Java 25", file: releaseFile("26.3-forge") },
-      { version: "26.4", loader: "Forge 67.0.0", java: "Java 25", file: releaseFile("26.4-forge") },
-      { version: "26.4.1", loader: "Forge 68.0.2", java: "Java 25", file: releaseFile("26.4.1-forge") },
+      { version: "26.4–26.4.1", loader: "Forge 兼容族群（26.4＝67.0.0、26.4.1＝68.0.2）", java: "Java 25", file: releaseFile("26.4-26.4.1-forge") },
     ],
   },
   {
     title: "NeoForge",
-    note: "无法像 Fabric 那样合成单档：FML 不允许同一 JAR 内嵌多套同 modId 实现，且 1.20.1 与 1.21.1 / 1.21.3 / 1.21.11 的 API 互不兼容。只提供下列 22 个版本各一颗：1.20.2 的坐标无法解析、1.20.3 与 1.20.5 没有对应目标，三者都没有下载。26.4 与 26.4.1 已纳入本版，并由本次 release 的 CI 构建与发布流程验证。",
+    note: "FML 不允许同一 JAR 内嵌多套同 modId 实现，但 payload 逐 entry 相同的版本可以共用一颗：neoforge.mods.toml 用逗号分隔的精确 restriction 联集只宣告真正有实现的成员版本，neoforge 依赖范围取各成员原始范围的联集。1.20.1、1.20.4、1.20.6、26.2、26.3 各自独立，其余版本合并为六个族群；NeoForge 共 11 颗兼容族群 JAR，覆盖 22 个版本。1.20.2 的坐标无法解析、1.20.3 与 1.20.5 没有对应目标，三者都没有下载。",
     featured: false,
     items: [
       { version: "1.20.1", loader: "NeoForge 47.1.106", java: "Java 17", file: releaseFile("1.20.1-neoforge") },
       { version: "1.20.4", loader: "NeoForge 20.4.251", java: "Java 17", file: releaseFile("1.20.4-neoforge") },
       { version: "1.20.6", loader: "NeoForge 20.6.139", java: "Java 21", file: releaseFile("1.20.6-neoforge") },
-      { version: "1.21", loader: "NeoForge 21.0.167", java: "Java 21", file: releaseFile("1.21-neoforge") },
-      { version: "1.21.1", loader: "NeoForge 21.1.248", java: "Java 21", file: releaseFile("1.21.1-neoforge") },
-      { version: "1.21.2", loader: "NeoForge 21.2.1-beta", java: "Java 21", file: releaseFile("1.21.2-neoforge") },
-      { version: "1.21.3", loader: "NeoForge 21.3.97", java: "Java 21", file: releaseFile("1.21.3-neoforge") },
-      { version: "1.21.4", loader: "NeoForge 21.4.157", java: "Java 21", file: releaseFile("1.21.4-neoforge") },
-      { version: "1.21.5", loader: "NeoForge 21.5.98", java: "Java 21", file: releaseFile("1.21.5-neoforge") },
-      { version: "1.21.6", loader: "NeoForge 21.6.20-beta", java: "Java 21", file: releaseFile("1.21.6-neoforge") },
-      { version: "1.21.7", loader: "NeoForge 21.7.25-beta", java: "Java 21", file: releaseFile("1.21.7-neoforge") },
-      { version: "1.21.8", loader: "NeoForge 21.8.54", java: "Java 21", file: releaseFile("1.21.8-neoforge") },
-      { version: "1.21.9", loader: "NeoForge 21.9.16-beta", java: "Java 21", file: releaseFile("1.21.9-neoforge") },
-      { version: "1.21.10", loader: "NeoForge 21.10.64", java: "Java 21", file: releaseFile("1.21.10-neoforge") },
-      { version: "1.21.11", loader: "NeoForge 21.11.45", java: "Java 21", file: releaseFile("1.21.11-neoforge") },
-      { version: "26.1", loader: "NeoForge 26.1.0.19-beta", java: "Java 25", file: releaseFile("26.1-neoforge") },
-      { version: "26.1.1", loader: "NeoForge 26.1.1.15-beta", java: "Java 25", file: releaseFile("26.1.1-neoforge") },
-      { version: "26.1.2", loader: "NeoForge 26.1.2.95", java: "Java 25", file: releaseFile("26.1.2-neoforge") },
+      { version: "1.21–1.21.1", loader: "NeoForge 兼容族群（21.0.167／21.1.248）", java: "Java 21", file: releaseFile("1.21-1.21.1-neoforge") },
+      { version: "1.21.2–1.21.5", loader: "NeoForge 兼容族群（21.2.1-beta／21.3.97／21.4.157／21.5.98）", java: "Java 21", file: releaseFile("1.21.2-1.21.5-neoforge") },
+      { version: "1.21.6–1.21.8", loader: "NeoForge 兼容族群（21.6.20-beta／21.7.25-beta／21.8.54）", java: "Java 21", file: releaseFile("1.21.6-1.21.8-neoforge") },
+      { version: "1.21.9–1.21.11", loader: "NeoForge 兼容族群（21.9.16-beta／21.10.64／21.11.45）", java: "Java 21", file: releaseFile("1.21.9-1.21.11-neoforge") },
+      { version: "26.1–26.1.2", loader: "NeoForge 兼容族群（26.1.0.19-beta／26.1.1.15-beta／26.1.2.95）", java: "Java 25", file: releaseFile("26.1-26.1.2-neoforge") },
       { version: "26.2", loader: "NeoForge 26.2.0.59", java: "Java 25", file: releaseFile("26.2-neoforge") },
       { version: "26.3", loader: "NeoForge 26.3.0.115", java: "Java 25", file: releaseFile("26.3-neoforge") },
-      { version: "26.4", loader: "NeoForge 26.4.0.2-beta", java: "Java 25", file: releaseFile("26.4-neoforge") },
-      { version: "26.4.1", loader: "NeoForge 26.4.1.5-beta", java: "Java 25", file: releaseFile("26.4.1-neoforge") },
+      { version: "26.4–26.4.1", loader: "NeoForge 兼容族群（26.4.0.2-beta／26.4.1.5-beta）", java: "Java 25", file: releaseFile("26.4-26.4.1-neoforge") },
     ],
   },
 ];
@@ -287,7 +275,7 @@ export default function Home() {
         <div className="downloadIntro">
           <span className="sectionKicker light">{releaseVersion} 正式版</span>
           <h2>免费使用，也欢迎一起把它做得更好。</h2>
-          <p>先选加载器，再选 Minecraft 版本。本次提供 37 个可直接安装的 JAR。更新前请删除 mods 文件夹里所有旧版本的 MCAutoTranslationTool-* 文件（不分版本号），只保留与你的 Minecraft 版本及加载器完全对应的 {releaseVersion} 文件。</p>
+          <p>先选加载器，再选 Minecraft 版本。本次提供 25 个可直接安装的 JAR。更新前请删除 mods 文件夹里所有旧版本的 MCAutoTranslationTool-* 文件（不分版本号），只保留与你的 Minecraft 版本及加载器完全对应的 {releaseVersion} 文件。</p>
         </div>
         <div className="downloadGroups">
           {downloadGroups.map((group) => (
@@ -318,7 +306,7 @@ export default function Home() {
           ))}
         </div>
         <div className="downloadMeta">
-          <a href={`${githubDownloadBase}/SHA256SUMS.txt`}>SHA-256 校验文件（Release 版，涵盖 37 个可直接安装的 JAR）</a>
+          <a href={`${githubDownloadBase}/SHA256SUMS.txt`}>SHA-256 校验文件（Release 版，涵盖 25 个可直接安装的 JAR）</a>
           <a href={`https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v${releaseVersion}`}>查看正式版说明</a>
           <a href="https://github.com/TWJohnJohn20116/mc-auto-translation-tool">查看 GitHub 源代码</a>
           <a href="https://space.bilibili.com/3546631091783712">原作者：B站「我小张7272635」</a>
