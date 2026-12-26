@@ -2,6 +2,7 @@
 
 ## 待發布
 
+- **README 视觉与导览重整**：新增原创像素方块主视觉，重排四个语系 README 的功能、快速开始、下载选择、隐私与验证信息；加入加载器快速选择、快捷键表与 GitHub 提示框，并依实际发布状态标明 `v1.4.1-beta3` 为预发布版。保留全部 37 个下载链接、Fabric 版本清单、既有覆盖率措辞与文件同步规则。
 - **CI 動態矩陣與受影響目標偵測**：#221 的 `build.yml` 改由 `plan` 呼叫 `scripts/ci/affected-targets.py`，依 PR 變更路徑只開受影響的 `platform-build`／`legacy-build` 目標；文件、網站與下載類 PR 不再空轉建置 job，`workflow_dispatch` 指定 `targets` 只建點名目標，push `main` 與未指定 targets 的手動觸發維持全量。共用層、跨載入器重用（Forge 1.21／modern、NeoForge）與 Fabric 1.20／1.21 共用層一律保守擴大建置。空矩陣以哨兵與 job 層級 count gate 處理，`CI 總結` 只在 plan 明確回報 count=0 時接受 skipped；建置 job checkout 排除 `downloads/`，`release-assets` 保留，website 改淺抓取。同步 AGENTS.md、CI.md、scripts/README.md 與交叉比對測試。
 - **Forge 26.2／26.3 API 层共用**：将两版完全相同的 9 个 API 文件收敛到 `platforms/forge/26.x/shared/api/26.2-26.3`，版本层各自只保留按键常数不同的 `UniversalTranslatorForgeClient.java`；Forge `sourceLayers` 改为按顺序挂载共用层与版本 override，NeoForge 26.2／26.3 的 `neoforgeForgeLayers` 同步声明。`validateDualLayerApiParity` 改为比较各版本实际挂载的有效来源并挡下重复，`validateNeoForgeModuleCoordinates` 改为比对完整层顺序；共用层惯例已补进 `docs/agent/CONVENTIONS.md`、共用层 README 与三语架构文档。四颗 CI 产物 JAR（Forge／NeoForge 26.2、26.3）与抽取前逐字节相同，安装方式与文件命名不变。
 - **代理规则文件瘦身**：把 `AGENTS.md` 的 CI、发布、平台与测试细则拆到 `docs/agent/CI.md`、`docs/agent/RELEASE.md`、`docs/agent/CONVENTIONS.md`，主档只保留每次自动载入的硬规则与必读索引；规则原文与约束不变。
