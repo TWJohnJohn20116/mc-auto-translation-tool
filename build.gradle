@@ -604,11 +604,11 @@ tasks.register("validateDualLayerApiParity") {
         // No member of a mirror pair differs today, and that is the state this task protects. A
         // generation change that makes one legitimately different has to be named here, member by
         // member, so that an unnamed difference keeps failing.
-        // 26.4 dropped DeltaTracker from Hud.extractRenderState, so that one handler
-        // legitimately differs from its 26.3 mirror.
+        // 26.4 dropped DeltaTracker from Hud.extractRenderState and needs an @Shadow isHidden
+        // field for F1, so that field and its one handler legitimately differ from the 26.3 mirror.
         def mirrorExemptMembers = [
                 ("${fabricApi}/26.3/${fabricHudMixin}".toString()):
-                        ['universalTranslator$renderStatusIndicator'] as Set
+                        ['<fields>', 'universalTranslator$renderStatusIndicator'] as Set
         ]
         mirrorFilePairs.each { pair ->
             def left = project.file(pair[0])
