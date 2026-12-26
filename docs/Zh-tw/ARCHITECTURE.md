@@ -69,10 +69,10 @@ flowchart TD
 | `platforms/fabric/1.19/` | 1.19 家族 | 1.19.0 ~ 1.19.4 (5 個版本) | Fabric Loom | **Java 17**| Fabric Loom 1.17 |
 | `platforms/fabric/1.20/` | 1.20 家族 | 1.20.0 ~ 1.20.6 (7 個版本) | Fabric Loom | **Java 17/21**| Fabric Loom 1.17 |
 | `platforms/fabric/1.21/` | 當前主流 | 1.21.0 ~ 1.21.11 (12 個版本)| Fabric Loom | **Java 21**| Fabric Loom 1.17 |
-| `platforms/fabric/26.x/` | 建置目標（26.1–26.4；26.4 待 CI） | 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4 | Fabric Loom | **Java 25**| Fabric Loom 1.17（26.4 用 1.19） |
+| `platforms/fabric/26.x/` | 已納入本版（26.1–26.4） | 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4 | Fabric Loom | **Java 25**| Fabric Loom 1.17（26.4 用 1.19） |
 | `platforms/forge/modern/` | 現代過渡 Forge | 1.16.5, 1.18.2, 1.19.2, 1.20.1 | Forge | **Java 8/17** | ForgeGradle 5.1 |
 | `platforms/forge/1.21/` | 現代 Forge 1.21 | 1.21.0 ~ 1.21.11 | Forge | **Java 21**| ForgeGradle 6 / NeoDev |
-| `platforms/forge/26.x/` | 建置目標（26.1–26.4；26.4 待 CI） | 26.1 ~ 26.4 | Forge | **Java 25**| ForgeGradle / NeoDev |
+| `platforms/forge/26.x/` | 已納入本版（26.1–26.4） | 26.1 ~ 26.4 | Forge | **Java 25**| ForgeGradle / NeoDev |
 | `platforms/neoforge/` | NeoForge 獨立系列 | 1.20.1, 1.20.x, 1.21.x, 26.x | NeoForge | **Java 17/21/25**| ModDev Gradle |
 
 > 本文件只做速查：每個 bundle 的版本數以 `docs/Zh-cn/BUILDING.md` 對應章節為權威（該檔逐 bundle 說明，

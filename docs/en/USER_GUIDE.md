@@ -5,7 +5,7 @@
 ## Choose the correct file
 
 Each Minecraft version requires its matching JAR. Do not mix them. The table below is the complete
-set of 35 directly installable 1.4.1-beta1 JARs: one row per file.
+set of 35 directly installable 1.4.1-beta2 JARs: one row per file.
 
 | Minecraft | Mod loader | Java | Also required |
 | --- | --- | --- | --- |
@@ -436,10 +436,11 @@ chat verification may impose their own restrictions, which is why the feature is
 
 ## Current version
 
-This guide covers the `1.4.1-beta1` release. Fifty-two release build targets are packaged into 35
+This guide covers the `1.4.1-beta2` release. Fifty-two release build targets are packaged into 35
 installable JARs. Every target must pass clean builds, shared-core tests, and release-structure checks;
-the Fabric bundles also run real Loader selection checks. Minecraft 26.4 build and release validation is
-still pending in CI. Back up the configuration before updating.
+the Fabric bundles also run real Loader selection checks. Minecraft 26.4 for Fabric, Forge 67.0.0, and
+NeoForge 26.4.0.2-beta is included in this release and has passed CI build and prepare-release validation.
+Back up the configuration before updating.
 When reporting untranslated
 interface text, include the Minecraft version, loader version, interface location, and `latest.log`,
 but omit API keys and private chat content.

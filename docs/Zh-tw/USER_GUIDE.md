@@ -4,7 +4,7 @@
 
 ## 選擇正確的檔案
 
-每個 Minecraft 版本必須使用對應的 JAR，不可混用。下表就是 1.4.1-beta1 正式版的全部 35 個可直接安裝 JAR，
+每個 Minecraft 版本必須使用對應的 JAR，不可混用。下表就是 1.4.1-beta2 正式版的全部 35 個可直接安裝 JAR，
 一列對應一顆：
 
 | Minecraft | 模組載入器 | Java | 另需安裝 |
@@ -398,8 +398,8 @@ config/universal-translator-debug.log
 
 ## 目前版本說明
 
-這是 `1.4.1-beta1` 正式版。52 個發佈建置目標會整理為 35 個可安裝 JAR；所有目標均需通過
+這是 `1.4.1-beta2` 正式版。52 個發佈建置目標會整理為 35 個可安裝 JAR；所有目標均需通過
 乾淨建置、共用核心測試及發行結構驗證，Fabric 整合包亦會執行真實 Loader 自動選版測試。
-其中 Minecraft 26.4 的建置與發佈驗證尚待 CI 完成。更新前仍建議備份設定。
+Minecraft 26.4 的 Fabric、Forge 67.0.0 與 NeoForge 26.4.0.2-beta 已納入本版，並通過 CI 建置與 prepare-release 發佈驗證。更新前仍建議備份設定。
 發現某個介面漏譯時，請記錄 Minecraft 版本、載入器版本、介面位置及 `latest.log`，
 且不要附上 API 金鑰或私人聊天內容。
