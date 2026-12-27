@@ -26,6 +26,7 @@
   之前那裡有 53 份只差版本號的副本（1.0-1.8 26 份、1.8-1.12 15 份、1.21 12 份），`version` 還寫成 `${version}`。
   `build.gradle` 的 `versionOwnedModMetadata` 會擋下這類檔案重新加回來。1.16、1.17-1.18、1.19、1.20 四棵樹
   早就走 `platforms/fabric/legacy/shared/common` 的同一份模板；`1.14-1.15` 的三個 stub 共用 `shared/family/1.14-1.15/src/main/resources/fabric.mod.json`（描述裡的版本號由 `${minecraftVersion}` 展開）；`1.13` 的三份仍各自保留，因為它們的描述是逐版手寫的文案，不是座標。
+- **四份 Config 的共用層是 `ConfigSnapshot`＋`ConfigStore`**：欄位、預設值、驗證、版本遷移、序列化、草稿映射與 provider 建立只寫在 `ConfigSnapshot`，檔案載入、隔離、原子寫入、並行鎖與磁碟快取只寫在 `ConfigStore`；四個平台 Config（Fabric legacy／modern、Forge、Legacy）只保留 hotkey 安裝、快取策略、救援 ladder 與 `File`／`Path` 接線。平臺間既有的隔離命名、HUD 整數越界處理與快取差異以 `ConfigStore.Quarantine`／`BoundedIntPolicy`／`cacheDiskCopy` 明確表示，不要在各平臺重寫解析或序列化邏輯。
 - **`translator-core` 的共用常量**：`LogMessages`（跨平台日誌字串）、`UiTextKeys`（共用語言鍵，
   含 `onOff(boolean)`）、`UiLimits`（畫面與輸入上限）、`TargetLanguage.AUTO` 與 `isAuto(String)`
   （來源語言的偵測哨兵值）、`provider/LoopbackContext`（loopback llama.cpp 的 context 視窗）。
