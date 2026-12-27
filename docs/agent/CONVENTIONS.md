@@ -46,6 +46,10 @@
   只在 `legacy-targets.yml` 編譯，PR 的 `主要建置` 完全看不到它們。改到那些層之後要跑
   `gh workflow run legacy-targets.yml --ref <branch>` 並確認 24 個目標全綠，否則會等到每週排程
   才發現紅燈（2026-10-22 就差點把未編譯過的 `legacy-common` 改動合進 `main`）。
+- **`mixin` 套件只能放 mixin**：設定檔 `package` 底下的類別全歸 Mixin 管，一般類別放進去可以編譯，但被注入的
+  程式第一次引用就拋出 `IllegalClassLoadError`（Fabric 的 HUD 指示器輔助類別就因此讓 26.x 一進世界就崩潰）。
+  輔助類別放在上一層套件，類別與被呼叫的成員都要是 `public`，因為注入的程式會併進 Minecraft 的類別。
+  `validateMixinConfigs` 會擋下沒有 `@Mixin` 的檔案。
 - **26.x 的 mixin 注入點要存在於該版本遊戲**：26.x 沒有 refmap，編譯器不看 `@Inject(method = "...")`
   的字串，目標消失時建置照樣全綠，要等遊戲載入那個類別才崩潰（26.4 的告示牌畫面就讓三個載入器進任何
   世界都崩潰）。`gradle/mixin-target-verify.gradle` 的 `verifyMixinTargets` 會讀 JAR 內的 mixin，比對注入點
