@@ -79,6 +79,11 @@ The newly redesigned interface features a clean, tabbed layout organized into fo
 > and Enter work throughout, and Esc closes an open list first. The HUD tab shows a
 > miniature of the game screen: drag the square or click a corner to place it, and set its colour,
 > size, margin, text, and when it is shown beside and below; a small window gets a plain list instead.
+> The Engine tab starts with the service in use, and its Change button lists the others. Below it are the
+> address, key, and model, then quality and speed, then the prompt sent to an AI model; a translation
+> service has only its connection and speed, and the offline engine shows its model choices directly.
+> The keys of every service can be entered here, and a stored key is never shown again. The connection
+> test translates one greeting for real, so it uses a tiny amount of quota.
 > The two buttons at the bottom left switch between dark and light and pick the accent color; both
 > apply and are remembered at once. Other versions keep the screen described above.
 

@@ -89,6 +89,7 @@ public final class CoreSelfTest {
         keepsSettingsActionsReachable();
         keepsSettingsDraftRulesInCore();
         keepsSharedConfigRulesInCore();
+        savesTheFieldsOfEveryService();
         roundTripsHotkeyNames();
         exportsSecretFreeDiagnostics();
         reportsOfflineStartupDiagnostics();
@@ -2661,6 +2662,61 @@ public final class CoreSelfTest {
         if (!value) {
             throw new AssertionError(detail == null ? "Expected true" : "Expected true: " + detail);
         }
+    }
+
+    private static void savesTheFieldsOfEveryService() {
+        Properties stored = ConfigSnapshot.defaults();
+        stored.setProperty("provider", "deepseek");
+        stored.setProperty("deepseek-api-key", "old-key");
+        stored.setProperty("tencent-secret-id", "kept");
+        Path file = java.nio.file.Paths.get("services", ConfigSnapshot.FILE_NAME);
+        ConfigSnapshot before = ConfigSnapshot.of(stored, file, file, null);
+
+        // Nothing edited, nothing changed.
+        assertEquals(before.properties(), before.withDraft(before.toDraft()).properties());
+
+        SettingsDraft draft = before.toDraft();
+        draft.selectService("dashscope");
+        draft.setTypedSecret("dashscope-api-key", " new-key ");
+        draft.selectService("custom-http-json");
+        draft.setServiceValue("custom-api-auth-prefix", "Token ");
+        draft.selectService("libretranslate");
+        draft.setServiceValue("libretranslate-endpoint", "http://127.0.0.1:5001/translate");
+        draft.selectService("tencent-hunyuan");
+        draft.setTypedSecret("tencent-secret-key", "typed");
+        Properties after = before.withDraft(draft).properties();
+        assertEquals("tencent-hunyuan", after.getProperty("provider"));
+        assertEquals("new-key", after.getProperty("dashscope-api-key"));
+        assertEquals("Token ", after.getProperty("custom-api-auth-prefix"));
+        assertEquals("http://127.0.0.1:5001/translate", after.getProperty("libretranslate-endpoint"));
+        assertEquals("kept", after.getProperty("tencent-secret-id"));
+        assertEquals("typed", after.getProperty("tencent-secret-key"));
+        assertEquals("old-key", after.getProperty("deepseek-api-key"));
+        assertEquals("", after.getProperty("llm-api-key"));
+
+        // The address and the key of one AI service must not end up in another.
+        draft = before.toDraft();
+        draft.selectService("zhipu");
+        after = before.withDraft(draft).properties();
+        assertEquals("zhipu", after.getProperty("provider"));
+        assertEquals("", after.getProperty("zhipu-api-key"));
+        assertEquals(stored.getProperty("zhipu-endpoint"), after.getProperty("zhipu-endpoint"));
+        assertEquals("old-key", after.getProperty("deepseek-api-key"));
+
+        // An edit that was taken back after looking at another service is not saved either.
+        draft = before.toDraft();
+        String model = draft.serviceValue("deepseek-model");
+        draft.setServiceValue("deepseek-model", "tried");
+        draft.setTypedSecret("deepseek-api-key", "tried");
+        draft.selectService("zhipu");
+        draft.selectService("deepseek");
+        draft.setServiceValue("deepseek-model", model);
+        draft.setTypedSecret("deepseek-api-key", "");
+        assertTrue(draft.serviceEdits().isEmpty());
+        assertEquals(before.properties(), before.withDraft(draft).properties());
+
+        draft.clearSecret("deepseek-api-key");
+        assertEquals("", before.withDraft(draft).properties().getProperty("deepseek-api-key"));
     }
 
     private static void keepsSharedConfigRulesInCore() throws Exception {

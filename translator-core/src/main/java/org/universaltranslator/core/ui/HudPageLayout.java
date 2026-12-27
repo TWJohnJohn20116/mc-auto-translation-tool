@@ -26,15 +26,13 @@ final class HudPageLayout implements UiPageLayout {
     private static final int EDGE = 8;
     private static final int COLUMN_GAP = 14;
     private static final int BLOCK_GAP = 8;
-    private static final int CAPTION = 12;
-    private static final int GLYPH_HEIGHT = 8;
+    private static final int CAPTION = UiControls.CAPTION;
+    private static final int GLYPH_HEIGHT = UiControls.GLYPH_HEIGHT;
     private static final int CARD_HEIGHT = 26;
     private static final int CARD_GAP = 3;
-    private static final int CARD_RADIUS = 4;
     private static final int SWATCH_ROW = 16;
     private static final int SWATCH = 12;
-    private static final int KNOB = 8;
-    private static final int SLIDER = CAPTION + KNOB;
+    private static final int SLIDER = UiControls.SLIDER;
     private static final int CONTROLS = CAPTION + SWATCH_ROW + SLIDER * 2;
     private static final int MIN_PREVIEW = CONTROLS + 12;
     private static final int MIN_WIDTH = 290 + EDGE * 2;
@@ -78,9 +76,9 @@ final class HudPageLayout implements UiPageLayout {
         int y = top;
         drawSwatches(stage, stage.row("hud-color"), new UiRect(second, y, right, y + CAPTION + SWATCH_ROW));
         y += CAPTION + SWATCH_ROW + gap;
-        drawSlider(stage, stage.row("hud-size"), captions.size, new UiRect(second, y, right, y + SLIDER));
+        UiControls.slider(stage, stage.row("hud-size"), captions.size, new UiRect(second, y, right, y + SLIDER));
         y += SLIDER + gap;
-        drawSlider(stage, stage.row("hud-margin"), captions.margin, new UiRect(second, y, right, y + SLIDER));
+        UiControls.slider(stage, stage.row("hud-margin"), captions.margin, new UiRect(second, y, right, y + SLIDER));
 
         int cards = top + height + BLOCK_GAP;
         int cardsBottom = cards + CAPTION + CARD_HEIGHT;
@@ -95,19 +93,8 @@ final class HudPageLayout implements UiPageLayout {
                 (index, card) -> drawMoments(stage, moments[index], card, moment.enabled.getAsBoolean()));
     }
 
-    /** Caption of a group, with the focus ring around the whole group when the keyboard is on it. */
-    private static void drawGroup(UiPanel.Stage stage, UiRow row, String caption, UiRect area, int captionWidth) {
-        stage.place(row, area);
-        if (stage.focused(row.id)) {
-            stage.canvas.roundFill(area.left - 4, area.top - 4, area.right + 4, area.bottom + 4, 5, stage.theme.text);
-            stage.canvas.roundFill(area.left - 3, area.top - 3, area.right + 3, area.bottom + 3, 4, stage.theme.panel);
-        }
-        stage.canvas.text(UiText.ellipsize(stage.metrics, caption, captionWidth), area.left, area.top,
-                row.enabled.getAsBoolean() ? stage.theme.textMuted : stage.theme.textDisabled);
-    }
-
     private void drawSwatches(UiPanel.Stage stage, final UiRow row, UiRect area) {
-        drawGroup(stage, row, captions.color, area, area.width());
+        UiControls.group(stage, row, captions.color, area, area.width());
         boolean enabled = row.enabled.getAsBoolean();
         HudIndicatorColor[] colors = HudIndicatorColor.values();
         int top = area.top + CAPTION;
@@ -139,45 +126,10 @@ final class HudPageLayout implements UiPageLayout {
         canvas.roundFill(left, top, left + size, top + size, size / 2, argb);
     }
 
-    private static void drawSlider(UiPanel.Stage stage, final UiRow row, String caption, UiRect area) {
-        String value = Integer.toString(row.number.getAsInt());
-        int valueWidth = stage.metrics.width(value);
-        drawGroup(stage, row, caption, area, area.width() - valueWidth - 6);
-        boolean enabled = row.enabled.getAsBoolean();
-        UiTheme theme = stage.theme;
-        stage.canvas.text(value, area.right - valueWidth, area.top, enabled ? theme.text : theme.textDisabled);
-
-        final int left = area.left;
-        final int travel = Math.max(1, area.width() - KNOB);
-        final int range = row.maximum - row.minimum;
-        int top = area.top + CAPTION;
-        int knob = left + (row.number.getAsInt() - row.minimum) * travel / range;
-        UiRect target = new UiRect(left, top - 3, area.right, top + KNOB + 3);
-        int filled = !enabled ? theme.trackOff : stage.over(target) ? theme.accentHover : theme.accent;
-        stage.canvas.roundFill(left, top + 2, area.right, top + 6, 2, enabled ? theme.trackOff : theme.disabledFill);
-        stage.canvas.roundFill(left, top + 2, knob + KNOB / 2, top + 6, 2, filled);
-        stage.canvas.roundFill(knob, top, knob + KNOB, top + KNOB, KNOB / 2, filled);
-        stage.canvas.roundFill(knob + 2, top + 2, knob + 6, top + 6, 2, theme.panel);
-        if (enabled) {
-            stage.follow(target, new UiPanel.Drag() {
-                @Override
-                public void to(double x, double y) {
-                    long step = Math.round((x - left - KNOB / 2.0D) * range / travel);
-                    row.change.accept((int) Math.max(row.minimum, Math.min(row.maximum, row.minimum + step)));
-                }
-
-                @Override
-                public void end() {
-                }
-            });
-        }
-    }
-
     private static void drawCards(UiPanel.Stage stage, final UiRow row, String caption, String[] names,
             UiRect area, CardArt art) {
-        drawGroup(stage, row, caption, area, area.width());
+        UiControls.group(stage, row, caption, area, area.width());
         boolean enabled = row.enabled.getAsBoolean();
-        UiTheme theme = stage.theme;
         int top = area.top + CAPTION;
         for (int index = 0; index < names.length; index++) {
             final int option = index;
@@ -186,19 +138,11 @@ final class HudPageLayout implements UiPageLayout {
             UiRect card = new UiRect(left, top, right, area.bottom);
             boolean chosen = index == row.number.getAsInt();
             boolean over = enabled && stage.over(card);
-            int fill = !enabled ? theme.disabledFill : chosen ? theme.tabActive
-                    : over ? theme.controlHover : theme.control;
-            if (chosen) {
-                stage.canvas.roundFill(left, top, right, card.bottom, CARD_RADIUS,
-                        enabled ? theme.accent : theme.trackOff);
-                stage.canvas.roundFill(left + 1, top + 1, right - 1, card.bottom - 1, CARD_RADIUS - 1, fill);
-            } else {
-                stage.canvas.roundFill(left, top, right, card.bottom, CARD_RADIUS, fill);
-            }
+            UiControls.card(stage, card, chosen, over, enabled);
             art.draw(index, card);
             String name = UiText.ellipsize(stage.metrics, names[index], card.width() - 2);
             stage.canvas.text(name, left + (card.width() - stage.metrics.width(name) + 1) / 2, card.top + 15,
-                    !enabled ? theme.textDisabled : chosen || over ? theme.text : theme.textMuted);
+                    UiControls.cardText(stage.theme, chosen, over, enabled));
             if (enabled) {
                 stage.click(card, () -> row.change.accept(option));
             }

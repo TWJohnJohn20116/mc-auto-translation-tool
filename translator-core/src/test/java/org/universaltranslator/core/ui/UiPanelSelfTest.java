@@ -8,14 +8,21 @@ import org.universaltranslator.core.HudIndicatorVisibility;
 import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.SettingsDraft;
 import org.universaltranslator.core.SettingsSelectionList;
+import org.universaltranslator.core.TranslationProviderCatalog;
 import org.universaltranslator.core.TranslationDisplayMode;
 import org.universaltranslator.core.TranslationQuality;
 import org.universaltranslator.core.TranslationTextColor;
+import org.universaltranslator.core.provider.OnlineProviderConfig;
+import org.universaltranslator.core.provider.ServiceField;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 /**
  * Drives the self-drawn settings panel without Minecraft.
@@ -40,12 +47,20 @@ public final class UiPanelSelfTest {
     public static void run() {
         fitsTextIntoItsBox();
         keepsEveryPageInsideThePanel();
+        keepsEveryServiceInsideThePanel();
         clicksLandWhereControlsAreDrawn();
         keepsAnOpenListModal();
         choosesFromAScrolledList();
         reachesEveryControlByKeyboard();
         leavesTypingToTheFocusedField();
-        showsOnlyTheSelectedProvidersRows();
+        showsOnlyWhatTheServiceReads();
+        showsTheEngineWithoutScrolling();
+        choosesAService();
+        hidesStoredKeys();
+        showsTheTestBesideItsButton();
+        choosesAModel();
+        writesThePrompt();
+        setsTheSpeedWithSliders();
         countsUnsavedChanges();
         dragsTheHudPreview();
         setsTheHudFromThePicture();
@@ -106,6 +121,41 @@ public final class UiPanelSelfTest {
         }
     }
 
+    private static void keepsEveryServiceInsideThePanel() {
+        int[][] windows = {{200, 160}, {320, 200}, {427, 240}, {WIDTH, HEIGHT}, {960, 540}};
+        for (boolean verbose : new boolean[] {false, true}) {
+            for (String provider : TranslationProviderCatalog.values()) {
+                Fixture fixture = new Fixture(provider, verbose);
+                fixture.click("tab.engine");
+                fixture.checkViews(windows, provider + " connection");
+                if (fixture.shows("tab.speed")) {
+                    fixture.click("tab.speed");
+                    fixture.checkViews(windows, provider + " speed");
+                }
+                if (fixture.shows("tab.prompt")) {
+                    fixture.click("tab.style");
+                    fixture.checkViews(windows, provider + " style");
+                    fixture.click("tab.prompt");
+                    fixture.checkViews(windows, provider + " built-in prompt");
+                    fixture.choose("engine.prompt_use", "engine.prompt_own");
+                    fixture.checkViews(windows, provider + " own prompt");
+                    fixture.click("tab.connection");
+                }
+                if (fixture.shows("engine.choose")) {
+                    fixture.click("engine.choose");
+                    fixture.models.accept(Arrays.asList("a-model", "a-model-with-a-name-that-is-much-too-long-for-any-row"),
+                            "");
+                    fixture.checkViews(windows, provider + " models");
+                    check(fixture.panel.dismiss(), "ESC leaves the models first");
+                }
+                fixture.click("engine.change");
+                fixture.checkViews(windows, provider + " services");
+                check(fixture.panel.dismiss(), "ESC leaves the services first");
+                check(!fixture.panel.dismiss(), "and the screen after that");
+            }
+        }
+    }
+
     private static void clicksLandWhereControlsAreDrawn() {
         Fixture fixture = new Fixture("deepseek", false);
         check(!fixture.draft.enabled(), "initial state");
@@ -149,21 +199,23 @@ public final class UiPanelSelfTest {
 
     private static void choosesFromAScrolledList() {
         Fixture fixture = new Fixture("deepseek", false);
-        fixture.click("tab.engine");
-        fixture.click("option.provider");
-        String[] providers = SettingsSelectionList.values(SettingsSelectionList.Kind.PROVIDER);
-        String last = "name:" + providers[providers.length - 1];
+        String[] options = new String[40];
+        for (int index = 0; index < options.length; index++) {
+            options[index] = "entry-" + (index + 10);
+        }
+        int[] chosen = {-1};
+        fixture.draw();
+        fixture.panel.openList("target-language", options, 3, index -> chosen[0] = index);
         // The first frame scrolls to the selected entry; the wheel takes over from there.
         fixture.draw();
-        for (int turn = 0; turn < providers.length; turn++) {
+        for (int turn = 0; turn < options.length; turn++) {
             fixture.panel.wheel(-1.0D);
         }
         fixture.draw();
-        fixture.canvas.checkInside(WIDTH, HEIGHT, "provider list");
-        Text option = fixture.canvas.find(last);
-        check(fixture.panel.click(option.x + 1, option.y + 1), "choose the last provider");
-        equal(providers[providers.length - 1], fixture.draft.provider());
-        check(fixture.calls.contains("provider-changed"), "stored editor values are loaded");
+        fixture.canvas.checkInside(WIDTH, HEIGHT, "long list");
+        Text option = fixture.canvas.find("entry-49");
+        check(fixture.panel.click(option.x + 1, option.y + 1), "choose the last entry");
+        equal(39, chosen[0]);
     }
 
     private static void reachesEveryControlByKeyboard() {
@@ -181,11 +233,15 @@ public final class UiPanelSelfTest {
                 // Drawn as icons at this width; switchesTheAppearance covers them.
                 continue;
             }
+            // The service card and the section tabs show their value instead of a label.
             int separator = narration.indexOf(": ");
-            fixture.canvas.find(separator < 0 ? narration : narration.substring(0, separator));
+            check(fixture.canvas.has(separator < 0 ? narration : narration.substring(0, separator))
+                    || separator >= 0 && fixture.canvas.has(narration.substring(separator + 2)),
+                    narration + " is focused but not on screen");
+            check(!narration.contains(Fixture.STORED_KEY), "a key must not be read out");
         }
-        for (String expected : new String[] {"SAVE", "CANCEL", "tab.engine", "llm.fetch_models",
-                "diagnostics.prompt_apply"}) {
+        for (String expected : new String[] {"SAVE", "CANCEL", "tab.engine", "name:deepseek", "tab.connection",
+                "field.endpoint", "field.key: engine.clear", "field.model: engine.choose", "engine.test"}) {
             boolean found = false;
             for (String narration : spoken) {
                 found |= narration.contains(expected);
@@ -245,23 +301,244 @@ public final class UiPanelSelfTest {
         equal(null, fixture.panel.focusedField());
     }
 
-    private static void showsOnlyTheSelectedProvidersRows() {
-        assertEngineRows("offline", "option.download", "engine.test", "engine.check", "llm.title");
-        assertEngineRows("deepseek", "llm.title", "option.download", "engine.check");
-        assertEngineRows("libretranslate", "engine.test", "option.download", "llm.title", "engine.check");
-        assertEngineRows("baidu", "engine.check", "option.download", "llm.title", "engine.test");
+    private static void showsOnlyWhatTheServiceReads() {
+        assertEngine("offline", new String[] {"engine.download", "engine.fallback", "engine.model_lite"},
+                "tab.speed", "tab.style", "tab.prompt", "engine.test", "field.endpoint");
+        assertEngine("deepseek", new String[] {"tab.style", "tab.prompt", "field.key", "engine.choose", "engine.test"},
+                "tab.speed", "engine.download");
+        assertEngine("libretranslate", new String[] {"tab.speed", "field.key", "engine.test"},
+                "tab.style", "tab.prompt", "engine.choose", "engine.download");
+        assertEngine("deepl", new String[] {"tab.speed", "field.tier"}, "tab.style", "tab.prompt", "engine.choose");
+        assertEngine("baidu", new String[] {"tab.speed", "APP ID", "field.key"}, "tab.style", "tab.prompt");
+
+        Fixture fixture = new Fixture("baidu", false);
+        fixture.click("tab.engine");
+        fixture.click("tab.speed");
+        fixture.draw();
+        fixture.canvas.find("engine.workers");
+        check(!fixture.canvas.has("engine.batch"), "a translation service gets no batches");
+        check(!fixture.canvas.has("option.quality"), "nor a quality mode");
     }
 
-    private static void assertEngineRows(String provider, String present, String... absent) {
+    private static void assertEngine(String provider, String[] present, String... absent) {
         Fixture fixture = new Fixture(provider, false);
         fixture.click("tab.engine");
         fixture.draw(960, 540, 0, 0);
-        fixture.canvas.find(present);
+        for (String label : present) {
+            fixture.canvas.find(label);
+        }
         for (String label : absent) {
             check(!fixture.canvas.has(label), provider + " must not show " + label);
         }
-        equal("libretranslate".equals(provider),
-                fixture.panel.fieldBounds(SettingsPages.FIELD_ENDPOINT) != null);
+        Set<String> boxes = new HashSet<String>();
+        for (UiField field : fixture.pages.fields()) {
+            check(boxes.add(field.id), "two boxes for " + field.id);
+        }
+        for (ServiceField field : ServiceField.of(provider)) {
+            boolean typed = field.kind() != ServiceField.Kind.CHOICE;
+            equal(typed, fixture.panel.fieldBounds(field.key()) != null);
+            equal(typed, boxes.contains(field.key()));
+        }
+    }
+
+    /** At the window the page was designed for, everything but the longest forms is on one screen. */
+    private static void showsTheEngineWithoutScrolling() {
+        Fixture fixture = new Fixture("azure-openai", false);
+        fixture.click("tab.engine");
+        fixture.draw();
+        fixture.canvas.find("field.endpoint");
+        fixture.canvas.find("engine.test");
+        fixture.click("tab.style");
+        fixture.draw();
+        fixture.canvas.find("option.quality");
+        fixture.canvas.find("engine.throughput");
+        fixture.click("tab.prompt");
+        fixture.choose("engine.prompt_use", "engine.prompt_own");
+        fixture.draw();
+        fixture.canvas.find("engine.prompt_use");
+        UiRect editor = fixture.panel.fieldBounds("prompt");
+        check(editor != null && editor.height() >= 40, "the editor has room for several lines");
+    }
+
+    private static void choosesAService() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.engine");
+        fixture.draft.setServiceValue("deepseek-model", "edited");
+        fixture.click("engine.change");
+        fixture.press("name:baidu");
+        equal("baidu", fixture.draft.provider());
+        fixture.draw();
+        fixture.canvas.find("status.missing: APP ID");
+        equal("status.missing: APP ID", fixture.pages.missingCredential());
+        fixture.type("baidu-app-id", "2024");
+        fixture.type("baidu-secret", " typed ");
+        equal(null, fixture.pages.missingCredential());
+        equal("typed", fixture.draft.serviceValue("baidu-secret"));
+        fixture.draw();
+        check(!fixture.canvas.has("typed"), "a typed key is drawn by its own box only");
+
+        // Edits of both services survive going back and forth, and all of them are saved.
+        fixture.click("engine.change");
+        fixture.press("name:deepseek");
+        equal("edited", fixture.draft.serviceValue("deepseek-model"));
+        equal("edited", fixture.draft.llmModel());
+        equal(3, fixture.draft.serviceEdits().size());
+        equal(3, fixture.pages.changes());
+        fixture.click("engine.change");
+        fixture.click("tab.engine");
+        fixture.draw();
+        check(!fixture.canvas.has("group.ai"), "the tab leads back from the list of services");
+    }
+
+    private static void hidesStoredKeys() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.engine");
+        fixture.draw();
+        check(!fixture.canvas.has(Fixture.STORED_KEY), "a stored key is never shown");
+        fixture.canvas.find("field.saved");
+        for (UiField field : fixture.pages.fields()) {
+            if (field.id.equals("deepseek-api-key")) {
+                equal(UiField.Kind.SECRET, field.kind);
+                equal("", field.read.get());
+            }
+        }
+        // Emptying the box again keeps the stored key; only the button removes it.
+        fixture.type("deepseek-api-key", "other");
+        equal("other", fixture.draft.serviceValue("deepseek-api-key"));
+        fixture.type("deepseek-api-key", "");
+        equal(Fixture.STORED_KEY, fixture.draft.serviceValue("deepseek-api-key"));
+        equal(0, fixture.pages.changes());
+        fixture.press("engine.clear");
+        check(fixture.calls.contains("refresh deepseek-api-key"), "the box is emptied");
+        equal("", fixture.draft.serviceValue("deepseek-api-key"));
+        equal(1, fixture.pages.changes());
+        fixture.draw();
+        fixture.canvas.find("status.missing: field.key");
+        fixture.canvas.find("field.needed");
+        check(!fixture.canvas.has("engine.clear"), "nothing left to remove");
+    }
+
+    private static void showsTheTestBesideItsButton() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.engine");
+        fixture.draw();
+        fixture.canvas.find("engine.test_ok_config");
+        fixture.press("engine.test");
+        fixture.draw();
+        fixture.canvas.find("engine.testing");
+        fixture.press("engine.test");
+        equal(1, Collections.frequency(fixture.calls, "test"));
+        fixture.test.accept("HTTP 401", true);
+        fixture.draw();
+        Text answer = fixture.canvas.find("HTTP 401");
+        Text button = fixture.canvas.exactly("engine.test");
+        check(answer.x > button.x && Math.abs(answer.y - button.y) < 12, "the answer is beside the button");
+        fixture.canvas.find("status.failed");
+        // Whatever was tested is no longer what the form holds.
+        fixture.type("deepseek-api-key", "better");
+        fixture.draw();
+        check(!fixture.canvas.has("HTTP 401"), "an outdated answer disappears");
+        fixture.press("engine.test");
+        fixture.draft.setServiceValue("deepseek-model", "changed-meanwhile");
+        fixture.test.accept("late", false);
+        fixture.draw();
+        check(!fixture.canvas.has("late"), "an answer for other values is not shown");
+        fixture.press("engine.test");
+        fixture.test.accept("Hello", false);
+        fixture.draw();
+        fixture.canvas.find("status.ok");
+    }
+
+    private static void choosesAModel() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.engine");
+        fixture.press("engine.choose");
+        check(fixture.calls.contains("fetch-models"), "the list is fetched without asking");
+        fixture.draw();
+        fixture.canvas.find("llm.fetching");
+        BiConsumer<List<String>, String> outdated = fixture.models;
+        fixture.models.accept(Collections.<String>emptyList(), "HTTP 500");
+        fixture.draw();
+        fixture.canvas.find("HTTP 500");
+        fixture.press("engine.refresh");
+        outdated.accept(Collections.singletonList("wrong"), "");
+        fixture.models.accept(Arrays.asList("first-model", "second-model"), "");
+        fixture.draw();
+        check(!fixture.canvas.has("wrong"), "only the latest answer counts");
+        fixture.canvas.find("engine.model_count: 2");
+        fixture.type("model-search", "SECOND");
+        fixture.draw();
+        check(!fixture.canvas.has("first-model"), "searching ignores case");
+        fixture.press("second-model");
+        equal("second-model", fixture.draft.serviceValue("deepseek-model"));
+        check(fixture.calls.contains("refresh deepseek-model"), "the field shows the choice");
+        fixture.draw();
+        check(fixture.panel.fieldBounds("deepseek-model") != null, "back on the form");
+
+        // A model the service does not list can be typed.
+        fixture.press("engine.choose");
+        fixture.models.accept(Collections.singletonList("first-model"), "");
+        fixture.type("model-search", " private ");
+        fixture.press("engine.model_use: private");
+        equal("private", fixture.draft.serviceValue("deepseek-model"));
+    }
+
+    private static void writesThePrompt() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.engine");
+        fixture.click("tab.prompt");
+        fixture.draw();
+        equal(null, fixture.panel.fieldBounds("prompt"));
+        fixture.canvas.find("engine.prompt_builtin_note");
+        fixture.choose("engine.prompt_use", "engine.prompt_own");
+        fixture.press("engine.prompt_target");
+        check(fixture.calls.contains("insert prompt {target}"), "the button types the placeholder");
+        equal("prompt", fixture.panel.focusedField());
+        check(!fixture.panel.key(UiKey.UP), "the arrows move between the lines");
+        check(fixture.panel.key(UiKey.NEXT), "tab leaves the editor");
+        fixture.type("prompt", "Line one\nLine two \\n");
+        equal("Line one\nLine two \\n", fixture.draft.customPrompt());
+        equal("Line one\nLine two \\n", fixture.draft.customPromptForSave());
+        equal(1, fixture.pages.changes());
+
+        fixture.click("tab.style");
+        fixture.draw();
+        fixture.canvas.find("engine.quality_unused");
+        fixture.type("prompt", "Use {mode}");
+        fixture.draw();
+        check(!fixture.canvas.has("engine.quality_unused"), "a prompt may ask for the quality mode");
+
+        fixture.click("tab.prompt");
+        fixture.choose("engine.prompt_use", "engine.prompt_builtin");
+        equal("", fixture.draft.customPrompt());
+        fixture.draw();
+        fixture.canvas.find("engine.prompt_lost");
+        fixture.choose("engine.prompt_use", "engine.prompt_own");
+        equal("Use {mode}", fixture.draft.customPrompt());
+        check(fixture.calls.contains("refresh prompt"), "the editor shows the text again");
+    }
+
+    private static void setsTheSpeedWithSliders() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.engine");
+        fixture.click("tab.style");
+        fixture.draw();
+        fixture.canvas.find("engine.throughput: 16");
+        Text workers = fixture.canvas.exactly("engine.workers");
+        check(fixture.panel.click(workers.x + 1, workers.y + 14), "press the slider");
+        equal(1, fixture.draft.workers());
+        fixture.panel.drag(WIDTH, 0);
+        equal(16, fixture.draft.workers());
+        fixture.panel.release();
+        fixture.draw();
+        Text batch = fixture.canvas.exactly("engine.batch");
+        fixture.panel.click(batch.x + 1, batch.y + 14);
+        fixture.panel.release();
+        equal(1, fixture.draft.batchSize());
+        fixture.draw();
+        fixture.canvas.find("engine.throughput: 16");
+        fixture.clickUnder("option.quality", 8);
+        equal(TranslationQuality.FAST, fixture.draft.quality());
     }
 
     private static void countsUnsavedChanges() {
@@ -271,14 +548,16 @@ public final class UiPanelSelfTest {
         fixture.draft.setCustomPromptText("Be brief");
         fixture.draft.setQuality(TranslationQuality.HIGH);
         equal(3, fixture.pages.changes());
-        fixture.pages.markPromptSaved();
-        equal(1, fixture.pages.changes());
         fixture.draft.toggleEnabled();
-        equal(0, fixture.pages.changes());
-        fixture.draft.applyLlmSettings("https://other.example.test", "m", "k");
-        check(fixture.pages.changes() > 0, "editor values count");
+        equal(2, fixture.pages.changes());
         fixture.pages.markSaved();
         equal(0, fixture.pages.changes());
+        String model = fixture.draft.serviceValue("gemini-model");
+        fixture.draft.setServiceValue("gemini-model", "other");
+        equal(1, fixture.pages.changes());
+        fixture.draft.setServiceValue("gemini-model", model);
+        equal(0, fixture.pages.changes());
+        check(fixture.draft.serviceEdits().isEmpty(), "a value set back is no edit");
     }
 
     private static void dragsTheHudPreview() {
@@ -409,6 +688,7 @@ public final class UiPanelSelfTest {
         // A hand-edited worker count is none of the choices; it is shown as it is, not replaced.
         fixture.draft.setWorkers(5);
         fixture.click("tab.engine");
+        fixture.click("tab.style");
         fixture.draw(960, 540, 0, 0);
         fixture.canvas.find("5");
         equal(5, fixture.draft.workers());
@@ -546,11 +826,14 @@ public final class UiPanelSelfTest {
     // ------------------------------------------------------------------ harness
 
     private static final class Fixture implements SettingsPages.Host {
+        private static final String STORED_KEY = "stored-secret";
         private final boolean verbose;
         private final SettingsDraft draft;
         private final SettingsPages pages;
         private final UiPanel panel;
         private final List<String> calls = new ArrayList<String>();
+        private BiConsumer<String, Boolean> test;
+        private BiConsumer<List<String>, String> models;
         private UiAppearance appearance = UiAppearance.DEFAULT;
         private Recorder canvas = new Recorder();
         /** Large steps, so every animation has finished by the next frame. */
@@ -558,6 +841,8 @@ public final class UiPanelSelfTest {
 
         private Fixture(String provider, boolean verbose) {
             this.verbose = verbose;
+            Map<String, String> stored = OnlineProviderConfig.from(null).serviceValues();
+            stored.put("deepseek-api-key", STORED_KEY);
             this.draft = SettingsDraft.builder()
                     .animatedUi(true).hudIndicator(true)
                     .offlineModel(OfflineModel.LITE)
@@ -569,8 +854,7 @@ public final class UiPanelSelfTest {
                     .hudIndicatorContent(HudIndicatorContent.DOT)
                     .hudIndicatorVisibility(HudIndicatorVisibility.ALWAYS)
                     .provider(provider)
-                    .llmEndpoint("https://api.example.test/v1/chat/completions/with/a/long/path")
-                    .llmApiKey("key").llmModel("model")
+                    .serviceValues(stored)
                     .targetLanguage("zh-TW").outgoingTargetLanguage("en")
                     .quality(TranslationQuality.STANDARD).workers(4).batchSize(4)
                     .build();
@@ -617,6 +901,49 @@ public final class UiPanelSelfTest {
             panel.click(group.x + offset, group.y + 20);
         }
 
+        /** Clicks a text drawn in full, for names that are the beginning of others. */
+        private void press(String text) {
+            draw();
+            Text target = canvas.exactly(text);
+            panel.click(target.x + 1, target.y + 1);
+        }
+
+        /** Picks an option whether the row shows its options side by side or in a list. */
+        private void choose(String label, String option) {
+            draw();
+            if (!canvas.has(label + ":") && canvas.texts.stream().noneMatch(text -> text.value.equals(option))) {
+                click(label);
+            }
+            click(option);
+            if (panel.listOpen()) {
+                click(option);
+            }
+        }
+
+        /** Does what the platform does when the player types into a box. */
+        private void type(String id, String text) {
+            for (UiField field : pages.fields()) {
+                if (field.id.equals(id)) {
+                    field.write.accept(text);
+                    return;
+                }
+            }
+            throw new AssertionError("No box for " + id);
+        }
+
+        private boolean shows(String text) {
+            draw();
+            return canvas.has(text);
+        }
+
+        private void checkViews(int[][] windows, String at) {
+            for (int[] window : windows) {
+                draw(window[0], window[1], window[0] / 2, window[1] / 2);
+                canvas.checkInside(window[0], window[1], at + " " + window[0]);
+                canvas.checkNoOverlap(at + " " + window[0] + "x" + window[1]);
+            }
+        }
+
         private void nextPage() {
             String[] order = {"general", "scopes", "engine", "outgoing", "hud"};
             for (int index = 0; index + 1 < order.length; index++) {
@@ -644,22 +971,22 @@ public final class UiPanelSelfTest {
         }
 
         @Override
-        public void providerChanged() { calls.add("provider-changed"); }
+        public void refreshField(String id) { calls.add("refresh " + id); }
 
         @Override
-        public void pickModel() { calls.add("pick-model"); }
+        public void insertText(String id, String text) { calls.add("insert " + id + " " + text); }
 
         @Override
-        public void fetchModels() { calls.add("fetch-models"); }
+        public void testConnection(BiConsumer<String, Boolean> done) {
+            calls.add("test");
+            test = done;
+        }
 
         @Override
-        public void openLlmEditor() { calls.add("llm"); }
-
-        @Override
-        public void testConnection() { calls.add("test"); }
-
-        @Override
-        public void applyPrompt() { calls.add("prompt"); }
+        public void fetchModels(BiConsumer<List<String>, String> done) {
+            calls.add("fetch-models");
+            models = done;
+        }
 
         @Override
         public void openDiagnostics() { calls.add("diagnostics"); }

@@ -6,21 +6,22 @@ import org.universaltranslator.core.HudIndicatorCorner;
 import org.universaltranslator.core.HudIndicatorSettings;
 import org.universaltranslator.core.HudIndicatorVisibility;
 import org.universaltranslator.core.HudLabelCache;
-import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.SettingsDraft;
 import org.universaltranslator.core.SettingsSelectionList;
 import org.universaltranslator.core.TranslationDisplayMode;
-import org.universaltranslator.core.TranslationQuality;
 import org.universaltranslator.core.TranslationTextColor;
 import org.universaltranslator.core.UiLimits;
 import org.universaltranslator.core.UiTextKeys;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
@@ -35,16 +36,11 @@ public final class SettingsPages {
     public static final String PAGE_ENGINE = "engine";
     public static final String FIELD_BLOCKED = "blocked-keywords";
     public static final String FIELD_KINDS = "disabled-kinds";
-    public static final String FIELD_ENDPOINT = "endpoint";
-    public static final String FIELD_PROMPT = "prompt";
-    /** The row a fetched model catalog hangs from. */
-    public static final String ROW_MODEL = "llm-model";
 
-    private static final String QUALITY = "quality";
-    private static final String SCREEN = "screen.universal_translator.";
-    private static final String OPTION = SCREEN + "option.";
+    static final String SCREEN = "screen.universal_translator.";
+    static final String OPTION = SCREEN + "option.";
+    static final String VALUE = "value.universal_translator.";
     private static final String HUD = SCREEN + "hud.";
-    private static final String VALUE = "value.universal_translator.";
 
     /** What the pages need from the platform screen that owns them. */
     public interface Host {
@@ -53,18 +49,25 @@ public final class SettingsPages {
         /** Display name of a provider or a language. */
         String optionName(SettingsSelectionList.Kind kind, String value);
 
-        /** Loads the stored endpoint, key and model of the newly selected provider into the draft. */
-        void providerChanged();
+        /** Shows the current value of a field again after something other than typing changed it. */
+        void refreshField(String id);
 
-        void pickModel();
+        /** Types {@code text} into a field where its cursor is. */
+        void insertText(String id, String text);
 
-        void fetchModels();
+        /**
+         * Tries the selected service with the values of the draft, unsaved ones included.
+         *
+         * @param done takes the outcome to show and whether it is a failure, on the render thread
+         */
+        void testConnection(BiConsumer<String, Boolean> done);
 
-        void openLlmEditor();
-
-        void testConnection();
-
-        void applyPrompt();
+        /**
+         * Asks the selected service which models it offers.
+         *
+         * @param done takes the models and what went wrong, empty if nothing did, on the render thread
+         */
+        void fetchModels(BiConsumer<List<String>, String> done);
 
         void openDiagnostics();
     }
@@ -73,16 +76,17 @@ public final class SettingsPages {
     private final Host host;
     private final Map<String, Supplier<Object>> tracked = new LinkedHashMap<String, Supplier<Object>>();
     private final Map<String, Object> saved = new LinkedHashMap<String, Object>();
+    private final List<UiField> fields = new ArrayList<UiField>();
+    private final EnginePage engine;
     private final List<UiPage> pages;
 
     public SettingsPages(SettingsDraft draft, Host host) {
         this.draft = draft;
         this.host = host;
-        this.pages = Arrays.asList(general(), scopes(), engine(), outgoing(), hud());
-        // Set by the LLM editor and the HUD preview rather than by a row of their own.
-        tracked.put("llm-endpoint", draft::llmEndpoint);
-        tracked.put("llm-key", draft::llmApiKey);
-        tracked.put(ROW_MODEL, draft::llmModel);
+        this.engine = new EnginePage(this, draft, host);
+        this.pages = Arrays.asList(general(), scopes(), engine.page(), outgoing(), hud());
+        fields.addAll(engine.fields());
+        // Set by the HUD preview rather than by a row of its own.
         tracked.put("hud-offset", () -> draft.hudIndicatorOffsetX() + "," + draft.hudIndicatorOffsetY());
         markSaved();
     }
@@ -91,17 +95,22 @@ public final class SettingsPages {
         return pages;
     }
 
+    /** The text boxes the platform has to create, on whichever page they are. */
+    public List<UiField> fields() {
+        return Collections.unmodifiableList(fields);
+    }
+
+    /** Why the selected service cannot start as it is configured, or null when nothing is absent. */
+    public String missingCredential() {
+        String missing = engine.missingField();
+        return missing == null ? null : tr(SCREEN + "engine.status.missing", missing);
+    }
+
     /** Makes the current values the ones {@link #changes()} compares against. */
     public void markSaved() {
         for (Map.Entry<String, Supplier<Object>> entry : tracked.entrySet()) {
             saved.put(entry.getKey(), entry.getValue().get());
         }
-    }
-
-    /** The prompt's own Apply button writes these two without the rest of the form. */
-    public void markPromptSaved() {
-        saved.put(QUALITY, tracked.get(QUALITY).get());
-        saved.put(FIELD_PROMPT, tracked.get(FIELD_PROMPT).get());
     }
 
     /** Number of settings that differ from what was last saved. */
@@ -151,84 +160,14 @@ public final class SettingsPages {
                 draft::translatePlayerNames, draft::toggleTranslatePlayerNames));
         rows.add(toggle("mixed", OPTION + "mixed",
                 draft::translateEnglishOnly, draft::toggleTranslateEnglishOnly));
-        rows.add(field(FIELD_BLOCKED, tr(SCREEN + "blocked_keywords"), draft::blockedKeywords)
+        rows.add(field(FIELD_BLOCKED, tr(SCREEN + "blocked_keywords"), UiLimits.KEYWORDS_MAX_CHARS,
+                draft::blockedKeywords, draft::setBlockedKeywords)
                 .hint(tr(SCREEN + "blocked_keywords_hint",
                         UiLimits.KEYWORDS_MAX_ENTRIES, UiLimits.KEYWORD_MAX_CHARS)));
         String kindsHint = tr(SCREEN + "disabled_kinds_hint", UiLimits.KINDS_MAX_ENTRIES);
-        rows.add(field(FIELD_KINDS, tr(SCREEN + "disabled_kinds"), draft::disabledKinds).hint(kindsHint));
+        rows.add(field(FIELD_KINDS, tr(SCREEN + "disabled_kinds"), UiLimits.KINDS_MAX_CHARS,
+                draft::disabledKinds, draft::setDisabledKinds).hint(kindsHint));
         return page("scopes", rows).note(constant(kindsHint));
-    }
-
-    private UiPage engine() {
-        BooleanSupplier offline = draft::isOfflineProvider;
-        BooleanSupplier llm = draft::usesLlmProvider;
-        BooleanSupplier libre = draft::isLibreTranslateProvider;
-        BooleanSupplier configFileOnly = () -> !draft.isOfflineProvider() && !draft.usesLlmProvider()
-                && !draft.isLibreTranslateProvider();
-        final String keySet = tr(SCREEN + "engine.key_set");
-        final String unset = tr(SCREEN + "engine.key_unset");
-
-        List<UiRow> rows = new ArrayList<UiRow>();
-        rows.add(selection("provider", OPTION + "provider", SettingsSelectionList.Kind.PROVIDER,
-                draft::provider, value -> {
-                    if (!value.equalsIgnoreCase(draft.provider())) {
-                        draft.selectProvider(value);
-                        host.providerChanged();
-                    }
-                }));
-
-        final OfflineModel[] models = OfflineModel.values();
-        String[] modelNames = new String[models.length];
-        for (int index = 0; index < models.length; index++) {
-            modelNames[index] = models[index].displayName();
-        }
-        rows.add(choice("offline-model", OPTION + "model", modelNames,
-                () -> indexOf(models, draft.offlineModel()), index -> draft.setOfflineModel(models[index]),
-                draft::offlineModel).visibleWhen(offline));
-        rows.add(toggle("download", OPTION + "download",
-                draft::offlineAutoDownload, draft::toggleOfflineAutoDownload).visibleWhen(offline));
-        rows.add(toggle("fallback", OPTION + "fallback",
-                draft::apiFallback, draft::toggleApiFallback).visibleWhen(offline));
-
-        rows.add(UiRow.action(ROW_MODEL, label(SCREEN + "engine.model"), host::pickModel)
-                .value(() -> isBlank(draft.llmModel()) ? unset : draft.llmModel().trim()).visibleWhen(llm));
-        rows.add(UiRow.action("fetch-models", tr(SCREEN + "llm.fetch_models"), host::fetchModels)
-                .visibleWhen(llm));
-        rows.add(UiRow.action("llm-settings", tr(SCREEN + "llm.title"), host::openLlmEditor)
-                .visibleWhen(llm));
-        rows.add(UiRow.info("llm-summary", () -> host.translate(SCREEN + "engine.summary",
-                shortEndpoint(draft.llmEndpoint()), isBlank(draft.llmApiKey()) ? unset : keySet))
-                .visibleWhen(llm));
-
-        // Only LibreTranslate reads this key; showing it elsewhere let players edit a dead value.
-        rows.add(field(FIELD_ENDPOINT, tr(SCREEN + "endpoint"), draft::endpointText)
-                .hint(tr(SCREEN + "endpoint_hint")).visibleWhen(libre));
-        rows.add(UiRow.info("config-file", constant(tr(SCREEN + "engine.config_file")))
-                .visibleWhen(configFileOnly));
-        rows.add(UiRow.action("test", tr(SCREEN + "engine.test"), host::testConnection)
-                .visibleWhen(() -> draft.usesLlmProvider() || draft.isLibreTranslateProvider()));
-        rows.add(UiRow.action("check", tr(SCREEN + "engine.check"), host::testConnection)
-                .visibleWhen(configFileOnly));
-
-        final TranslationQuality[] qualities = TranslationQuality.values();
-        String[] qualityNames = new String[qualities.length];
-        for (int index = 0; index < qualities.length; index++) {
-            qualityNames[index] = named("quality.", qualities[index].configName());
-        }
-        rows.add(choice(QUALITY, OPTION + "quality", qualityNames,
-                () -> indexOf(qualities, draft.quality()), index -> draft.setQuality(qualities[index]),
-                draft::quality));
-        rows.add(numbers("workers", OPTION + "workers", SettingsDraft.workerChoices(),
-                draft::workers, draft::setWorkers));
-        rows.add(numbers("batch-size", OPTION + "batch_size", SettingsDraft.batchChoices(),
-                draft::batchSize, draft::setBatchSize));
-        rows.add(field(FIELD_PROMPT, tr(SCREEN + "diagnostics.prompt"), draft::customPromptText)
-                .hint(tr(SCREEN + "diagnostics.prompt_hint")));
-        rows.add(UiRow.action("apply-prompt", tr(SCREEN + "diagnostics.prompt_apply"), host::applyPrompt));
-
-        final String offlineNote = tr(SCREEN + "info.offline");
-        final String apiNote = tr(SCREEN + "info.api");
-        return page(PAGE_ENGINE, rows).warning(() -> draft.isOfflineProvider() ? offlineNote : apiNote);
     }
 
     private UiPage outgoing() {
@@ -312,10 +251,14 @@ public final class SettingsPages {
     // ------------------------------------------------------------------ row helpers
 
     private UiPage page(String id, final List<UiRow> rows) {
-        return new UiPage(id, tr(SCREEN + "tab." + id), () -> rows);
+        return page(id, () -> rows);
     }
 
-    private UiRow toggle(String id, String key, BooleanSupplier current, Runnable flip) {
+    UiPage page(String id, Supplier<List<UiRow>> rows) {
+        return new UiPage(id, tr(SCREEN + "tab." + id), rows);
+    }
+
+    UiRow toggle(String id, String key, BooleanSupplier current, Runnable flip) {
         final String on = tr(UiTextKeys.onOff(true));
         final String off = tr(UiTextKeys.onOff(false));
         return track(id, UiRow.toggle(id, label(key), current, flip)
@@ -328,7 +271,7 @@ public final class SettingsPages {
     }
 
     private UiRow selection(String id, String key, final SettingsSelectionList.Kind kind,
-            final Supplier<String> current, final java.util.function.Consumer<String> select) {
+            final Supplier<String> current, final Consumer<String> select) {
         final String[] values = SettingsSelectionList.values(kind);
         String[] names = new String[values.length];
         for (int index = 0; index < values.length; index++) {
@@ -345,28 +288,30 @@ public final class SettingsPages {
                 .value(() -> host.optionName(kind, current.get()));
     }
 
-    private UiRow numbers(String id, String key, final int[] values, final IntSupplier current,
+    UiRow numbers(String id, String label, final int[] values, final IntSupplier current,
             final IntConsumer select) {
         String[] names = new String[values.length];
         for (int index = 0; index < values.length; index++) {
             names[index] = Integer.toString(values[index]);
         }
-        return choice(id, key, names, () -> {
+        return track(id, UiRow.choice(id, label, names, () -> {
             for (int index = 0; index < values.length; index++) {
                 if (values[index] == current.getAsInt()) {
                     return index;
                 }
             }
             return -1;
-        }, index -> select.accept(values[index]), current::getAsInt)
+        }, index -> select.accept(values[index])), current::getAsInt)
                 .value(() -> Integer.toString(current.getAsInt()));
     }
 
-    private UiRow field(String id, String label, Supplier<String> current) {
+    private UiRow field(String id, String label, int maxLength, Supplier<String> current,
+            Consumer<String> change) {
+        fields.add(new UiField(id, label, UiField.Kind.LINE, maxLength, current, change));
         return track(id, UiRow.text(id, label, current), current::get);
     }
 
-    private UiRow track(String id, UiRow row, Supplier<Object> state) {
+    UiRow track(String id, UiRow row, Supplier<Object> state) {
         tracked.put(id, state);
         return row;
     }
@@ -375,29 +320,19 @@ public final class SettingsPages {
         return host.translate(key, arguments);
     }
 
-    private String label(String optionKey) {
+    String label(String optionKey) {
         return UiText.label(host.translate(optionKey, ""));
     }
 
-    private String named(String group, String configName) {
+    String named(String group, String configName) {
         return tr(VALUE + group + configName.replace('-', '_'));
     }
 
-    private static Supplier<String> constant(final String value) {
+    static Supplier<String> constant(final String value) {
         return () -> value;
     }
 
-    private static <E> int indexOf(E[] values, E current) {
+    static <E> int indexOf(E[] values, E current) {
         return Arrays.asList(values).indexOf(current);
-    }
-
-    private static boolean isBlank(String value) {
-        return value == null || value.trim().isEmpty();
-    }
-
-    /** Keeps the read-only endpoint on one line; the editor still holds the full value. */
-    private static String shortEndpoint(String value) {
-        String trimmed = value == null ? "" : value.trim();
-        return trimmed.length() <= 40 ? trimmed : "..." + trimmed.substring(trimmed.length() - 37);
     }
 }

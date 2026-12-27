@@ -13,6 +13,10 @@ All four are configured through the settings screen's "LLM API settings…" edit
 and key are stored per service — or directly in the configuration file. The connection test uses
 each service's own protocol instead of posting an OpenAI chat request.
 
+On Fabric 26.4 and 26.4.1 the Engine tab has the fields of every service, so the file need not be
+edited; only custom request headers (`custom-api-header.*`) and advanced options such as timeouts and
+retries still belong in the configuration file.
+
 The canonical list of provider-specific property names and safe custom-JSON examples is maintained in
 the [Simplified Chinese API guide](../Zh-cn/ONLINE_APIS.md). Never publish real credentials. Remote
 endpoints must use HTTPS; HTTP is allowed only for the exact loopback hosts `127.0.0.1`, `localhost`,

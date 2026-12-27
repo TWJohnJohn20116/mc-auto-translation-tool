@@ -29,6 +29,20 @@ public final class UiRow {
     int maximum;
     Supplier<String> value = () -> "";
     UiCustomControl custom;
+    /** Null for a row with the usual label and control. */
+    UiBlock block;
+    /** How many rows with the same number share one line. */
+    int columns = 1;
+    boolean pinned;
+    /** A text row whose content is covered while it is typed. */
+    boolean secret;
+    boolean multiline;
+    BooleanSupplier missing = () -> false;
+    private Supplier<String> placeholder;
+    /** Caption of the small button beside a text field, or null. */
+    String buttonLabel;
+    BooleanSupplier buttonShown = () -> false;
+    Runnable button;
 
     private UiRow(Kind kind, String id, String label) {
         this.kind = kind;
@@ -114,6 +128,60 @@ public final class UiRow {
         return this;
     }
 
+    UiRow block(UiBlock drawing) {
+        block = drawing;
+        return this;
+    }
+
+    UiRow columns(int count) {
+        columns = count;
+        return this;
+    }
+
+    /** Leaves the drawing to the header of the page for as long as there is room for one. */
+    UiRow pinned() {
+        pinned = true;
+        return this;
+    }
+
+    /** Covers what is typed and keeps it from the narrator. */
+    UiRow secret() {
+        secret = true;
+        return this;
+    }
+
+    UiRow multiline() {
+        multiline = true;
+        return this;
+    }
+
+    /** Marks the field while a value the service cannot do without is absent. */
+    UiRow missingWhen(BooleanSupplier condition) {
+        missing = condition;
+        return this;
+    }
+
+    /** What an empty field shows; the hint unless something else is given. */
+    UiRow placeholder(Supplier<String> text) {
+        placeholder = text;
+        return this;
+    }
+
+    String placeholderText() {
+        return placeholder == null ? hint : placeholder.get();
+    }
+
+    UiRow button(String caption, BooleanSupplier shown, Runnable action) {
+        buttonLabel = caption;
+        buttonShown = shown;
+        button = action;
+        return this;
+    }
+
+    boolean hasButton() {
+        return buttonLabel != null && buttonShown.getAsBoolean();
+    }
+
     boolean focusable() {
         return kind != Kind.INFO && kind != Kind.CUSTOM && enabled.getAsBoolean();
     }
@@ -130,6 +198,12 @@ public final class UiRow {
             }
         }
         String text = value.get();
+        if (kind == Kind.TEXT) {
+            if (text == null || text.isEmpty()) {
+                return placeholderText();
+            }
+            return secret ? "****" : text;
+        }
         return text == null ? "" : text;
     }
 }

@@ -50,6 +50,7 @@ public final class ProviderSelfTest {
         sendsCustomRequestsAndRetriesTransientFailures();
         reportsRefusedLocalServicesWithoutRetrying();
         createsEveryConfiguredProviderWithoutNetworkTraffic();
+        namesTheFieldsEveryProviderReads();
         cyclesTheCompleteProviderCatalog();
         keepsLlmEditorCredentialsProviderSpecific();
         doesNotLeakVolcengineSecretsIntoHeaders();
@@ -1896,6 +1897,65 @@ public final class ProviderSelfTest {
             }
         }
         assertThrows(() -> OnlineProviderConfig.from(new Properties()).create("baidu"));
+    }
+
+    /** The settings screen is built from this table, so it has to agree with what create() reads. */
+    private static void namesTheFieldsEveryProviderReads() throws Exception {
+        Properties defaults = new Properties();
+        OnlineProviderConfig.applyDefaults(defaults);
+        for (ServiceField field : ServiceField.all()) {
+            if (!defaults.containsKey(field.key())) {
+                throw new AssertionError("Unknown configuration key " + field.key());
+            }
+            assertTrue((field.vendorName() == null) != (field.labelKey() == null));
+            if (field.kind() == ServiceField.Kind.CHOICE) {
+                assertTrue(Arrays.asList(field.options()).contains(defaults.getProperty(field.key())));
+            }
+            assertTrue(defaults.getProperty(field.key()).length() <= field.maxLength());
+        }
+        for (String provider : TranslationProviderCatalog.values()) {
+            List<ServiceField> fields = ServiceField.of(provider);
+            assertEquals("offline".equals(provider), fields.isEmpty());
+            if (fields.isEmpty()) {
+                continue;
+            }
+            Properties filled = new Properties();
+            filled.putAll(defaults);
+            for (ServiceField field : fields) {
+                if (field.required() && filled.getProperty(field.key()).isEmpty()) {
+                    filled.setProperty(field.key(), "value");
+                }
+            }
+            closeAfterCreating(filled, provider);
+            for (ServiceField field : fields) {
+                if (field.kind() == ServiceField.Kind.CHOICE) {
+                    continue;
+                }
+                Properties blank = new Properties();
+                blank.putAll(filled);
+                blank.setProperty(field.key(), "");
+                if (!field.required()) {
+                    closeAfterCreating(blank, provider);
+                } else if (!"azure-openai".equals(provider) && !"custom-api-content-type".equals(field.key())) {
+                    // Those only find out from the service that something is absent.
+                    try {
+                        closeAfterCreating(blank, provider);
+                    } catch (IllegalArgumentException expected) {
+                        continue;
+                    }
+                    throw new AssertionError(provider + " starts without " + field.key());
+                }
+            }
+        }
+        assertTrue(ServiceField.of("unknown").isEmpty());
+        assertTrue(ServiceField.of(null).isEmpty());
+    }
+
+    private static void closeAfterCreating(Properties values, String name) throws Exception {
+        TranslationProvider provider = OnlineProviderConfig.from(values).create(name);
+        if (provider instanceof AutoCloseable) {
+            ((AutoCloseable) provider).close();
+        }
     }
 
     private static void cyclesTheCompleteProviderCatalog() {

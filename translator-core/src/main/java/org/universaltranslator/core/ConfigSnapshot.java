@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 
@@ -555,6 +556,7 @@ public final class ConfigSnapshot {
                 .quality(translationQuality())
                 .workers(translationWorkers())
                 .batchSize(batchSize())
+                .serviceValues(onlineProviderConfig.serviceValues())
                 .endpointText(endpoint)
                 .blockedKeywords(blockedKeywords)
                 .disabledKinds(disabledKinds.storageForm())
@@ -565,7 +567,7 @@ public final class ConfigSnapshot {
 
     /** Builds the saved snapshot from the shared draft in one pass. */
     public ConfigSnapshot withDraft(SettingsDraft draft) {
-        return withAllSettings(
+        ConfigSnapshot saved = withAllSettings(
                 draft.enabled(),
                 draft.translateChat(),
                 draft.translateOther(),
@@ -594,6 +596,13 @@ public final class ConfigSnapshot {
                 draft.customPromptForSave(),
                 draft.workers(),
                 draft.batchSize());
+        Map<String, String> edits = draft.serviceEdits();
+        if (edits.isEmpty()) {
+            return saved;
+        }
+        Properties properties = saved.properties();
+        properties.putAll(edits);
+        return rebuild(properties, saved.ownedPromptKeys);
     }
 
     public ConfigSnapshot withEnabled(boolean enabled) {

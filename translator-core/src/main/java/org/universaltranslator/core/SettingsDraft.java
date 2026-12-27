@@ -1,5 +1,12 @@
 package org.universaltranslator.core;
 
+import org.universaltranslator.core.provider.OnlineProviderConfig;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * Mutable draft of every value the settings screen can edit.
  *
@@ -55,6 +62,13 @@ public final class SettingsDraft {
     private String disabledKinds;
     /** Current custom-prompt editor text, before the editor-length clamp Save applies. */
     private String customPromptText;
+    /** Stored fields of every online service, by configuration key. */
+    private Map<String, String> serviceValues = Collections.emptyMap();
+    /** What the player changed in them; kept while switching between services. */
+    private final Map<String, String> serviceEdits = new LinkedHashMap<String, String>();
+    /** Contents of the key boxes, which start empty because a stored key is never shown again. */
+    private final Map<String, String> typedSecrets = new HashMap<String, String>();
+    private int serviceRevision;
     private boolean hudDragging;
     private double hudDragLastX;
     private double hudDragLastY;
@@ -106,6 +120,7 @@ public final class SettingsDraft {
         public Builder blockedKeywords(String value) { draft.blockedKeywords = nonNull(value); return this; }
         public Builder disabledKinds(String value) { draft.disabledKinds = nonNull(value); return this; }
         public Builder customPromptText(String value) { draft.customPromptText = nonNull(value); return this; }
+        public Builder serviceValues(Map<String, String> values) { draft.serviceValues = new HashMap<String, String>(values); return this; }
 
         public SettingsDraft build() {
             return draft;
@@ -281,6 +296,80 @@ public final class SettingsDraft {
         provider = selectedProvider;
     }
 
+    /** Chooses a service whose fields are edited with {@link #setServiceValue} and its siblings. */
+    public void selectService(String selectedProvider) {
+        provider = selectedProvider;
+        serviceChanged();
+    }
+
+    private void serviceChanged() {
+        serviceRevision++;
+        if (usesLlmProvider()) {
+            // Save writes these three for the selected provider; left alone they would carry the
+            // address and key of another one, or an edit that was taken back, over to it.
+            String[] keys = OnlineProviderConfig.llmEditorKeys(provider);
+            loadLlmSettings(serviceValue(keys[0]), serviceValue(keys[1]), serviceValue(keys[2]));
+        }
+    }
+
+    /** The current value of one service field, including edits that are not saved yet. */
+    public String serviceValue(String key) {
+        String typed = typedSecret(key).trim();
+        if (!typed.isEmpty()) {
+            return typed;
+        }
+        String edited = serviceEdits.get(key);
+        return edited != null ? edited : nonNull(serviceValues.get(key));
+    }
+
+    public void setServiceValue(String key, String value) {
+        String next = nonNull(value);
+        if (next.equals(serviceValue(key))) {
+            return;
+        }
+        if (next.equals(nonNull(serviceValues.get(key)))) {
+            serviceEdits.remove(key);
+        } else {
+            serviceEdits.put(key, next);
+        }
+        serviceChanged();
+    }
+
+    /** What is in the box of a key; empty while the stored key is in use. */
+    public String typedSecret(String key) {
+        return nonNull(typedSecrets.get(key));
+    }
+
+    /** An emptied box falls back to the stored key, so a slip cannot delete it. */
+    public void setTypedSecret(String key, String value) {
+        if (!typedSecret(key).equals(nonNull(value))) {
+            typedSecrets.put(key, nonNull(value));
+            serviceChanged();
+        }
+    }
+
+    public void clearSecret(String key) {
+        typedSecrets.remove(key);
+        setServiceValue(key, "");
+        serviceChanged();
+    }
+
+    /** Every changed service field, by configuration key. */
+    public Map<String, String> serviceEdits() {
+        Map<String, String> edits = new LinkedHashMap<String, String>(serviceEdits);
+        for (String key : typedSecrets.keySet()) {
+            if (!typedSecret(key).trim().isEmpty()) {
+                edits.put(key, serviceValue(key));
+            }
+        }
+        return edits;
+    }
+
+    /** Changes whenever the service or one of its fields does, which outdates a connection test. */
+    public int serviceRevision() {
+        return serviceRevision;
+    }
+
     public void setTargetLanguage(String language) {
         targetLanguage = TargetLanguage.canonicalize(language);
     }
@@ -312,6 +401,15 @@ public final class SettingsDraft {
     public void setBlockedKeywords(String value) { blockedKeywords = nonNull(value); }
     public void setDisabledKinds(String value) { disabledKinds = nonNull(value); }
     public void setCustomPromptText(String value) { customPromptText = nonNull(value); }
+
+    /** The custom prompt as real text, for an editor with several lines. */
+    public String customPrompt() {
+        return TranslationPrompt.fromEditorText(customPromptText).replace("\r\n", "\n").replace('\r', '\n');
+    }
+
+    public void setCustomPrompt(String value) {
+        customPromptText = TranslationPrompt.toEditorText(nonNull(value));
+    }
 
     /** Copies all four text widgets into the draft immediately before building a saved config. */
     public void syncTextFields(String endpointValue, String blockedValue, String disabledValue,

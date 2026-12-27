@@ -262,6 +262,15 @@ public final class OnlineProviderConfig {
         }
     }
 
+    /** The value of every {@link ServiceField}, exactly as stored, by configuration key. */
+    public Map<String, String> serviceValues() {
+        Map<String, String> fields = new LinkedHashMap<String, String>();
+        for (String key : ServiceField.keys()) {
+            fields.put(key, rawValue(key));
+        }
+        return fields;
+    }
+
     /** Returns the independently stored editor values for the selected LLM provider. */
     public LlmEditorSettings llmEditorSettings(String provider) {
         String[] keys = llmEditorKeys(provider);
@@ -778,7 +787,8 @@ public final class OnlineProviderConfig {
         }
     }
 
-    private static String[] llmEditorKeys(String provider) {
+    /** The configuration keys holding the endpoint, the key and the model of an LLM provider. */
+    public static String[] llmEditorKeys(String provider) {
         String selected = provider == null ? "" : provider.trim().toLowerCase(java.util.Locale.ROOT);
         if ("deepseek".equals(selected)) {
             return new String[]{"deepseek-endpoint", "deepseek-api-key", "deepseek-model"};

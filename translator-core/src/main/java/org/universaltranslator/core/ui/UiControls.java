@@ -1,0 +1,132 @@
+package org.universaltranslator.core.ui;
+
+import java.util.List;
+
+/** Drawing shared by the pages that are more than a list of rows. */
+final class UiControls {
+    static final int GLYPH_HEIGHT = 8;
+    static final int LINE = 10;
+    /** From the top of a caption to the top of what it describes. */
+    static final int CAPTION = 12;
+    static final int RADIUS = 4;
+    private static final int KNOB = 8;
+    static final int SLIDER = CAPTION + KNOB;
+
+    private UiControls() {
+    }
+
+    /** Caption of a group, with the focus ring around the whole group when the keyboard is on it. */
+    static void group(UiPanel.Stage stage, UiRow row, String caption, UiRect area, int captionWidth) {
+        group(stage, row, caption, area, captionWidth, 3);
+    }
+
+    /** @param reach how far above and below the group the focus ring may go without touching others */
+    static void group(UiPanel.Stage stage, UiRow row, String caption, UiRect area, int captionWidth, int reach) {
+        stage.place(row, area);
+        if (stage.focused(row.id)) {
+            ring(stage, new UiRect(area.left - 3, area.top - reach, area.right + 3, area.bottom + reach), RADIUS,
+                    stage.theme.panel);
+        }
+        stage.canvas.text(UiText.ellipsize(stage.metrics, caption, captionWidth), area.left, area.top,
+                row.enabled.getAsBoolean() ? stage.theme.textMuted : stage.theme.textDisabled);
+    }
+
+    /** Outlines {@code area}, whose inside becomes {@code fill}. */
+    static void ring(UiPanel.Stage stage, UiRect area, int radius, int fill) {
+        stage.canvas.roundFill(area.left - 1, area.top - 1, area.right + 1, area.bottom + 1, radius + 1,
+                stage.theme.text);
+        stage.canvas.roundFill(area.left, area.top, area.right, area.bottom, radius, fill);
+    }
+
+    /** A caption and its value above a track; works on a stepper and on a choice with ordered options. */
+    static void slider(UiPanel.Stage stage, UiRow row, String caption, UiRect area) {
+        slider(stage, row, caption, area, 3);
+    }
+
+    static void slider(UiPanel.Stage stage, final UiRow row, String caption, UiRect area, int reach) {
+        boolean choice = row.kind == UiRow.Kind.CHOICE;
+        final int minimum = choice ? 0 : row.minimum;
+        final int maximum = choice ? row.options.length - 1 : row.maximum;
+        // A hand-edited value may be none of the options; its number is shown all the same.
+        int current = Math.max(minimum, row.number.getAsInt());
+        String value = choice ? row.value.get() : Integer.toString(current);
+        int valueWidth = stage.metrics.width(value);
+        group(stage, row, caption, area, area.width() - valueWidth - 6, reach);
+        boolean enabled = row.enabled.getAsBoolean();
+        UiTheme theme = stage.theme;
+        stage.canvas.text(value, area.right - valueWidth, area.top, enabled ? theme.text : theme.textDisabled);
+
+        final int left = area.left;
+        final int travel = Math.max(1, area.width() - KNOB);
+        final int range = maximum - minimum;
+        int top = area.top + CAPTION;
+        int knob = left + (current - minimum) * travel / range;
+        UiRect target = new UiRect(left, top - 3, area.right, top + KNOB + 3);
+        int filled = !enabled ? theme.trackOff : stage.over(target) ? theme.accentHover : theme.accent;
+        stage.canvas.roundFill(left, top + 2, area.right, top + 6, 2, enabled ? theme.trackOff : theme.disabledFill);
+        stage.canvas.roundFill(left, top + 2, knob + KNOB / 2, top + 6, 2, filled);
+        stage.canvas.roundFill(knob, top, knob + KNOB, top + KNOB, KNOB / 2, filled);
+        stage.canvas.roundFill(knob + 2, top + 2, knob + 6, top + 6, 2, theme.panel);
+        if (enabled) {
+            stage.follow(target, new UiPanel.Drag() {
+                @Override
+                public void to(double x, double y) {
+                    long step = Math.round((x - left - KNOB / 2.0D) * range / travel);
+                    row.change.accept((int) Math.max(minimum, Math.min(maximum, minimum + step)));
+                }
+
+                @Override
+                public void end() {
+                }
+            });
+        }
+    }
+
+    /** Background of a card; the chosen one is outlined in the accent colour. */
+    static void card(UiPanel.Stage stage, UiRect area, boolean chosen, boolean over, boolean enabled) {
+        UiTheme theme = stage.theme;
+        int fill = !enabled ? theme.disabledFill : chosen ? theme.tabActive
+                : over ? theme.controlHover : theme.control;
+        if (chosen) {
+            stage.canvas.roundFill(area.left, area.top, area.right, area.bottom, RADIUS,
+                    enabled ? theme.accent : theme.trackOff);
+            stage.canvas.roundFill(area.left + 1, area.top + 1, area.right - 1, area.bottom - 1, RADIUS - 1, fill);
+        } else {
+            stage.canvas.roundFill(area.left, area.top, area.right, area.bottom, RADIUS, fill);
+        }
+    }
+
+    static int cardText(UiTheme theme, boolean chosen, boolean over, boolean enabled) {
+        return !enabled ? theme.textDisabled : chosen || over ? theme.text : theme.textMuted;
+    }
+
+    /** Width a button needs for its caption, but never more than {@code limit}. */
+    static int buttonWidth(UiMetrics metrics, String caption, int limit) {
+        return Math.min(limit, metrics.width(caption) + 12);
+    }
+
+    static void button(UiPanel.Stage stage, UiRect area, String caption, boolean enabled, boolean focused,
+            Runnable action) {
+        UiTheme theme = stage.theme;
+        if (focused) {
+            ring(stage, new UiRect(area.left - 1, area.top - 1, area.right + 1, area.bottom + 1), RADIUS + 1,
+                    theme.panel);
+        }
+        stage.canvas.roundFill(area.left, area.top, area.right, area.bottom, RADIUS,
+                !enabled ? theme.disabledFill : stage.over(area) ? theme.controlHover : theme.control);
+        String shown = UiText.ellipsize(stage.metrics, caption, area.width() - 4);
+        stage.canvas.text(shown, area.left + (area.width() - stage.metrics.width(shown) + 1) / 2,
+                area.top + (area.height() - GLYPH_HEIGHT) / 2, enabled ? theme.text : theme.textDisabled);
+        if (enabled) {
+            stage.click(area, action);
+        }
+    }
+
+    static void lines(UiPanel.Stage stage, List<String> lines, int left, int top, int color) {
+        int y = top;
+        for (String line : lines) {
+            stage.canvas.text(line, left, y, color);
+            y += LINE;
+        }
+    }
+}

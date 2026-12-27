@@ -50,6 +50,10 @@
   未儲存計數才會一致；`fits` 回傳 false 時退回一般列表。`UiShapes.roundFill` 的矩形互相重疊，只能用不透明色，
   不要改回細橫條：26.x 用取整後的外框決定疊放順序，不足一個介面像素的橫條會被畫到底層。
   可點區域一律在繪製時登記，不要另外算一份座標；行為改動要補 `UiPanelSelfTest`。
+  引擎分頁由 `EnginePage` 負責，各服務的欄位只宣告在 `ServiceField`：新增服務或設定鍵時改這張表，不要在畫面
+  另外列欄位；`ProviderSelfTest` 會比對它與 `OnlineProviderConfig.create` 是否一致。金鑰欄位一律用
+  `Kind.SECRET`，已儲存的內容不得傳給畫面。多行文字框要在 `pushTextInput()` 範圍內繪製，否則模組會把玩家正在
+  編輯的提示詞當成遊戲文字送去翻譯。
 - **`TargetLanguage.displayName()` 保持各語言的自稱**（简体中文／繁體中文／日本語）：`TranslationPrompt`
   用它組提示詞，`CoreSelfTest` 也把它當契約測，不要改成語言鍵。
 - **改到非 PR 路徑的程式碼要手動觸發 `legacy-targets.yml` 驗證**：`platforms/forge/shared/legacy-common`

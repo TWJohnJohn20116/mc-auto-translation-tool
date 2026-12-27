@@ -132,6 +132,16 @@ public final class TranslationProviderCatalog {
         return row != null && row.llmEditor;
     }
 
+    /**
+     * Whether the provider is a language model that is told what to do by a prompt.
+     *
+     * <p>Only these read the quality mode, the custom prompt and the batch size. DeepL shares the
+     * endpoint/key/model editor but is a translation service that takes none of the three.
+     */
+    public static boolean usesPrompt(String provider) {
+        return usesLlmEditor(provider) && !"deepl".equalsIgnoreCase(provider.trim());
+    }
+
     /** The row for {@code provider}, or {@code null} when the id is unknown. */
     private static Provider find(String provider) {
         if (provider == null) {
