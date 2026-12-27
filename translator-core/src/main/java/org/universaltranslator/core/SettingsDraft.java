@@ -1,0 +1,386 @@
+package org.universaltranslator.core;
+
+/**
+ * Mutable draft of every value the settings screen can edit.
+ *
+ * <p>The ten platform screens used to each declare the same booleans, enums, strings and
+ * counters, copy the config fields in their constructors, and reimplement the same toggle,
+ * cycling, drag and save-snapshot rules. Keeping the draft here gives every generation one
+ * source of truth for those decisions; platform code only maps a config snapshot into this
+ * object, builds widgets, and maps the finished draft back into its own config type.
+ *
+ * <p>This class has no Minecraft or UI dependency and is compiled for Java 8 so the oldest
+ * Ornithe and Forge targets can mount it unchanged.
+ */
+public final class SettingsDraft {
+    private static final int[] WORKER_CHOICES = {1, 2, 4, 6, 8, 12, 16};
+    private static final int[] BATCH_CHOICES = {1, 2, 4, 8, 12, 16};
+
+    private boolean enabled;
+    private boolean translateChat;
+    private boolean translateOther;
+    private boolean translateVanilla;
+    private boolean translateOutgoing;
+    private boolean translatePlayerNames;
+    private boolean animatedUi;
+    private boolean hudIndicator;
+    private boolean diskCache;
+    private boolean offlineAutoDownload;
+    private OfflineModel offlineModel;
+    private boolean apiFallback;
+    private TranslationDisplayMode displayMode;
+    private boolean translateEnglishOnly;
+    private TranslationTextColor translatedTextColor;
+    private HudIndicatorCorner hudIndicatorCorner;
+    private int hudIndicatorSize;
+    private int hudIndicatorMargin;
+    private HudIndicatorColor hudIndicatorColor;
+    private HudIndicatorContent hudIndicatorContent;
+    private HudIndicatorVisibility hudIndicatorVisibility;
+    private int hudIndicatorOffsetX;
+    private int hudIndicatorOffsetY;
+    /** Volatile: request workers compare the provider they started with against this value. */
+    private volatile String provider;
+    private volatile String llmEndpoint;
+    private volatile String llmApiKey;
+    private volatile String llmModel;
+    private String targetLanguage;
+    private String outgoingTargetLanguage;
+    private TranslationQuality quality;
+    private int workers;
+    private int batchSize;
+    /** Current text of the LibreTranslate endpoint box; not the selected LLM provider's endpoint. */
+    private String endpointText;
+    private String blockedKeywords;
+    private String disabledKinds;
+    /** Current custom-prompt editor text, before the editor-length clamp Save applies. */
+    private String customPromptText;
+    private boolean hudDragging;
+    private double hudDragLastX;
+    private double hudDragLastY;
+
+    private SettingsDraft() {
+    }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /** Fluent seed used by each platform config's {@code toDraft()} mapper. */
+    public static final class Builder {
+        private final SettingsDraft draft = new SettingsDraft();
+
+        public Builder enabled(boolean value) { draft.enabled = value; return this; }
+        public Builder translateChat(boolean value) { draft.translateChat = value; return this; }
+        public Builder translateOther(boolean value) { draft.translateOther = value; return this; }
+        public Builder translateVanilla(boolean value) { draft.translateVanilla = value; return this; }
+        public Builder translateOutgoing(boolean value) { draft.translateOutgoing = value; return this; }
+        public Builder translatePlayerNames(boolean value) { draft.translatePlayerNames = value; return this; }
+        public Builder animatedUi(boolean value) { draft.animatedUi = value; return this; }
+        public Builder hudIndicator(boolean value) { draft.hudIndicator = value; return this; }
+        public Builder diskCache(boolean value) { draft.diskCache = value; return this; }
+        public Builder offlineAutoDownload(boolean value) { draft.offlineAutoDownload = value; return this; }
+        public Builder offlineModel(OfflineModel value) { draft.offlineModel = value; return this; }
+        public Builder apiFallback(boolean value) { draft.apiFallback = value; return this; }
+        public Builder displayMode(TranslationDisplayMode value) { draft.displayMode = value; return this; }
+        public Builder translateEnglishOnly(boolean value) { draft.translateEnglishOnly = value; return this; }
+        public Builder translatedTextColor(TranslationTextColor value) { draft.translatedTextColor = value; return this; }
+        public Builder hudIndicatorCorner(HudIndicatorCorner value) { draft.hudIndicatorCorner = value; return this; }
+        public Builder hudIndicatorSize(int value) { draft.hudIndicatorSize = value; return this; }
+        public Builder hudIndicatorMargin(int value) { draft.hudIndicatorMargin = value; return this; }
+        public Builder hudIndicatorColor(HudIndicatorColor value) { draft.hudIndicatorColor = value; return this; }
+        public Builder hudIndicatorContent(HudIndicatorContent value) { draft.hudIndicatorContent = value; return this; }
+        public Builder hudIndicatorVisibility(HudIndicatorVisibility value) { draft.hudIndicatorVisibility = value; return this; }
+        public Builder hudIndicatorOffsetX(int value) { draft.hudIndicatorOffsetX = value; return this; }
+        public Builder hudIndicatorOffsetY(int value) { draft.hudIndicatorOffsetY = value; return this; }
+        public Builder provider(String value) { draft.provider = value; return this; }
+        public Builder llmEndpoint(String value) { draft.llmEndpoint = value; return this; }
+        public Builder llmApiKey(String value) { draft.llmApiKey = value; return this; }
+        public Builder llmModel(String value) { draft.llmModel = value; return this; }
+        public Builder targetLanguage(String value) { draft.targetLanguage = TargetLanguage.canonicalize(value); return this; }
+        public Builder outgoingTargetLanguage(String value) { draft.outgoingTargetLanguage = TargetLanguage.canonicalize(value); return this; }
+        public Builder quality(TranslationQuality value) { draft.quality = value; return this; }
+        public Builder workers(int value) { draft.workers = value; return this; }
+        public Builder batchSize(int value) { draft.batchSize = value; return this; }
+        public Builder endpointText(String value) { draft.endpointText = nonNull(value); return this; }
+        public Builder blockedKeywords(String value) { draft.blockedKeywords = nonNull(value); return this; }
+        public Builder disabledKinds(String value) { draft.disabledKinds = nonNull(value); return this; }
+        public Builder customPromptText(String value) { draft.customPromptText = nonNull(value); return this; }
+
+        public SettingsDraft build() {
+            return draft;
+        }
+    }
+
+    private static String nonNull(String value) {
+        return value == null ? "" : value;
+    }
+
+    public boolean enabled() { return enabled; }
+    public boolean translateChat() { return translateChat; }
+    public boolean translateOther() { return translateOther; }
+    public boolean translateVanilla() { return translateVanilla; }
+    public boolean translateOutgoing() { return translateOutgoing; }
+    public boolean translatePlayerNames() { return translatePlayerNames; }
+    public boolean animatedUi() { return animatedUi; }
+    public boolean hudIndicator() { return hudIndicator; }
+    public boolean diskCache() { return diskCache; }
+    public boolean offlineAutoDownload() { return offlineAutoDownload; }
+    public OfflineModel offlineModel() { return offlineModel; }
+    public boolean apiFallback() { return apiFallback; }
+    public TranslationDisplayMode displayMode() { return displayMode; }
+    public boolean translateEnglishOnly() { return translateEnglishOnly; }
+    public TranslationTextColor translatedTextColor() { return translatedTextColor; }
+    public HudIndicatorCorner hudIndicatorCorner() { return hudIndicatorCorner; }
+    public int hudIndicatorSize() { return hudIndicatorSize; }
+    public int hudIndicatorMargin() { return hudIndicatorMargin; }
+    public HudIndicatorColor hudIndicatorColor() { return hudIndicatorColor; }
+    public HudIndicatorContent hudIndicatorContent() { return hudIndicatorContent; }
+    public HudIndicatorVisibility hudIndicatorVisibility() { return hudIndicatorVisibility; }
+    public int hudIndicatorOffsetX() { return hudIndicatorOffsetX; }
+    public int hudIndicatorOffsetY() { return hudIndicatorOffsetY; }
+    public String provider() { return provider; }
+    public String llmEndpoint() { return llmEndpoint; }
+    public String llmApiKey() { return llmApiKey; }
+    public String llmModel() { return llmModel; }
+    public String targetLanguage() { return targetLanguage; }
+    public String outgoingTargetLanguage() { return outgoingTargetLanguage; }
+    public TranslationQuality quality() { return quality; }
+    public int workers() { return workers; }
+    public int batchSize() { return batchSize; }
+    public String endpointText() { return endpointText; }
+    public String blockedKeywords() { return blockedKeywords; }
+    public String disabledKinds() { return disabledKinds; }
+    public String customPromptText() { return customPromptText; }
+    public boolean hudDragging() { return hudDragging; }
+
+    public void toggleEnabled() { enabled = !enabled; }
+    public void toggleTranslateChat() { translateChat = !translateChat; }
+    public void toggleTranslateOther() { translateOther = !translateOther; }
+    public void toggleTranslateVanilla() { translateVanilla = !translateVanilla; }
+    public void toggleTranslateOutgoing() { translateOutgoing = !translateOutgoing; }
+    public void toggleTranslatePlayerNames() { translatePlayerNames = !translatePlayerNames; }
+    public void toggleAnimatedUi() { animatedUi = !animatedUi; }
+    public void toggleHudIndicator() { hudIndicator = !hudIndicator; }
+    public void toggleDiskCache() { diskCache = !diskCache; }
+    public void toggleOfflineAutoDownload() { offlineAutoDownload = !offlineAutoDownload; }
+    public void toggleApiFallback() { apiFallback = !apiFallback; }
+    public void toggleTranslateEnglishOnly() { translateEnglishOnly = !translateEnglishOnly; }
+
+    /** Swaps bilingual and translated-only display, the two choices the General tab offers. */
+    public void nextDisplayMode() {
+        displayMode = displayMode == TranslationDisplayMode.ORIGINAL_AND_TRANSLATED
+                ? TranslationDisplayMode.TRANSLATED_ONLY
+                : TranslationDisplayMode.ORIGINAL_AND_TRANSLATED;
+    }
+
+    public void nextTranslatedTextColor() {
+        translatedTextColor = translatedTextColor == null ? TranslationTextColor.AQUA : translatedTextColor.next();
+    }
+
+    public void nextOfflineModel() {
+        offlineModel = offlineModel == null ? OfflineModel.LITE : offlineModel.next();
+    }
+
+    public void nextQuality() {
+        quality = quality == null ? TranslationQuality.DEFAULT : quality.next();
+    }
+
+    /** Cycles worker counts through the choices offered by the Engine tab. */
+    public void nextWorkers() { workers = cycleChoice(workers, WORKER_CHOICES); }
+    /** Cycles batch sizes through the choices offered by the Engine tab. */
+    public void nextBatchSize() { batchSize = cycleChoice(batchSize, BATCH_CHOICES); }
+
+    public void nextHudIndicatorCorner() {
+        hudIndicatorCorner = nextEnum(HudIndicatorCorner.values(), hudIndicatorCorner);
+    }
+
+    public void nextHudIndicatorSize() {
+        hudIndicatorSize = hudIndicatorSize >= HudIndicatorSettings.MAX_SIZE
+                ? HudIndicatorSettings.MIN_SIZE : hudIndicatorSize + 1;
+    }
+
+    public void nextHudIndicatorMargin() {
+        hudIndicatorMargin = hudIndicatorMargin >= HudIndicatorSettings.MAX_MARGIN
+                ? HudIndicatorSettings.MIN_MARGIN : hudIndicatorMargin + 1;
+    }
+
+    public void nextHudIndicatorColor() {
+        hudIndicatorColor = nextEnum(HudIndicatorColor.values(), hudIndicatorColor);
+    }
+
+    public void nextHudIndicatorContent() {
+        hudIndicatorContent = nextEnum(HudIndicatorContent.values(), hudIndicatorContent);
+    }
+
+    public void nextHudIndicatorVisibility() {
+        hudIndicatorVisibility = nextEnum(HudIndicatorVisibility.values(), hudIndicatorVisibility);
+    }
+
+    /**
+     * Returns the value after {@code current}, or the first choice when the current value is not
+     * one of the offered choices (for example a hand-edited or legacy value).
+     */
+    public static int cycleChoice(int current, int[] choices) {
+        if (choices == null || choices.length == 0) {
+            return current;
+        }
+        for (int index = 0; index < choices.length; index++) {
+            if (choices[index] == current) {
+                return choices[(index + 1) % choices.length];
+            }
+        }
+        return choices[0];
+    }
+
+    private static <E> E nextEnum(E[] values, E current) {
+        if (values == null || values.length == 0) {
+            return current;
+        }
+        if (current == null) {
+            return values[0];
+        }
+        for (int index = 0; index < values.length; index++) {
+            if (values[index] == current) {
+                return values[(index + 1) % values.length];
+            }
+        }
+        return values[0];
+    }
+
+    /** Chooses a provider without reloading its editor values; the screen supplies those. */
+    public void selectProvider(String selectedProvider) {
+        provider = selectedProvider;
+    }
+
+    public void setTargetLanguage(String language) {
+        targetLanguage = TargetLanguage.canonicalize(language);
+    }
+
+    public void setOutgoingTargetLanguage(String language) {
+        outgoingTargetLanguage = TargetLanguage.canonicalize(language);
+    }
+
+    /** Selects a model returned by the endpoint's catalog without touching endpoint or key. */
+    public void setLlmModel(String model) {
+        llmModel = model;
+    }
+
+    /** Applies values returned by the separate LLM editor screen. */
+    public void applyLlmSettings(String endpoint, String model, String apiKey) {
+        llmEndpoint = endpoint;
+        llmModel = model;
+        llmApiKey = apiKey;
+    }
+
+    /** Replaces the selected provider's editor values from the config snapshot. */
+    public void loadLlmSettings(String endpoint, String apiKey, String model) {
+        llmEndpoint = endpoint;
+        llmApiKey = apiKey;
+        llmModel = model;
+    }
+
+    public void setEndpointText(String value) { endpointText = nonNull(value); }
+    public void setBlockedKeywords(String value) { blockedKeywords = nonNull(value); }
+    public void setDisabledKinds(String value) { disabledKinds = nonNull(value); }
+    public void setCustomPromptText(String value) { customPromptText = nonNull(value); }
+
+    /** Copies all four text widgets into the draft immediately before building a saved config. */
+    public void syncTextFields(String endpointValue, String blockedValue, String disabledValue,
+            String promptValue) {
+        setEndpointText(endpointValue);
+        setBlockedKeywords(blockedValue);
+        setDisabledKinds(disabledValue);
+        setCustomPromptText(promptValue);
+    }
+
+    /** The prompt value Save writes after applying the editor's length clamp. */
+    public String customPromptForSave() {
+        return TranslationPrompt.clampEditorText(customPromptText);
+    }
+
+    public boolean isOfflineProvider() {
+        return "offline".equalsIgnoreCase(provider);
+    }
+
+    public boolean usesLlmProvider() {
+        return TranslationProviderCatalog.usesLlmEditor(provider);
+    }
+
+    public boolean isLibreTranslateProvider() {
+        return "libretranslate".equalsIgnoreCase(provider);
+    }
+
+    /** The HUD detail buttons are editable only while the indicator itself is on. */
+    public boolean hudDetailsEnabled() {
+        return hudIndicator;
+    }
+
+    /** The outgoing target can only change while outgoing translation is enabled. */
+    public boolean outgoingTargetEnabled() {
+        return translateOutgoing;
+    }
+
+    public HudIndicatorSettings hudIndicatorSettings() {
+        return new HudIndicatorSettings(hudIndicator, hudIndicatorCorner,
+                hudIndicatorSize, hudIndicatorMargin, hudIndicatorColor,
+                hudIndicatorContent, hudIndicatorVisibility,
+                hudIndicatorOffsetX, hudIndicatorOffsetY);
+    }
+
+    /** X of the indicator's top-left corner on a previewed screen of {@code previewWidth}. */
+    public int hudAnchorX(int previewWidth) {
+        return hudIndicatorCorner != null && hudIndicatorCorner.isRight()
+                ? previewWidth - hudIndicatorMargin - hudIndicatorSize
+                : hudIndicatorMargin;
+    }
+
+    /** Y of the indicator's top-left corner on a previewed screen of {@code previewHeight}. */
+    public int hudAnchorY(int previewHeight) {
+        return hudIndicatorCorner != null && hudIndicatorCorner.isBottom()
+                ? previewHeight - hudIndicatorMargin - hudIndicatorSize
+                : hudIndicatorMargin;
+    }
+
+    public void beginHudDrag(double mouseX, double mouseY) {
+        hudDragging = true;
+        hudDragLastX = mouseX;
+        hudDragLastY = mouseY;
+    }
+
+    /**
+     * Moves the drag offset by the pointer delta in preview coordinates, clamping each axis so
+     * the indicator stays inside the previewed screen instead of leaving a dead zone.
+     */
+    public boolean dragHudTo(double mouseX, double mouseY, double scale,
+            int anchorX, int anchorY, int previewWidth, int previewHeight) {
+        if (!hudDragging) {
+            return false;
+        }
+        if (scale <= 0.0D) {
+            return false;
+        }
+        hudIndicatorOffsetX = HudPreviewGeometry.clampOffset(hudIndicatorOffsetX
+                + (int) Math.round((mouseX - hudDragLastX) / scale),
+                anchorX, previewWidth, hudIndicatorSize);
+        hudIndicatorOffsetY = HudPreviewGeometry.clampOffset(hudIndicatorOffsetY
+                + (int) Math.round((mouseY - hudDragLastY) / scale),
+                anchorY, previewHeight, hudIndicatorSize);
+        hudDragLastX = mouseX;
+        hudDragLastY = mouseY;
+        return true;
+    }
+
+    public boolean endHudDrag() {
+        if (!hudDragging) {
+            return false;
+        }
+        hudDragging = false;
+        return true;
+    }
+
+    /** Drops an in-progress drag without changing the offsets, as a resize rebuild does. */
+    public void cancelHudDrag() {
+        hudDragging = false;
+    }
+}

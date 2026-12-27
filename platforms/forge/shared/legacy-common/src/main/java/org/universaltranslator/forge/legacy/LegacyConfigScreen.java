@@ -1,6 +1,7 @@
 package org.universaltranslator.forge.legacy;
 
 import org.universaltranslator.core.ModelListPaging;
+import org.universaltranslator.core.SettingsDraft;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.GuiScreen;
@@ -102,39 +103,8 @@ final class LegacyConfigScreen extends GuiScreen {
 
     private final GuiScreen parent;
     private final LegacyConfig original;
-    private boolean enabled;
-    private boolean translateChat;
-    private boolean translateOther;
-    private boolean translateVanilla;
-    private boolean translateOutgoing;
-    private boolean translatePlayerNames;
-    private boolean animatedUi;
-    private boolean diskCache;
-    private boolean offlineAutoDownload;
-    private OfflineModel offlineModel;
-    private boolean apiFallback;
-    private TranslationDisplayMode displayMode;
-    private boolean translateEnglishOnly;
-    private TranslationTextColor translatedTextColor;
-    private String provider;
-    private String llmEndpoint;
-    private String llmApiKey;
-    private String llmModel;
-    private String targetLanguage;
-    private String outgoingTargetLanguage;
-    private boolean hudIndicator;
-    private HudIndicatorCorner hudIndicatorCorner;
-    private int hudIndicatorSize;
-    private int hudIndicatorMargin;
-    private HudIndicatorColor hudIndicatorColor;
-    private HudIndicatorContent hudIndicatorContent;
-    private HudIndicatorVisibility hudIndicatorVisibility;
-    private int hudIndicatorOffsetX;
-    private int hudIndicatorOffsetY;
-    private boolean hudDragging;
-    private double hudDragLastX;
-    private double hudDragLastY;
 
+    private final SettingsDraft form;
     private Tab activeTab = Tab.GENERAL;
     private GuiButton tabGeneralButton;
     private GuiButton tabScopesButton;
@@ -169,13 +139,10 @@ final class LegacyConfigScreen extends GuiScreen {
     private GuiButton checkSettingsButton;
     private GuiTextField endpoint;
     /** Selected quality mode; the shared Save writes it and Apply commits it immediately. */
-    private TranslationQuality quality;
     private GuiButton qualityButton;
     /** Worker threads used by the translation pipeline; the shared Save writes it. */
-    private int workers;
     private GuiButton workersButton;
     /** Sentences grouped into one translation request; the shared Save writes it. */
-    private int batchSize;
     private GuiButton batchSizeButton;
     private GuiTextField customPrompt;
     private GuiButton applyPromptButton;
@@ -230,52 +197,15 @@ final class LegacyConfigScreen extends GuiScreen {
     LegacyConfigScreen(GuiScreen parent, LegacyConfig config) {
         this.parent = parent;
         this.original = config;
-        this.enabled = config.enabled;
-        this.translateChat = config.translateChat;
-        this.translateOther = config.translateOther;
-        this.translateVanilla = config.translateVanilla;
-        this.translateOutgoing = config.translateOutgoing;
-        this.translatePlayerNames = config.translatePlayerNames;
-        this.animatedUi = config.animatedUi;
-        this.diskCache = config.diskCache;
-        this.offlineAutoDownload = config.offlineAutoDownload;
-        this.offlineModel = config.offlineModel;
-        this.apiFallback = config.apiFallback;
-        this.displayMode = config.displayMode;
-        this.translateEnglishOnly = config.translateEnglishOnly;
-        this.translatedTextColor = config.translatedTextColor;
-        this.provider = config.provider;
-        this.llmEndpoint = config.editorEndpoint(config.provider);
-        this.llmApiKey = config.editorApiKey(config.provider);
-        this.llmModel = config.editorModel(config.provider);
-        this.quality = config.translationQuality();
-        this.workers = config.translationWorkers();
-        this.batchSize = config.batchSize();
+        this.form = config.toDraft();
         HudIndicatorSettings hud = config.hudIndicatorSettings();
-        this.hudIndicator = hud.isIndicator();
-        this.hudIndicatorCorner = hud.getCorner();
-        this.hudIndicatorSize = hud.getSize();
-        this.hudIndicatorMargin = hud.getMargin();
-        this.hudIndicatorColor = hud.getColor();
-        this.hudIndicatorContent = hud.getContent();
-        this.hudIndicatorVisibility = hud.getVisibility();
-        this.hudIndicatorOffsetX = hud.getOffsetX();
-        this.hudIndicatorOffsetY = hud.getOffsetY();
     }
 
     @Override
     public void initGui() {
-        if (targetLanguage == null) {
-            targetLanguage = TargetLanguage.canonicalize(original.targetLanguage);
-        }
-        String endpointValue = endpoint == null ? original.endpoint : endpoint.getText();
-        String blockedKeywordsValue = blockedKeywords == null
-                ? original.blockedKeywords : blockedKeywords.getText();
-        String disabledKindsValue = disabledKinds == null
-                ? original.disabledKinds.storageForm() : disabledKinds.getText();
-        if (outgoingTargetLanguage == null) {
-            outgoingTargetLanguage = TargetLanguage.canonicalize(original.outgoingTargetLanguage);
-        }
+        String endpointValue = endpoint == null ? form.endpointText() : endpoint.getText();
+        String blockedKeywordsValue = blockedKeywords == null ? form.blockedKeywords() : blockedKeywords.getText();
+        String disabledKindsValue = disabledKinds == null ? form.disabledKinds() : disabledKinds.getText();
         buttonList.clear();
         renderer = LegacyVersionAccess.fontRenderer();
         SettingsScreenLayout.Geometry layout = SettingsScreenLayout.calculate(width, height, 5);
@@ -384,10 +314,7 @@ final class LegacyConfigScreen extends GuiScreen {
         batchSizeButton = new GuiButton(BATCH_SIZE, right, engineRow(5), buttonWidth, 20, "");
         buttonList.add(batchSizeButton);
 
-        String promptValue = customPrompt == null
-                ? TranslationPrompt.toEditorText(
-                        TranslationPrompt.clampForEditor(original.customSystemPrompt()))
-                : customPrompt.getText();
+        String promptValue = customPrompt == null ? form.customPromptText() : customPrompt.getText();
         int promptApplyWidth = Math.max(48, buttonWidth - 24);
         customPrompt = new GuiTextField(PROMPT_FIELD, renderer, left, engineRow(4),
                 totalWidth - promptApplyWidth - gap, 20);
@@ -442,7 +369,7 @@ final class LegacyConfigScreen extends GuiScreen {
         tabOutgoingButton.enabled = activeTab != Tab.OUTGOING;
         tabHudButton.enabled = activeTab != Tab.HUD;
         // Leaving the tab mid-drag would otherwise keep moving the indicator on the next click.
-        hudDragging = false;
+        form.cancelHudDrag();
 
         // General
         boolean isGen = activeTab == Tab.GENERAL;
@@ -493,7 +420,7 @@ final class LegacyConfigScreen extends GuiScreen {
         boolean isOut = activeTab == Tab.OUTGOING;
         outgoingButton.visible = isOut;
         outgoingTargetButton.visible = isOut;
-        outgoingTargetButton.enabled = translateOutgoing;
+        outgoingTargetButton.enabled = form.translateOutgoing();
 
         // HUD
         boolean isHud = activeTab == Tab.HUD;
@@ -529,30 +456,28 @@ final class LegacyConfigScreen extends GuiScreen {
             updateTabVisibility();
             return;
         } else if (button.id == ENABLED) {
-            enabled = !enabled;
+            form.toggleEnabled();
         } else if (button.id == CACHE) {
-            diskCache = !diskCache;
+            form.toggleDiskCache();
         } else if (button.id == CHAT) {
-            translateChat = !translateChat;
+            form.toggleTranslateChat();
         } else if (button.id == OTHER) {
-            translateOther = !translateOther;
+            form.toggleTranslateOther();
         } else if (button.id == VANILLA) {
-            translateVanilla = !translateVanilla;
+            form.toggleTranslateVanilla();
         } else if (button.id == PROVIDER) {
             openSelection = SettingsSelectionList.Kind.PROVIDER;
         } else if (button.id == DISPLAY) {
-            displayMode = displayMode == TranslationDisplayMode.ORIGINAL_AND_TRANSLATED
-                    ? TranslationDisplayMode.TRANSLATED_ONLY
-                    : TranslationDisplayMode.ORIGINAL_AND_TRANSLATED;
+            form.nextDisplayMode();
         } else if (button.id == MIXED_TEXT) {
-            translateEnglishOnly = !translateEnglishOnly;
+            form.toggleTranslateEnglishOnly();
         } else if (button.id == COLOR) {
-            translatedTextColor = translatedTextColor.next();
+            form.nextTranslatedTextColor();
         } else if (button.id == DOWNLOAD) {
-            offlineAutoDownload = !offlineAutoDownload;
+            form.toggleOfflineAutoDownload();
         } else if (button.id == LLM_SETTINGS) {
             mc.displayGuiScreen(new LegacyLlmConfigScreen(
-                    this, llmEndpoint, llmModel, !llmApiKey.isEmpty()));
+                    this, form.llmEndpoint(), form.llmModel(), !form.llmApiKey().isEmpty()));
             return;
         } else if (button.id == MODEL_PICK) {
             if (fetchedModels.isEmpty()) {
@@ -568,28 +493,28 @@ final class LegacyConfigScreen extends GuiScreen {
             testConnection();
             return;
         } else if (button.id == FALLBACK) {
-            apiFallback = !apiFallback;
+            form.toggleApiFallback();
         } else if (button.id == QUALITY) {
-            quality = quality.next();
+            form.nextQuality();
             refreshQualityLabel();
         } else if (button.id == WORKERS) {
-            workers = cycleChoice(workers, 1, 2, 4, 6, 8, 12, 16);
+            form.nextWorkers();
             refreshWorkersLabel();
         } else if (button.id == BATCH_SIZE) {
-            batchSize = cycleChoice(batchSize, 1, 2, 4, 8, 12, 16);
+            form.nextBatchSize();
             refreshBatchLabel();
         } else if (button.id == PROMPT_APPLY) {
             applyPromptSettings();
         } else if (button.id == OUTGOING) {
-            translateOutgoing = !translateOutgoing;
-            outgoingTargetButton.enabled = translateOutgoing;
+            form.toggleTranslateOutgoing();
+            outgoingTargetButton.enabled = form.translateOutgoing();
         } else if (button.id == PLAYER_NAMES) {
-            translatePlayerNames = !translatePlayerNames;
+            form.toggleTranslatePlayerNames();
         } else if (button.id == UI_STYLE) {
-            animatedUi = !animatedUi;
+            form.toggleAnimatedUi();
             animationStartedNanos = System.nanoTime();
         } else if (button.id == MODEL) {
-            offlineModel = offlineModel.next();
+            form.nextOfflineModel();
         } else if (button.id == DIAGNOSTICS) {
             mc.displayGuiScreen(new LegacyDiagnosticsScreen(this));
             return;
@@ -598,25 +523,19 @@ final class LegacyConfigScreen extends GuiScreen {
         } else if (button.id == OUTGOING_TARGET_LANGUAGE) {
             openSelection = SettingsSelectionList.Kind.OUTGOING_LANGUAGE;
         } else if (button.id == HUD_INDICATOR) {
-            hudIndicator = !hudIndicator;
+            form.toggleHudIndicator();
         } else if (button.id == HUD_CORNER) {
-            hudIndicatorCorner = HudIndicatorCorner.values()[
-                    (hudIndicatorCorner.ordinal() + 1) % HudIndicatorCorner.values().length];
+            form.nextHudIndicatorCorner();
         } else if (button.id == HUD_SIZE) {
-            hudIndicatorSize = hudIndicatorSize >= HudIndicatorSettings.MAX_SIZE
-                    ? HudIndicatorSettings.MIN_SIZE : hudIndicatorSize + 1;
+            form.nextHudIndicatorSize();
         } else if (button.id == HUD_MARGIN) {
-            hudIndicatorMargin = hudIndicatorMargin >= HudIndicatorSettings.MAX_MARGIN
-                    ? HudIndicatorSettings.MIN_MARGIN : hudIndicatorMargin + 1;
+            form.nextHudIndicatorMargin();
         } else if (button.id == HUD_COLOR) {
-            hudIndicatorColor = HudIndicatorColor.values()[
-                    (hudIndicatorColor.ordinal() + 1) % HudIndicatorColor.values().length];
+            form.nextHudIndicatorColor();
         } else if (button.id == HUD_CONTENT) {
-            hudIndicatorContent = HudIndicatorContent.values()[
-                    (hudIndicatorContent.ordinal() + 1) % HudIndicatorContent.values().length];
+            form.nextHudIndicatorContent();
         } else if (button.id == HUD_VISIBILITY) {
-            hudIndicatorVisibility = HudIndicatorVisibility.values()[
-                    (hudIndicatorVisibility.ordinal() + 1) % HudIndicatorVisibility.values().length];
+            form.nextHudIndicatorVisibility();
         } else if (button.id == SAVE) {
             saveAndApply();
             return;
@@ -630,50 +549,50 @@ final class LegacyConfigScreen extends GuiScreen {
     private void refreshLabels() {
         if (uiStyleButton != null) {
             uiStyleButton.displayString = tr("screen.universal_translator.option.ui_style",
-                    tr(animatedUi ? "value.universal_translator.ui_animated"
+                    tr(form.animatedUi() ? "value.universal_translator.ui_animated"
                             : "value.universal_translator.ui_classic"));
         }
         if (enabledButton != null) {
-            enabledButton.displayString = tr("screen.universal_translator.option.automatic", onOff(enabled));
+            enabledButton.displayString = tr("screen.universal_translator.option.automatic", onOff(form.enabled()));
         }
         if (targetLanguageButton != null) {
             targetLanguageButton.displayString = tr("screen.universal_translator.option.target_preset",
-                    TargetLanguage.displayName(targetLanguage));
+                    TargetLanguage.displayName(form.targetLanguage()));
         }
         if (displayButton != null) {
             displayButton.displayString = tr("screen.universal_translator.option.display",
-                    tr(displayMode == TranslationDisplayMode.ORIGINAL_AND_TRANSLATED
+                    tr(form.displayMode() == TranslationDisplayMode.ORIGINAL_AND_TRANSLATED
                             ? "value.universal_translator.display_bilingual"
                             : "value.universal_translator.display_translated"));
         }
         if (colorButton != null) {
-            colorButton.displayString = tr("screen.universal_translator.option.color", colorLabel(translatedTextColor));
+            colorButton.displayString = tr("screen.universal_translator.option.color", colorLabel(form.translatedTextColor()));
         }
         if (cacheButton != null) {
-            cacheButton.displayString = tr("screen.universal_translator.option.cache", onOff(diskCache));
+            cacheButton.displayString = tr("screen.universal_translator.option.cache", onOff(form.diskCache()));
         }
         if (chatButton != null) {
-            chatButton.displayString = tr("screen.universal_translator.option.chat", onOff(translateChat));
+            chatButton.displayString = tr("screen.universal_translator.option.chat", onOff(form.translateChat()));
         }
         if (otherButton != null) {
-            otherButton.displayString = tr("screen.universal_translator.option.other", onOff(translateOther));
+            otherButton.displayString = tr("screen.universal_translator.option.other", onOff(form.translateOther()));
         }
         if (vanillaButton != null) {
-            vanillaButton.displayString = tr("screen.universal_translator.option.vanilla", onOff(translateVanilla));
+            vanillaButton.displayString = tr("screen.universal_translator.option.vanilla", onOff(form.translateVanilla()));
         }
         if (playerNamesButton != null) {
             playerNamesButton.displayString = tr(
-                    "screen.universal_translator.option.player_names", onOff(translatePlayerNames));
+                    "screen.universal_translator.option.player_names", onOff(form.translatePlayerNames()));
         }
         if (mixedTextButton != null) {
-            mixedTextButton.displayString = tr("screen.universal_translator.option.mixed", onOff(translateEnglishOnly));
+            mixedTextButton.displayString = tr("screen.universal_translator.option.mixed", onOff(form.translateEnglishOnly()));
         }
         if (providerButton != null) {
             providerButton.displayString = tr("screen.universal_translator.option.provider", providerLabel());
         }
         if (modelPickButton != null) {
-            String modelValue = llmModel == null || llmModel.trim().isEmpty()
-                    ? tr("screen.universal_translator.engine.key_unset") : llmModel.trim();
+            String modelValue = form.llmModel() == null || form.llmModel().trim().isEmpty()
+                    ? tr("screen.universal_translator.engine.key_unset") : form.llmModel().trim();
             modelPickButton.displayString = tr("screen.universal_translator.engine.model", modelValue);
             testConnectionButton.displayString = tr("screen.universal_translator.engine.test");
             checkSettingsButton.displayString = tr(isLibreTranslate()
@@ -681,50 +600,50 @@ final class LegacyConfigScreen extends GuiScreen {
                     : "screen.universal_translator.engine.check");
         }
         if (modelButton != null) {
-            modelButton.displayString = tr("screen.universal_translator.option.model", offlineModel.displayName());
+            modelButton.displayString = tr("screen.universal_translator.option.model", form.offlineModel().displayName());
             modelButton.enabled = isOffline();
         }
         if (downloadButton != null) {
-            downloadButton.displayString = tr("screen.universal_translator.option.download", onOff(offlineAutoDownload));
+            downloadButton.displayString = tr("screen.universal_translator.option.download", onOff(form.offlineAutoDownload()));
             downloadButton.enabled = isOffline();
         }
         if (fallbackButton != null) {
-            fallbackButton.displayString = tr("screen.universal_translator.option.fallback", onOff(apiFallback));
+            fallbackButton.displayString = tr("screen.universal_translator.option.fallback", onOff(form.apiFallback()));
             fallbackButton.enabled = isOffline();
         }
         refreshQualityLabel();
         refreshWorkersLabel();
         refreshBatchLabel();
         if (outgoingButton != null) {
-            outgoingButton.displayString = tr("screen.universal_translator.option.outgoing", onOff(translateOutgoing));
+            outgoingButton.displayString = tr("screen.universal_translator.option.outgoing", onOff(form.translateOutgoing()));
         }
         if (outgoingTargetButton != null) {
             outgoingTargetButton.displayString = tr(
                     "screen.universal_translator.option.outgoing_target",
-                    TargetLanguage.displayName(outgoingTargetLanguage));
-            outgoingTargetButton.enabled = translateOutgoing;
+                    TargetLanguage.displayName(form.outgoingTargetLanguage()));
+            outgoingTargetButton.enabled = form.translateOutgoing();
         }
         if (hudIndicatorButton != null) {
             hudIndicatorButton.displayString = tr("screen.universal_translator.option.hud_indicator",
-                    onOff(hudIndicator));
+                    onOff(form.hudIndicator()));
             hudCornerButton.displayString = tr("screen.universal_translator.option.hud_corner",
-                    hudCornerLabel(hudIndicatorCorner));
-            hudSizeButton.displayString = tr("screen.universal_translator.option.hud_size", hudIndicatorSize);
-            hudMarginButton.displayString = tr("screen.universal_translator.option.hud_margin", hudIndicatorMargin);
+                    hudCornerLabel(form.hudIndicatorCorner()));
+            hudSizeButton.displayString = tr("screen.universal_translator.option.hud_size", form.hudIndicatorSize());
+            hudMarginButton.displayString = tr("screen.universal_translator.option.hud_margin", form.hudIndicatorMargin());
             hudColorButton.displayString = tr("screen.universal_translator.option.hud_color",
-                    hudColorLabel(hudIndicatorColor));
+                    hudColorLabel(form.hudIndicatorColor()));
             hudContentButton.displayString = tr("screen.universal_translator.option.hud_content",
-                    hudContentLabel(hudIndicatorContent));
+                    hudContentLabel(form.hudIndicatorContent()));
             hudVisibilityButton.displayString = tr("screen.universal_translator.option.hud_visibility",
-                    hudVisibilityLabel(hudIndicatorVisibility));
+                    hudVisibilityLabel(form.hudIndicatorVisibility()));
             // The indicator's own options are meaningless while it is switched off, so they are
             // greyed out rather than hidden: the player can still see what is being configured.
-            hudCornerButton.enabled = hudIndicator;
-            hudSizeButton.enabled = hudIndicator;
-            hudMarginButton.enabled = hudIndicator;
-            hudColorButton.enabled = hudIndicator;
-            hudContentButton.enabled = hudIndicator;
-            hudVisibilityButton.enabled = hudIndicator;
+            hudCornerButton.enabled = form.hudIndicator();
+            hudSizeButton.enabled = form.hudIndicator();
+            hudMarginButton.enabled = form.hudIndicator();
+            hudColorButton.enabled = form.hudIndicator();
+            hudContentButton.enabled = form.hudIndicator();
+            hudVisibilityButton.enabled = form.hudIndicator();
         }
     }
 
@@ -740,7 +659,7 @@ final class LegacyConfigScreen extends GuiScreen {
             return;
         }
         qualityButton.displayString = tr("screen.universal_translator.option.quality",
-                tr("value.universal_translator.quality." + quality.configName()));
+                tr("value.universal_translator.quality." + form.quality().configName()));
     }
 
     private void refreshWorkersLabel() {
@@ -748,7 +667,7 @@ final class LegacyConfigScreen extends GuiScreen {
             return;
         }
         workersButton.displayString = tr("screen.universal_translator.option.workers",
-                Integer.toString(workers));
+                Integer.toString(form.workers()));
     }
 
     private void refreshBatchLabel() {
@@ -756,17 +675,16 @@ final class LegacyConfigScreen extends GuiScreen {
             return;
         }
         batchSizeButton.displayString = tr("screen.universal_translator.option.batch_size",
-                Integer.toString(batchSize));
+                Integer.toString(form.batchSize()));
     }
 
-    /** Cycles an engine setting through the values the engine tab offers. */
-    private static int cycleChoice(int current, int... choices) {
-        for (int index = 0; index < choices.length; index++) {
-            if (choices[index] == current) {
-                return choices[(index + 1) % choices.length];
-            }
-        }
-        return choices[0];
+    /** Copies the four editable text widgets into the draft before Apply or Save builds a config. */
+    private void syncDraftText() {
+        form.syncTextFields(
+                endpoint == null ? form.endpointText() : endpoint.getText(),
+                blockedKeywords == null ? form.blockedKeywords() : blockedKeywords.getText(),
+                disabledKinds == null ? form.disabledKinds() : disabledKinds.getText(),
+                customPrompt == null ? "" : customPrompt.getText());
     }
 
     /**
@@ -780,11 +698,12 @@ final class LegacyConfigScreen extends GuiScreen {
     private void applyPromptSettings() {
         refreshQualityLabel();
         LegacyConfig base = currentConfig();
+        syncDraftText();
         try {
             String prompt = customPrompt == null
                     ? base.customSystemPrompt()
-                    : TranslationPrompt.clampEditorText(customPrompt.getText());
-            LegacyConfig updated = base.withPromptSettings(quality, prompt);
+                    : form.customPromptForSave();
+            LegacyConfig updated = base.withPromptSettings(form.quality(), prompt);
             if (updated.enabled) {
                 updated.validateProviderConfiguration();
             }
@@ -860,23 +779,6 @@ final class LegacyConfigScreen extends GuiScreen {
         return live == null ? original : live;
     }
 
-    /**
-     * Bounds an offset so the indicator stays inside the previewed screen.
-     *
-     * <p>Clamping the offset instead of the drawn position is what removes the dead zone: while
-     * only the drawing was clamped the offset kept growing, so the handle stopped following the
-     * pointer and the user had to drag back through invisible distance before it moved again.
-     * One offset unit is one pixel of the 320x240 virtual screen.
-     */
-    private int clampOffsetToPreview(int value, int anchor, int extent) {
-        int lower = Math.max(HudIndicatorSettings.MIN_OFFSET, -anchor);
-        int upper = Math.min(HudIndicatorSettings.MAX_OFFSET, extent - anchor - hudIndicatorSize);
-        if (upper < lower) {
-            upper = lower;
-        }
-        return Math.max(lower, Math.min(upper, value));
-    }
-
     private int hudPreviewX() {
         return layout().left();
     }
@@ -910,15 +812,15 @@ final class LegacyConfigScreen extends GuiScreen {
      * HUD mixin uses, so the preview cannot drift from what the player actually sees.
      */
     private int hudAnchorX() {
-        return hudIndicatorCorner.isRight()
-                ? HUD_PREVIEW_SCREEN_WIDTH - hudIndicatorMargin - hudIndicatorSize
-                : hudIndicatorMargin;
+        return form.hudIndicatorCorner().isRight()
+                ? HUD_PREVIEW_SCREEN_WIDTH - form.hudIndicatorMargin() - form.hudIndicatorSize()
+                : form.hudIndicatorMargin();
     }
 
     private int hudAnchorY() {
-        return hudIndicatorCorner.isBottom()
-                ? HUD_PREVIEW_SCREEN_HEIGHT - hudIndicatorMargin - hudIndicatorSize
-                : hudIndicatorMargin;
+        return form.hudIndicatorCorner().isBottom()
+                ? HUD_PREVIEW_SCREEN_HEIGHT - form.hudIndicatorMargin() - form.hudIndicatorSize()
+                : form.hudIndicatorMargin();
     }
 
     /**
@@ -954,14 +856,14 @@ final class LegacyConfigScreen extends GuiScreen {
     private int hudHandleX() {
         int px = hudPreviewX();
         int pw = hudPreviewW();
-        int x = hudContentX() + (int) Math.round((hudAnchorX() + hudIndicatorOffsetX) * hudScale());
+        int x = hudContentX() + (int) Math.round((hudAnchorX() + form.hudIndicatorOffsetX()) * hudScale());
         return Math.max(px, Math.min(px + pw - HUD_DRAG_HANDLE_SIZE, x));
     }
 
     private int hudHandleY() {
         int py = hudPreviewY();
         int ph = hudPreviewH();
-        int y = hudContentY() + (int) Math.round((hudAnchorY() + hudIndicatorOffsetY) * hudScale());
+        int y = hudContentY() + (int) Math.round((hudAnchorY() + form.hudIndicatorOffsetY()) * hudScale());
         return Math.max(py, Math.min(py + ph - HUD_DRAG_HANDLE_SIZE, y));
     }
 
@@ -987,14 +889,12 @@ final class LegacyConfigScreen extends GuiScreen {
         if (!insideHudDragHandle(mouseX, mouseY)) {
             return false;
         }
-        hudDragging = true;
-        hudDragLastX = mouseX;
-        hudDragLastY = mouseY;
+        form.beginHudDrag(mouseX, mouseY);
         return true;
     }
 
     private boolean handleDragMove(double mouseX, double mouseY) {
-        if (!hudDragging) {
+        if (!form.hudDragging()) {
             return false;
         }
         // One preview pixel is not one GUI pixel: the panel is a scaled-down screen, so undo the
@@ -1007,23 +907,14 @@ final class LegacyConfigScreen extends GuiScreen {
         if (scale <= 0.0D) {
             return false;
         }
-        hudIndicatorOffsetX = clampOffsetToPreview(hudIndicatorOffsetX
-                + (int) Math.round((mouseX - hudDragLastX) / scale),
-                hudAnchorX(), HUD_PREVIEW_SCREEN_WIDTH);
-        hudIndicatorOffsetY = clampOffsetToPreview(hudIndicatorOffsetY
-                + (int) Math.round((mouseY - hudDragLastY) / scale),
-                hudAnchorY(), HUD_PREVIEW_SCREEN_HEIGHT);
-        hudDragLastX = mouseX;
-        hudDragLastY = mouseY;
-        return true;
+        return form.dragHudTo(mouseX, mouseY, hudScale(),
+                form.hudAnchorX(HUD_PREVIEW_SCREEN_WIDTH),
+                form.hudAnchorY(HUD_PREVIEW_SCREEN_HEIGHT),
+                HUD_PREVIEW_SCREEN_WIDTH, HUD_PREVIEW_SCREEN_HEIGHT);
     }
 
     private boolean handleDragEnd() {
-        if (!hudDragging) {
-            return false;
-        }
-        hudDragging = false;
-        return true;
+        return form.endHudDrag();
     }
 
     private void drawHudDragPreview() {
@@ -1040,7 +931,7 @@ final class LegacyConfigScreen extends GuiScreen {
         int hx = hudHandleX();
         int hy = hudHandleY();
         drawRect(hx, hy, hx + HUD_DRAG_HANDLE_SIZE, hy + HUD_DRAG_HANDLE_SIZE,
-                hudDragging ? 0xFFFFAA00 : 0xFF00AA00);
+                form.hudDragging() ? 0xFFFFAA00 : 0xFF00AA00);
     }
 
     private static String hudCornerLabel(HudIndicatorCorner corner) {
@@ -1075,40 +966,10 @@ final class LegacyConfigScreen extends GuiScreen {
 
     private void saveAndApply() {
         LegacyConfig base = currentConfig();
+        syncDraftText();
         boolean runtimeChanged = false;
         try {
-            LegacyConfig updated = base.withSettings(
-                    enabled,
-                    translateChat,
-                    translateOther,
-                    translateVanilla,
-                    translateOutgoing,
-                    translatePlayerNames,
-                    blockedKeywords.getText(),
-                    disabledKinds.getText(),
-                    targetLanguage,
-                    outgoingTargetLanguage,
-                    displayMode,
-                    translateEnglishOnly,
-                    translatedTextColor,
-                    provider,
-                    endpoint.getText(),
-                    llmEndpoint,
-                    llmApiKey,
-                    llmModel,
-                    offlineAutoDownload,
-                    offlineModel,
-                    apiFallback,
-                    diskCache,
-                    animatedUi,
-                    new HudIndicatorSettings(hudIndicator, hudIndicatorCorner, hudIndicatorSize,
-                            hudIndicatorMargin, hudIndicatorColor, hudIndicatorContent,
-                            hudIndicatorVisibility, hudIndicatorOffsetX, hudIndicatorOffsetY))
-                    // Save writes the engine tab's prompt controls too, so applying the prompt and
-                    // then saving cannot silently restore the value the screen was opened with.
-                    .withPromptSettings(quality, TranslationPrompt.clampEditorText(
-                            customPrompt == null ? "" : customPrompt.getText()))
-                    .withTranslationTuning(workers, batchSize);
+            LegacyConfig updated = base.withDraft(form);
             if (updated.enabled && "tencent-hunyuan".equalsIgnoreCase(updated.provider)
                     && (updated.tencentSecretId.isEmpty() || updated.tencentSecretKey.isEmpty())) {
                 throw new IllegalArgumentException(tr("error.universal_translator.tencent_credentials"));
@@ -1239,7 +1100,7 @@ final class LegacyConfigScreen extends GuiScreen {
         SettingsScreenLayout.Geometry layout = SettingsScreenLayout.calculate(width, height, 5);
         long now = System.nanoTime();
         float opening = 1.0F;
-        if (animatedUi) {
+        if (form.animatedUi()) {
             opening = SettingsUiAnimation.openProgress(animationStartedNanos, now);
             int center = width / 2;
             int half = SettingsUiAnimation.expandingHalfWidth(
@@ -1270,7 +1131,7 @@ final class LegacyConfigScreen extends GuiScreen {
 
         drawCenteredString(renderer, tr("screen.universal_translator.settings.title"),
                 width / 2, 10,
-                animatedUi ? SettingsUiAnimation.pulseColor(now) : 0xFFFFFFFF);
+                form.animatedUi() ? SettingsUiAnimation.pulseColor(now) : 0xFFFFFFFF);
 
         super.drawScreen(mouseX, mouseY, partialTicks);
 
@@ -1327,7 +1188,7 @@ final class LegacyConfigScreen extends GuiScreen {
                     cachedStatusIsFailure ? 0xFFFF5555 : 0xFF55FF55);
         }
 
-        if (animatedUi) {
+        if (form.animatedUi()) {
             int overlayAlpha = SettingsUiAnimation.openingOverlayAlpha(opening);
             if (overlayAlpha > 0) {
                 drawRect(0, 0, width, height, overlayAlpha << 24);
@@ -1376,8 +1237,8 @@ final class LegacyConfigScreen extends GuiScreen {
         int selected = list.optionAt(mouseX, mouseY, values.length);
         if (selected >= 0) {
             if (openSelection == SettingsSelectionList.Kind.PROVIDER) {
-                provider = values[selected];
-                loadLlmSettings(provider);
+                form.selectProvider(values[selected]);
+                loadLlmSettings(form.provider());
                 fetchedModels = Collections.emptyList();
                 modelListOpen = false;
                 setTestStatus("", false);
@@ -1389,9 +1250,9 @@ final class LegacyConfigScreen extends GuiScreen {
                 refreshLabels();
                 return true;
             } else if (openSelection == SettingsSelectionList.Kind.TARGET_LANGUAGE) {
-                targetLanguage = values[selected];
+                form.setTargetLanguage(values[selected]);
             } else {
-                outgoingTargetLanguage = values[selected];
+                form.setOutgoingTargetLanguage(values[selected]);
             }
             openSelection = SettingsSelectionList.Kind.NONE;
             refreshLabels();
@@ -1404,9 +1265,9 @@ final class LegacyConfigScreen extends GuiScreen {
     }
 
     private String selectionValue() {
-        if (openSelection == SettingsSelectionList.Kind.PROVIDER) return provider;
-        if (openSelection == SettingsSelectionList.Kind.TARGET_LANGUAGE) return targetLanguage;
-        return outgoingTargetLanguage;
+        if (openSelection == SettingsSelectionList.Kind.PROVIDER) return form.provider();
+        if (openSelection == SettingsSelectionList.Kind.TARGET_LANGUAGE) return form.targetLanguage();
+        return form.outgoingTargetLanguage();
     }
 
     private String selectionTitleKey() {
@@ -1421,15 +1282,15 @@ final class LegacyConfigScreen extends GuiScreen {
     }
 
     private boolean isOffline() {
-        return "offline".equalsIgnoreCase(provider);
+        return form.isOfflineProvider();
     }
 
     private boolean isLlm() {
-        return TranslationProviderCatalog.usesLlmEditor(provider);
+        return form.usesLlmProvider();
     }
 
     private String providerLabel() {
-        return TranslationProviderCatalog.displayName(provider, key -> tr(key));
+        return TranslationProviderCatalog.displayName(form.provider(), key -> tr(key));
     }
 
     /**
@@ -1453,7 +1314,7 @@ final class LegacyConfigScreen extends GuiScreen {
     }
 
     private boolean isLibreTranslate() {
-        return LIBRETRANSLATE_PROVIDER.equalsIgnoreCase(provider);
+        return form.isLibreTranslateProvider();
     }
 
     /** Read-only engine facts plus the always-visible privacy hint. */
@@ -1466,8 +1327,8 @@ final class LegacyConfigScreen extends GuiScreen {
         if (isLlm()) {
             drawCenteredString(renderer,
                     tr("screen.universal_translator.engine.summary",
-                            trimForDisplay(llmEndpoint),
-                            tr(llmApiKey == null || llmApiKey.isEmpty()
+                            trimForDisplay(form.llmEndpoint()),
+                            tr(form.llmApiKey() == null || form.llmApiKey().isEmpty()
                                     ? "screen.universal_translator.engine.key_unset"
                                     : "screen.universal_translator.engine.key_set")),
                     width / 2, y, 0xFFA0A0A0);
@@ -1487,15 +1348,15 @@ final class LegacyConfigScreen extends GuiScreen {
         if (fetchingModels) {
             return;
         }
-        final String endpointValue = llmEndpoint;
-        final String keyValue = llmApiKey;
+        final String endpointValue = form.llmEndpoint();
+        final String keyValue = form.llmApiKey();
         fetchingModels = true;
         setTestStatus(tr("screen.universal_translator.llm.fetching"), false);
         LegacyScreenWorkers.execute(() -> {
             OpenAiModelCatalog.Catalog catalog = null;
             String failure = "";
             try {
-                catalog = OpenAiModelCatalog.fetchCatalog(provider, endpointValue, keyValue);
+                catalog = OpenAiModelCatalog.fetchCatalog(form.provider(), endpointValue, keyValue);
             } catch (Exception error) {
                 failure = describe(error);
             }
@@ -1531,8 +1392,8 @@ final class LegacyConfigScreen extends GuiScreen {
         }
         final boolean llm = isLlm();
         final boolean libre = isLibreTranslate();
-        final String endpointValue = llm ? llmEndpoint : endpoint.getText().trim();
-        final String keyValue = llmApiKey;
+        final String endpointValue = llm ? form.llmEndpoint() : endpoint.getText().trim();
+        final String keyValue = form.llmApiKey();
         testing = true;
         setTestStatus(tr("screen.universal_translator.engine.testing"), false);
         LegacyScreenWorkers.execute(() -> {
@@ -1542,13 +1403,13 @@ final class LegacyConfigScreen extends GuiScreen {
                 if (llm) {
                     // Probe the endpoint translations actually use. Reading /models can succeed
                     // while every translation fails on a wrong chat path or an unset model.
-                    String model = llmModel == null ? "" : llmModel.trim();
+                    String model = form.llmModel() == null ? "" : form.llmModel().trim();
                     if (model.isEmpty()) {
                         message = tr("screen.universal_translator.engine.test_need_model");
                         error = true;
                     } else {
-                        ProviderProbe.probe(provider, endpointValue, keyValue, model,
-                                original.editorApiVersion(provider));
+                        ProviderProbe.probe(form.provider(), endpointValue, keyValue, model,
+                                original.editorApiVersion(form.provider()));
                         message = tr("screen.universal_translator.engine.test_ok_probe", model);
                         error = false;
                     }
@@ -1565,7 +1426,7 @@ final class LegacyConfigScreen extends GuiScreen {
                     // Validate the provider the screen is showing, not the one this snapshot was
                     // opened with: they differ until the form is saved, and answering for the old
                     // one told users the wrong thing about the service they had just switched to.
-                    original.withProvider(provider).validateProviderConfiguration();
+                    original.withProvider(form.provider()).validateProviderConfiguration();
                     message = tr("screen.universal_translator.engine.test_ok_config");
                     error = false;
                 }
@@ -1670,7 +1531,7 @@ final class LegacyConfigScreen extends GuiScreen {
         if (row >= rows || index >= models.size()) {
             return;
         }
-        llmModel = models.get(index);
+        form.setLlmModel(models.get(index));
         modelListOpen = false;
         refreshLabels();
     }
@@ -1679,19 +1540,16 @@ final class LegacyConfigScreen extends GuiScreen {
         if (!TranslationProviderCatalog.usesLlmEditor(selectedProvider)) {
             return;
         }
-        this.llmEndpoint = original.editorEndpoint(selectedProvider);
-        this.llmApiKey = original.editorApiKey(selectedProvider);
-        this.llmModel = original.editorModel(selectedProvider);
+        form.loadLlmSettings(original.editorEndpoint(selectedProvider),
+                original.editorApiKey(selectedProvider), original.editorModel(selectedProvider));
     }
 
     void applyLlmSettings(String endpoint, String model, String apiKey) {
-        this.llmEndpoint = endpoint;
-        this.llmModel = model;
-        this.llmApiKey = apiKey;
+        form.applyLlmSettings(endpoint, model, apiKey);
     }
 
     String llmApiKey() {
-        return llmApiKey;
+        return form.llmApiKey();
     }
 
     private static String colorLabel(TranslationTextColor color) {

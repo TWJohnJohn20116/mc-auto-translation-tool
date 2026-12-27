@@ -1,5 +1,9 @@
 # 更新记录
 
+## 待發布
+
+- **設定畫面共用草稿與事件規則（#208）**：把 10 份重複的設定畫面（Fabric 1.0–1.12、1.13、1.14–1.21.11、26.1–26.3、26.4；Forge 1.8.9／1.12.2、1.16.5、1.18.2–1.21.11、26.x；NeoForge 重用層）的欄位草稿、切換／循環、HUD 拖曳夾限、文字欄位同步與儲存快照抽到 `translator-core` 的 `SettingsDraft` 與 `HudPreviewGeometry`。各平台 Config 只保留 `toDraft()`／`withDraft(...)` 映射，畫面只保留控件、版面與繪圖；畫面程式淨減 1,443 行，並在 `CoreSelfTest` 補上切換、循環、供應商判斷、prompt 長度夾限與拖曳邊界測試。設定鍵、預設值與已發布版本不變。
+
 ## 1.4.1-beta4 - 2026-12-26
 
 **1.4.1-beta4 整理發布資產與文件**：沿用 beta3 已支援的 Minecraft 1.8.9–26.4.1 全部版本與載入器，維持 **54 個建置目標**；發布階段把 payload 相容的版本合併後為 **25 顆可直接安裝 JAR**（Fabric 1、Forge 13、NeoForge 11），加上 `SHA256SUMS.txt` 共 **26 個 Release 資產**。本版是測試版（prerelease），不含新的 Minecraft 版本或翻譯行為變更。

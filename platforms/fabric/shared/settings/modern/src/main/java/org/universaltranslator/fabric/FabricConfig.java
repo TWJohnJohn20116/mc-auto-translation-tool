@@ -20,7 +20,9 @@ import org.universaltranslator.core.TranslationBlocklist;
 import org.universaltranslator.core.provider.FallbackTranslationProvider;
 import org.universaltranslator.core.provider.LlamaCppOfflineProvider;
 import org.universaltranslator.core.provider.OnlineProviderConfig;
+import org.universaltranslator.core.SettingsDraft;
 import org.universaltranslator.core.TargetLanguage;
+import org.universaltranslator.core.TranslationPrompt;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -440,6 +442,82 @@ final class FabricConfig {
         return new FabricConfig(properties, configFile, cacheFile,
                 claimedKeys(OnlineProviderConfig.QUALITY_KEY,
                         OnlineProviderConfig.CUSTOM_PROMPT_KEY));
+    }
+
+    /** Loads this immutable snapshot into the shared mutable draft used by every settings screen. */
+    SettingsDraft toDraft() {
+        return SettingsDraft.builder()
+                .enabled(enabled)
+                .translateChat(translateChat)
+                .translateOther(translateOther)
+                .translateVanilla(translateVanilla)
+                .translateOutgoing(translateOutgoing)
+                .translatePlayerNames(translatePlayerNames)
+                .animatedUi(animatedUi)
+                .hudIndicator(hudIndicator)
+                .diskCache(diskCache)
+                .offlineAutoDownload(offlineAutoDownload)
+                .offlineModel(offlineModel)
+                .apiFallback(apiFallback)
+                .displayMode(displayMode)
+                .translateEnglishOnly(translateEnglishOnly)
+                .translatedTextColor(translatedTextColor)
+                .hudIndicatorCorner(hudIndicatorCorner)
+                .hudIndicatorSize(hudIndicatorSize)
+                .hudIndicatorMargin(hudIndicatorMargin)
+                .hudIndicatorColor(hudIndicatorColor)
+                .hudIndicatorContent(hudIndicatorContent)
+                .hudIndicatorVisibility(hudIndicatorVisibility)
+                .hudIndicatorOffsetX(hudIndicatorOffsetX)
+                .hudIndicatorOffsetY(hudIndicatorOffsetY)
+                .provider(provider)
+                .llmEndpoint(editorEndpoint(provider))
+                .llmApiKey(editorApiKey(provider))
+                .llmModel(editorModel(provider))
+                .targetLanguage(targetLanguage)
+                .outgoingTargetLanguage(outgoingTargetLanguage)
+                .quality(translationQuality())
+                .workers(translationWorkers())
+                .batchSize(batchSize())
+                .endpointText(endpoint)
+                .blockedKeywords(blockedKeywords)
+                .disabledKinds(disabledKinds.storageForm())
+                .customPromptText(TranslationPrompt.toEditorText(
+                        TranslationPrompt.clampForEditor(customSystemPrompt())))
+                .build();
+    }
+
+    /** Builds the saved snapshot from the shared draft instead of a screen-specific argument list. */
+    FabricConfig withDraft(SettingsDraft draft) {
+        return withAllSettings(
+                draft.enabled(),
+                draft.translateChat(),
+                draft.translateOther(),
+                draft.translateVanilla(),
+                draft.translateOutgoing(),
+                draft.translatePlayerNames(),
+                draft.blockedKeywords(),
+                draft.disabledKinds(),
+                draft.targetLanguage(),
+                draft.outgoingTargetLanguage(),
+                draft.displayMode(),
+                draft.translateEnglishOnly(),
+                draft.translatedTextColor(),
+                draft.provider(),
+                draft.endpointText(),
+                draft.llmEndpoint(),
+                draft.llmApiKey(),
+                draft.llmModel(),
+                draft.offlineAutoDownload(),
+                draft.offlineModel(),
+                draft.apiFallback(),
+                draft.diskCache(),
+                draft.animatedUi(),
+                draft.hudIndicatorSettings(),
+                draft.quality(),
+                draft.customPromptForSave(),
+                draft.workers(),
+                draft.batchSize());
     }
 
     /** Writes the general form onto {@code properties}; the half every save path shares. */
