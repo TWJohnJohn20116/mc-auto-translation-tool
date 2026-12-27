@@ -1,4 +1,10 @@
 import type { Metadata } from "next";
+import { BrandMark } from "./brand-mark";
+import { DownloadExplorer } from "./download-explorer";
+import { FeatureVisual } from "./feature-visual";
+import { PrivacyPipeline } from "./privacy-pipeline";
+import { SiteHeader } from "./site-header";
+import { TranslationDemo } from "./translation-demo";
 
 // Single source of truth for the released version. Every mention on the page
 // (title, description, buttons) derives from it, so a bump cannot leave one of
@@ -122,203 +128,332 @@ const downloadGroups = [
   },
 ];
 
+const privacyNote = "玩家名默认保护 · 可在设置中开启翻译";
+
+const tickerItems = [
+  "全界面翻译",
+  "离线优先",
+  "隐私可控",
+  "完全公益",
+  "免费开源",
+  "无广告",
+];
+
 export default function Home() {
   return (
-    <main>
-      <nav className="nav shell" aria-label="主导航">
-        <a className="brand" href="#top" aria-label="MC 自动翻译工具首页">
-          <span className="brandIcon" aria-hidden="true">
-            文
-          </span>
-          <span>
-            <strong>MC 自动翻译工具</strong>
-            <small>MC Auto Translation Tool</small>
-          </span>
-        </a>
-        <div className="navLinks">
-          <a href="#features">功能</a>
-          <a href="#privacy">隐私</a>
-          <a href="#versions">兼容</a>
-          <a className="navCta" href="#download">获取模组</a>
-        </div>
-      </nav>
+    <>
+      <a className="skipLink" href="#main-content">跳到主要内容</a>
+      <SiteHeader releaseVersion={releaseVersion} />
 
-      <section className="hero shell" id="top">
-        <div className="heroCopy">
-          <div className="eyebrow"><span /> 完全公益 · 免费开源 · 无广告</div>
-          <h1>
-            让服务器的每一句话，
-            <em>都能被看懂。</em>
-          </h1>
-          <p className="heroLead">
-            为 Minecraft Java 版打造的全界面自动翻译模组。保留原有游戏体验，
-            自动处理聊天、记分板、箱子，以及模组和整合包界面里的英文内容。
-          </p>
-          <div className="heroActions">
-            <a className="primaryButton" href="#download">下载 {releaseVersion} 正式版 <span>→</span></a>
-            <a className="textButton" href="#how">查看安装方法</a>
+      <main id="main-content">
+        <section className="hero" id="top" aria-labelledby="hero-title">
+          <div className="heroBackdrop" aria-hidden="true">
+            <span className="heroGlow heroGlowCobalt" />
+            <span className="heroGlow heroGlowOrange" />
+            <span className="heroGridPattern" />
           </div>
-          <div className="trustLine">
-            <span>✓ 无需账号</span>
-            <span>✓ 可完全离线</span>
-            <span>✓ 不收集玩家数据</span>
-          </div>
-        </div>
 
-        <div className="demoWrap" aria-label="翻译效果示意">
-          <div className="pixelCloud one" />
-          <div className="pixelCloud two" />
-          <div className="gameCard">
-            <div className="gameBar">
-              <span className="lamp red" /><span className="lamp amber" /><span className="lamp green" />
-              <span className="gameTitle">服务器大厅</span>
-              <span className="status">● 离线翻译</span>
-            </div>
-            <div className="gameScene">
-              <div className="scoreboard">
-                <b>空岛生存</b>
-                <p>玩家等级 <strong>16</strong></p>
-                <p>在线人数 <strong>2,347</strong></p>
-                <p>赛季进度 <strong>72%</strong></p>
+          <div className="shell heroGrid">
+            <div className="heroCopy">
+              <div className="heroBadge">
+                <span className="badgeDot" aria-hidden="true" />
+                <span>{releaseVersion} 正式版</span>
+                <span className="badgeSep" aria-hidden="true">/</span>
+                <span>完全公益 · 免费开源 · 无广告</span>
               </div>
-              <div className="chatStack">
-                <div className="sourceText"><span>原文</span> Welcome to SkyBlock!</div>
-                <div className="arrowDown">↓</div>
-                <div className="translatedText"><span>译文</span> 欢迎来到空岛生存！</div>
+              <h1 className="heroTitle" id="hero-title">
+                <span>让服务器的</span>
+                <span>每一句话，</span>
+                <span className="heroAccent">都能被看懂。</span>
+              </h1>
+              <p className="heroLead">
+                为 Minecraft Java 版打造的全界面自动翻译模组。保留原有游戏体验，
+                自动处理聊天、记分板、箱子，以及模组和整合包界面里的英文内容。
+              </p>
+              <div className="heroActions">
+                <a className="primaryButton" href="#download">
+                  <span>下载 {releaseVersion} 正式版</span>
+                  <span className="buttonIcon" aria-hidden="true">↓</span>
+                </a>
+                <a className="secondaryButton" href="#how">
+                  <span className="playIcon" aria-hidden="true">▶</span>
+                  <span>查看安装方法</span>
+                </a>
               </div>
-              <div className="privacyChip">玩家名默认保护 · 可在设置中开启翻译</div>
+              <ul className="heroTrust" aria-label="项目承诺">
+                <li>无需账号</li>
+                <li>可完全离线</li>
+                <li>不收集玩家数据</li>
+              </ul>
+            </div>
+
+            <TranslationDemo privacyNote={privacyNote} />
+          </div>
+
+          <div className="shell heroFoot">
+            <span className="heroFootLabel">MINECRAFT JAVA EDITION · 1.8.9 — 26.4.1</span>
+            <span className="heroFootMeta"><i aria-hidden="true" />FABRIC · FORGE · NEOFORGE</span>
+          </div>
+        </section>
+
+        <div className="ticker" aria-hidden="true">
+          <div className="tickerTrack">
+            <div className="tickerGroup">
+              {tickerItems.map((item) => (
+                <span className="tickerItem" key={item}>{item}<i>✦</i></span>
+              ))}
+            </div>
+            <div className="tickerGroup tickerClone">
+              {tickerItems.map((item) => (
+                <span className="tickerItem" key={`clone-${item}`}>{item}<i>✦</i></span>
+              ))}
             </div>
           </div>
         </div>
-      </section>
 
-      <section className="missionBand">
-        <div className="shell missionInner">
-          <p>这个项目不靠翻译收费，也不把玩家数据变成商品。</p>
-          <strong>它存在的唯一目的，是让语言不再成为一起游戏的门槛。</strong>
-        </div>
-      </section>
-
-      <section className="section shell" id="features">
-        <div className="sectionHead">
-          <div><span className="sectionKicker">核心能力</span><h2>翻译得更多，也克制得更多</h2></div>
-          <p>模组只改显示层，不修改服务器数据，不代表玩家发送消息，也不会阻塞主线程。</p>
-        </div>
-        <div className="featureGrid">
-          {features.map((item) => (
-            <article className="featureCard" key={item.title}>
-              <span className="featureMark">{item.mark}</span>
-              <h3>{item.title}</h3>
-              <p>{item.body}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="privacySection" id="privacy">
-        <div className="shell privacyGrid">
-          <div className="privacyCopy">
-            <span className="sectionKicker light">隐私设计</span>
-            <h2>该保护的保持原样，也把选择权交给你。</h2>
-            <p>文本先在本地被拆分。只有需要翻译的自然语言片段会进入离线模型或你自行配置的 API。</p>
-            <ul>
-              <li><span>01</span> 玩家名称默认保护，可主动开启翻译</li>
-              <li><span>02</span> 服务器域名、IP 地址与端口</li>
-              <li><span>03</span> URL、数字、格式代码与已有中文</li>
-            </ul>
-          </div>
-          <div className="privacyDiagram" aria-label="隐私处理流程示意">
-            <div className="inputLine">Welcome <mark>Steve_42</mark> to <mark>play.example.cn:25565</mark></div>
-            <div className="splitLabel">本地拆分</div>
-            <div className="tokens">
-              <span className="translateToken">Welcome</span>
-              <span className="lockToken">Steve_42 🔒</span>
-              <span className="translateToken">to</span>
-              <span className="lockToken">play.example.cn:25565 🔒</span>
-            </div>
-            <div className="resultLine"><b>欢迎</b> Steve_42 <b>来到</b> play.example.cn:25565</div>
-            <small>默认锁定字段不会进入翻译模型</small>
-          </div>
-        </div>
-      </section>
-
-      <section className="section shell" id="versions">
-        <div className="sectionHead compact">
-          <div><span className="sectionKicker">兼容状态</span><h2>先把常用版本做稳</h2></div>
-          <p>每个版本都需要独立适配和实机验证。不会用“理论兼容”冒充已经支持。</p>
-        </div>
-        <div className="versionTable">
-          <div className="versionHeader"><span>Minecraft</span><span>加载器</span><span>状态</span></div>
-          {versions.map(([version, loader, state, kind]) => (
-            <div className="versionRow" key={`${version}-${loader}`}>
-              <strong>{version}</strong><span>{loader}</span>
-              <span className={`versionState ${kind}`}><i />{state}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="howSection" id="how">
-        <div className="shell">
-          <div className="sectionHead compact">
-            <div><span className="sectionKicker">开始使用</span><h2>三步开始翻译</h2></div>
-          </div>
-          <div className="steps">
-            <article><b>1</b><h3>选择对应版本</h3><p>下载与你的 Minecraft 版本及 Forge、Fabric 或 NeoForge 加载器匹配的 JAR。</p></article>
-            <article><b>2</b><h3>放入 mods 文件夹</h3><p>不要改名或解压。Fabric、现代 Forge 与 NeoForge 均可按 U 打开设置。</p></article>
-            <article><b>3</b><h3>等待离线模型就绪</h3><p>默认优先国内镜像下载并校验文件；完成后即可在服务器中自动翻译。</p></article>
-          </div>
-        </div>
-      </section>
-
-      <section className="downloadSection shell" id="download">
-        <div className="downloadIntro">
-          <span className="sectionKicker light">{releaseVersion} 正式版</span>
-          <h2>免费使用，也欢迎一起把它做得更好。</h2>
-          <p>先选加载器，再选 Minecraft 版本。本次提供 25 个可直接安装的 JAR。更新前请删除 mods 文件夹里所有旧版本的 MCAutoTranslationTool-* 文件（不分版本号），只保留与你的 Minecraft 版本及加载器完全对应的 {releaseVersion} 文件。</p>
-        </div>
-        <div className="downloadGroups">
-          {downloadGroups.map((group) => (
-            <section className="downloadGroup" key={group.title} aria-labelledby={`download-${group.title}`}>
-              <h3 id={`download-${group.title}`}>{group.title}</h3>
-              <p>{group.note}</p>
-              <div className="downloadGrid">
-                {group.items.map((item) => (
-                  <article
-                    className={group.featured ? "downloadCard featured" : "downloadCard"}
-                    key={`${item.version}-${item.loader}`}
-                  >
-                    <div>
-                      <strong>Minecraft {item.version}</strong>
-                      <span>{item.loader} · {item.java}</span>
-                    </div>
-                    <a
-                      className="lightButton"
-                      href={`${githubDownloadBase}/${item.file}`}
-                      aria-label={`从 GitHub 下载 Minecraft ${item.version} ${item.loader} 版本`}
-                    >
-                      从 GitHub 下载 <span aria-hidden="true">↓</span>
-                    </a>
-                  </article>
-                ))}
+        <section className="manifesto" id="mission" aria-labelledby="mission-title">
+          <div className="shell manifestoGrid">
+            <div className="manifestoAside">
+              <span className="sectionLabel sectionLabelDark">00 — 为什么开源</span>
+              <div className="manifestoSeal" aria-hidden="true">
+                <strong>100%</strong>
+                <span>公益 · 开源</span>
+                <small>NO ADS · NO TRACKERS</small>
               </div>
-            </section>
-          ))}
-        </div>
-        <div className="downloadMeta">
-          <a href={`${githubDownloadBase}/SHA256SUMS.txt`}>SHA-256 校验文件（Release 版，涵盖 25 个可直接安装的 JAR）</a>
-          <a href={`https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v${releaseVersion}`}>查看正式版说明</a>
-          <a href="https://github.com/TWJohnJohn20116/mc-auto-translation-tool">查看 GitHub 源代码</a>
-          <a href="https://space.bilibili.com/3546631091783712">原作者：B站「我小张7272635」</a>
-          <span>转载或改编请保留原作者署名 · MIT License</span>
-        </div>
-      </section>
+            </div>
+            <div className="manifestoBody">
+              <p className="manifestoLead">这个项目不靠翻译收费，也不把玩家数据变成商品。</p>
+              <h2 id="mission-title">
+                它存在的唯一目的，是让语言不再成为<span>一起游戏</span>的门槛。
+              </h2>
+              <div className="manifestoPills">
+                <span>无广告</span>
+                <span>无账号</span>
+                <span>不收集玩家数据</span>
+                <span>MIT License</span>
+              </div>
+            </div>
+          </div>
+        </section>
 
-      <footer className="footer shell">
-        <div className="brand footerBrand"><span className="brandIcon">文</span><span><strong>MC 自动翻译工具</strong><small>完全公益的 Minecraft 翻译项目</small></span></div>
-        <p>不隶属于 Mojang Studios 或 Microsoft。Minecraft 是 Mojang Studios 的商标。</p>
-        <a href="https://space.bilibili.com/3546631091783712">© 2026 原作者：我小张7272635</a>
-      </footer>
-    </main>
+        <section className="features section" id="features" aria-labelledby="features-title">
+          <div className="shell">
+            <header className="sectionHead">
+              <div>
+                <span className="sectionLabel">01 — 核心能力</span>
+                <h2 id="features-title">翻译得更多，<br /><em>也克制得更多。</em></h2>
+              </div>
+              <p>模组只改显示层，不修改服务器数据，不代表玩家发送消息，也不会阻塞主线程。</p>
+            </header>
+
+            <div className="featureGrid">
+              {features.map((item, index) => (
+                <article className={`featureCard featureCard${index + 1}`} key={item.title}>
+                  <div className="featureHead">
+                    <span className="featureNo">0{index + 1}</span>
+                    <span className="featureMark" aria-hidden="true">{item.mark}</span>
+                  </div>
+                  <h3>{item.title}</h3>
+                  <p>{item.body}</p>
+                  <FeatureVisual index={index} />
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="privacy sectionDark" id="privacy" aria-labelledby="privacy-title">
+          <div className="shell privacyGrid">
+            <div className="privacyCopy">
+              <span className="sectionLabel sectionLabelLight">02 — 隐私设计</span>
+              <h2 id="privacy-title">该保护的保持原样，<br />也把选择权交给你。</h2>
+              <p className="privacyLead">
+                文本先在本地被拆分。只有需要翻译的自然语言片段会进入离线模型或你自行配置的 API。
+              </p>
+              <ul className="privacyList">
+                <li><span>01</span><p>玩家名称默认保护，可主动开启翻译</p></li>
+                <li><span>02</span><p>服务器域名、IP 地址与端口</p></li>
+                <li><span>03</span><p>URL、数字、格式代码与已有中文</p></li>
+              </ul>
+              <p className="privacyFootnote">
+                默认锁定字段不会进入翻译模型。这里只演示处理流程，实际行为以模组设置为准。
+              </p>
+            </div>
+            <PrivacyPipeline privacyNote={privacyNote} />
+          </div>
+        </section>
+
+        <section className="compatibility section" id="versions" aria-labelledby="versions-title">
+          <div className="shell">
+            <header className="sectionHead">
+              <div>
+                <span className="sectionLabel">03 — 兼容状态</span>
+                <h2 id="versions-title">先把常用版本做稳。</h2>
+              </div>
+              <p>每个版本都需要独立适配和实机验证。不会用“理论兼容”冒充已经支持。</p>
+            </header>
+
+            <div className="compatStats">
+              <article className="compatStat compatStatPrimary">
+                <span className="statEyebrow">FABRIC · SINGLE JAR</span>
+                <strong>{fabricImplementations}<small>个精确版本实现</small></strong>
+                <p>1.13–1.21.11 · 26.1–26.4.1，一颗 JAR 全部包含。</p>
+              </article>
+              <article className="compatStat">
+                <span className="statEyebrow">READY TO INSTALL</span>
+                <strong>25<small>个可直接安装的 JAR</small></strong>
+                <p>Fabric 1 颗 · Forge 13 颗 · NeoForge 11 颗</p>
+              </article>
+              <article className="compatStat">
+                <span className="statEyebrow">LOADERS</span>
+                <strong>3<small>大加载器</small></strong>
+                <p>Fabric · Forge · NeoForge，按版本精确匹配。</p>
+              </article>
+            </div>
+
+            <div className="versionTable">
+              <div className="versionHeader">
+                <span aria-hidden="true">#</span>
+                <span>Minecraft</span>
+                <span>加载器与说明</span>
+                <span>状态</span>
+              </div>
+              {versions.map(([version, loader, state, kind], index) => (
+                <div className="versionRow" key={`${version}-${loader}`}>
+                  <span className="versionIndex" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                  <strong className="versionMc">{version}</strong>
+                  <span className="versionLoader">{loader}</span>
+                  <span className={`versionState versionState--${kind}`} data-state={kind}>
+                    <i aria-hidden="true" />{state}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="compatNote">
+              源码可构建与已发布 JAR 分开标示；请按加载器与 Minecraft 版本精确选择。
+            </p>
+          </div>
+        </section>
+
+        <section className="how sectionCobalt" id="how" aria-labelledby="how-title">
+          <div className="shell">
+            <header className="howHead">
+              <div>
+                <span className="sectionLabel sectionLabelOnBlue">04 — 开始使用</span>
+                <h2 id="how-title">三步开始翻译。</h2>
+              </div>
+              <p>选对版本，放进 mods，剩下的交给本地模型。</p>
+            </header>
+
+            <div className="steps">
+              <article className="stepCard">
+                <span className="stepNo">01</span>
+                <div className="stepBody">
+                  <h3>选择对应版本</h3>
+                  <p>下载与你的 Minecraft 版本及 Forge、Fabric 或 NeoForge 加载器匹配的 JAR。</p>
+                </div>
+                <div className="stepMeta" aria-hidden="true">
+                  <span>Fabric</span><span>Forge</span><span>NeoForge</span>
+                </div>
+              </article>
+              <article className="stepCard">
+                <span className="stepNo">02</span>
+                <div className="stepBody">
+                  <h3>放入 mods 文件夹</h3>
+                  <p>不要改名或解压。Fabric、现代 Forge 与 NeoForge 均可按 U 打开设置。</p>
+                </div>
+                <div className="stepMeta stepMetaMono" aria-hidden="true">
+                  <span>mods/</span><span>不要解压</span>
+                </div>
+              </article>
+              <article className="stepCard">
+                <span className="stepNo">03</span>
+                <div className="stepBody">
+                  <h3>等待离线模型就绪</h3>
+                  <p>默认优先国内镜像下载并校验文件；完成后即可在服务器中自动翻译。</p>
+                </div>
+                <div className="stepMeta stepMetaStatus" aria-hidden="true">
+                  <span><i />离线模型</span><span>就绪</span>
+                </div>
+              </article>
+            </div>
+
+            <div className="howFoot">
+              <a className="howCta" href="#download">去选我的版本 <span aria-hidden="true">↓</span></a>
+              <span className="howHint">免费开源 · 无需账号 · 可完全离线</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="download sectionDark" id="download" aria-labelledby="download-title">
+          <div className="shell">
+            <header className="downloadHead">
+              <div>
+                <span className="sectionLabel sectionLabelLight">05 — 获取模组 · {releaseVersion} 正式版</span>
+                <h2 id="download-title">免费使用，<br />也欢迎一起把它做得更好。</h2>
+              </div>
+              <p>
+                先选加载器，再选 Minecraft 版本。本次提供 25 个可直接安装的 JAR。更新前请删除 mods
+                文件夹里所有旧版本的 MCAutoTranslationTool-* 文件（不分版本号），只保留与你的
+                Minecraft 版本及加载器完全对应的 {releaseVersion} 文件。
+              </p>
+            </header>
+
+            <DownloadExplorer
+              groups={downloadGroups}
+              downloadBase={githubDownloadBase}
+              releaseVersion={releaseVersion}
+            />
+
+            <div className="downloadMeta">
+              <a href={`${githubDownloadBase}/SHA256SUMS.txt`} target="_blank" rel="noreferrer">
+                SHA-256 校验文件（Release 版，涵盖 25 个可直接安装的 JAR）
+              </a>
+              <a href={`https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v${releaseVersion}`} target="_blank" rel="noreferrer">
+                查看正式版说明
+              </a>
+              <a href="https://github.com/TWJohnJohn20116/mc-auto-translation-tool" target="_blank" rel="noreferrer">
+                查看 GitHub 源代码
+              </a>
+              <a href="https://space.bilibili.com/3546631091783712" target="_blank" rel="noreferrer">
+                原作者：B站「我小张7272635」
+              </a>
+              <span>转载或改编请保留原作者署名 · MIT License</span>
+            </div>
+          </div>
+        </section>
+
+        <footer className="siteFooter">
+          <div className="shell footerGrid">
+            <div className="footerBrandWrap">
+              <a className="brand footerBrand" href="#top" aria-label="回到页面顶部">
+                <BrandMark className="brandIcon" />
+                <span className="brandText">
+                  <strong>MC 自动翻译工具</strong>
+                  <small>完全公益的 Minecraft 翻译项目</small>
+                </span>
+              </a>
+              <p>不隶属于 Mojang Studios 或 Microsoft。Minecraft 是 Mojang Studios 的商标。</p>
+            </div>
+
+            <nav className="footerLinks" aria-label="页脚导航">
+              <a href="#features">功能</a>
+              <a href="#privacy">隐私</a>
+              <a href="#versions">兼容</a>
+              <a href="#how">安装</a>
+              <a href="#download">下载</a>
+            </nav>
+
+            <div className="footerBottom">
+              <span>
+                © 2026 原作者：
+                <a href="https://space.bilibili.com/3546631091783712" target="_blank" rel="noreferrer">我小张7272635</a>
+              </span>
+              <span>MIT License · 无广告 · 不收集玩家数据</span>
+            </div>
+          </div>
+        </footer>
+      </main>
+    </>
   );
 }

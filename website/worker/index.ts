@@ -25,7 +25,7 @@ interface ExecutionContext {
 // decision, so change them together.
 const IDENTITY_HEADER_PREFIX = "oai-authenticated-";
 
-// The site's only interactive element is a download button, so it must not be
+// The site ships interactive demo and filter controls, so it must not be
 // frameable, and it must not leak the full referrer to the destinations it links.
 const SECURITY_HEADERS: Record<string, string> = {
   "content-security-policy": "frame-ancestors 'none'",

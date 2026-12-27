@@ -1,5 +1,16 @@
 # MC 自动翻译工具官网
 
+## 界面与交互
+
+首页已重构为深色首屏、暖纸宣言、Bento 功能卡片、隐私拆分演示、兼容矩阵、钴蓝安装步骤与深色下载中心，主视觉为原创双对话气泡标志。所有页面仍由 `app/page.tsx` 输出为静态 HTML，版本、功能、兼容表与下载分组数据保留在 `app/page.tsx`，新增展示拆为同目录下的局部组件：
+
+- `app/translation-demo.tsx`：切换聊天、计分板与模组界面，并对照原文与译文；
+- `app/privacy-pipeline.tsx`：展示本地拆分、锁定字段与模型输入范围，可切换是否允许翻译玩家名；
+- `app/download-explorer.tsx`：按加载器、完整 Minecraft 版本或关键词筛选 25 颗 JAR，无结果时可一键清除筛选；
+- `app/site-header.tsx`、`app/brand-mark.tsx`、`app/feature-visual.tsx`：移动端导航、品牌标志与功能卡片装饰图。
+
+组件默认全部在服务端渲染出完整 HTML，交互只依赖 React 状态，不引入新依赖、外部字体或追踪脚本；动效遵循 `prefers-reduced-motion`，并在 560px 以下提供手机版排版。新增交互改动后，CI 的网站检查仍以 `app/page.tsx` 的发布数据与 `app/globals.css` 的媒体查询作为契约来源。
+
 完全公益、免费开源的 Minecraft Java 版全界面自动翻译模组官网。
 
 ## 本地开发
