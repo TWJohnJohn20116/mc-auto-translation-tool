@@ -1138,7 +1138,7 @@ return Math.max(SettingsScreenLayout.HEADER_BOTTOM + 2, centred);
         if (scale <= 0.0D) {
             return false;
         }
-        return form.dragHudTo(mouseX, mouseY, hudScale(),
+        return form.dragHudTo(mouseX, mouseY, scale,
                 form.hudAnchorX(HUD_PREVIEW_SCREEN_WIDTH),
                 form.hudAnchorY(HUD_PREVIEW_SCREEN_HEIGHT),
                 HUD_PREVIEW_SCREEN_WIDTH, HUD_PREVIEW_SCREEN_HEIGHT);
