@@ -236,6 +236,8 @@ test("static export ships the Pages basePath index and public assets", async () 
   const clientRoot = new URL("../dist/client/", import.meta.url);
   for (const relative of [
     `${BASE_PATH.slice(1)}.html`,
+    // deploy-pages.yml 會複製一份成 index.html，GitHub Pages 才會把它當作根首頁
+    "index.html",
     `${BASE_PATH.slice(1)}/index.txt`,
     `${BASE_PATH.slice(1)}/favicon.svg`,
     `${BASE_PATH.slice(1)}/og-card.png`,

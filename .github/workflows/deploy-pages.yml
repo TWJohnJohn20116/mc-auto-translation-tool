@@ -56,6 +56,12 @@ jobs:
           pnpm run lint
           pnpm test
 
+      - name: 補上 Pages 根首頁
+        # vinext 在 basePath 下把首頁輸出為 mc-auto-translation-tool.html；
+        # GitHub Pages 只把 index.html 當作目錄首頁，缺這份會讓網站根網址 404。
+        working-directory: website/dist/client
+        run: cp mc-auto-translation-tool.html index.html
+
       - name: 封裝靜態產物
         uses: actions/upload-pages-artifact@v4
         with:
