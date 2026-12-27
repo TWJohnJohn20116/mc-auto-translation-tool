@@ -737,9 +737,12 @@ jobs:
       - name: 檢查與測試
         if: steps.changed.outputs.run == 'true'
         working-directory: website
+        env:
+          # 對齊 deploy-pages.yml，讓 CI 驗證絕對 URL 分支（而非相對路徑分支）
+          NEXT_PUBLIC_SITE_URL: https://twjohnjohn20116.github.io/mc-auto-translation-tool/
         run: |
           pnpm run lint
-          # pnpm test = pnpm run build + node --test（比對渲染出的 HTML 與原始碼是否一致）
+          # pnpm test = pnpm run build + node --test（比對靜態匯出 HTML 與原始碼是否一致）
           pnpm test
 
   # Single stable check for branch protection: every other job is aggregated
