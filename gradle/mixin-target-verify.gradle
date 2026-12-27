@@ -1,0 +1,240 @@
+// Mixin targets: every injection point and @Shadow member a shipped mixin names has to exist in the
+// Minecraft classes this version compiles against.
+//
+// javac does not read the strings inside @Inject(method = "..."), and the 26.x trees have no refmap
+// step that would. Fabric, Forge and NeoForge 26.4 all shipped a SignEditScreenMixin aimed at
+// AbstractSignEditScreen.extractRenderState, a method that class no longer declares. The build stayed
+// green, the title screen opened, and the client crashed on joining any world, because that is the
+// moment the sign screen class is first loaded and the required injection fails.
+//
+// Set mixinTargetClasspath to the classpath holding the game, then apply this file after
+// gradle/fabric-mixin-config-verify.gradle:
+//
+//     ext.mixinTargetClasspath = files({ sourceSets.main.compileClasspath })
+//     apply from: rootProject.file("gradle/mixin-target-verify.gradle")
+//
+// Only for trees whose compile-time names are the runtime names (Mojang names, no remapping).
+if (!project.ext.has("mixinTargetClasspath")) {
+    throw new GradleException(
+            "Set mixinTargetClasspath before applying gradle/mixin-target-verify.gradle in ${project.path}")
+}
+
+// A class file reader for the parts this check needs. Gradle's own ASM is not public API and would
+// have to know the class-file version of every JDK the game moves to.
+def readPool = { DataInputStream input ->
+    int count = input.readUnsignedShort()
+    Object[] pool = new Object[count]
+    int index = 1
+    while (index < count) {
+        int tag = input.readUnsignedByte()
+        if (tag == 1) {
+            pool[index] = input.readUTF()
+        } else if (tag == 3) {
+            pool[index] = input.readInt()
+        } else if (tag == 5 || tag == 6) {
+            input.readLong()
+            index++
+        } else if (tag == 7) {
+            pool[index] = input.readUnsignedShort()
+        } else if (tag == 8 || tag == 16 || tag == 19 || tag == 20) {
+            input.readUnsignedShort()
+        } else if (tag == 15) {
+            input.readUnsignedByte()
+            input.readUnsignedShort()
+        } else if (tag in [4, 9, 10, 11, 12, 17, 18]) {
+            input.readInt()
+        } else {
+            throw new GradleException("Unknown constant pool tag ${tag}")
+        }
+        index++
+    }
+    return pool
+}
+
+def readAnnotation
+def readElement
+readElement = { DataInputStream input, Object[] pool ->
+    int tag = input.readUnsignedByte()
+    if (tag == (int) ('[' as char)) {
+        def items = []
+        int size = input.readUnsignedShort()
+        for (int i = 0; i < size; i++) {
+            items.add(readElement(input, pool))
+        }
+        return items
+    }
+    if (tag == (int) ('@' as char)) {
+        return readAnnotation(input, pool)
+    }
+    if (tag == (int) ('e' as char)) {
+        input.readUnsignedShort()
+        return pool[input.readUnsignedShort()]
+    }
+    return pool[input.readUnsignedShort()]
+}
+readAnnotation = { DataInputStream input, Object[] pool ->
+    def annotation = [type: pool[input.readUnsignedShort()], arguments: [:]]
+    int pairs = input.readUnsignedShort()
+    for (int i = 0; i < pairs; i++) {
+        def name = pool[input.readUnsignedShort()]
+        annotation.arguments.put(name, readElement(input, pool))
+    }
+    return annotation
+}
+
+def readAnnotations = { DataInputStream input, Object[] pool ->
+    def found = []
+    int attributes = input.readUnsignedShort()
+    for (int i = 0; i < attributes; i++) {
+        def name = pool[input.readUnsignedShort()]
+        byte[] content = new byte[input.readInt()]
+        input.readFully(content)
+        if (name == "RuntimeVisibleAnnotations" || name == "RuntimeInvisibleAnnotations") {
+            def nested = new DataInputStream(new ByteArrayInputStream(content))
+            int size = nested.readUnsignedShort()
+            for (int j = 0; j < size; j++) {
+                found.add(readAnnotation(nested, pool))
+            }
+        }
+    }
+    return found
+}
+
+def readClassFile = { byte[] bytes ->
+    def input = new DataInputStream(new ByteArrayInputStream(bytes))
+    input.readLong()
+    Object[] pool = readPool(input)
+    input.readUnsignedShort()
+    input.readUnsignedShort()
+    input.readUnsignedShort()
+    int interfaces = input.readUnsignedShort()
+    for (int i = 0; i < interfaces; i++) {
+        input.readUnsignedShort()
+    }
+    def readMembers = {
+        def members = []
+        int size = input.readUnsignedShort()
+        for (int i = 0; i < size; i++) {
+            input.readUnsignedShort()
+            def name = pool[input.readUnsignedShort()]
+            def descriptor = pool[input.readUnsignedShort()]
+            members.add([name: name, descriptor: descriptor, annotations: readAnnotations(input, pool)])
+        }
+        return members
+    }
+    def fields = readMembers()
+    def methods = readMembers()
+    return [fields: fields, methods: methods, annotations: readAnnotations(input, pool)]
+}
+
+def targetJar = tasks.named("jar")
+def targetClasspath = project.ext.mixinTargetClasspath
+
+tasks.register("verifyMixinTargets") {
+    group = "verification"
+    description = "Checks every injection point and @Shadow member of the shipped mixins exists in this Minecraft version."
+    dependsOn targetJar
+    inputs.file(targetJar.flatMap { it.archiveFile })
+    inputs.files(targetClasspath)
+    doLast {
+        def mixinType = "Lorg/spongepowered/asm/mixin/Mixin;"
+        def shadowType = "Lorg/spongepowered/asm/mixin/Shadow;"
+        def injectionPackage = "Lorg/spongepowered/asm/mixin/injection/"
+        def archive = targetJar.get().archiveFile.get().asFile
+        def mixins = [:]
+        new java.util.zip.ZipFile(archive).withCloseable { zip ->
+            zip.entries().each { entry ->
+                if (!entry.name.endsWith(".class")) {
+                    return
+                }
+                byte[] bytes = zip.getInputStream(entry).bytes
+                if (new String(bytes, "ISO-8859-1").contains(mixinType)) {
+                    def parsed = readClassFile(bytes)
+                    def marker = parsed.annotations.find { it.type == mixinType }
+                    if (marker != null) {
+                        def targets = []
+                        marker.arguments.get("value")?.each { targets.add(it.substring(1, it.length() - 1)) }
+                        marker.arguments.get("targets")?.each { targets.add(it.replace(".", "/")) }
+                        mixins.put(entry.name, [parsed: parsed, targets: targets])
+                    }
+                }
+            }
+        }
+        if (mixins.isEmpty()) {
+            throw new GradleException("${archive.name} contains no @Mixin class, so nothing was checked")
+        }
+
+        def wanted = mixins.values().collectMany { it.targets } as Set
+        def game = [:]
+        targetClasspath.files.findAll { it.isFile() && it.name.endsWith(".jar") }.each { jar ->
+            new java.util.zip.ZipFile(jar).withCloseable { zip ->
+                wanted.findAll { !game.containsKey(it) }.each { name ->
+                    def entry = zip.getEntry(name + ".class")
+                    if (entry != null) {
+                        game.put(name, readClassFile(zip.getInputStream(entry).bytes))
+                    }
+                }
+            }
+        }
+
+        def missing = []
+        int checked = 0
+        mixins.each { file, mixin ->
+            def simpleName = file.substring(file.lastIndexOf("/") + 1, file.length() - ".class".length())
+            if (mixin.targets.isEmpty()) {
+                missing.add("${simpleName}: no target class could be read from @Mixin")
+            }
+            mixin.targets.each { target ->
+                def owner = game.get(target)
+                if (owner == null) {
+                    missing.add("${simpleName}: class ${target} does not exist")
+                    return
+                }
+                mixin.parsed.methods.each { handler ->
+                    handler.annotations.findAll { it.type.startsWith(injectionPackage) }.each { injector ->
+                        injector.arguments.get("method")?.each { String selector ->
+                            // Mixin matches the target's own methods only; an inherited one is a miss.
+                            def member = selector.startsWith("L") && selector.contains(";") &&
+                                    selector.indexOf(";") < selector.indexOf("(")
+                                    ? selector.substring(selector.indexOf(";") + 1) : selector
+                            int split = member.indexOf("(")
+                            def name = split < 0 ? member : member.substring(0, split)
+                            def descriptor = split < 0 ? null : member.substring(split)
+                            checked++
+                            if (!owner.methods.any { it.name == name &&
+                                    (descriptor == null || it.descriptor == descriptor) }) {
+                                def problem = "${simpleName}.${handler.name}: ${target} does not declare ${member}"
+                                if (injector.arguments.get("require") == 0) {
+                                    logger.warn("${project.path}: optional injection never applies: ${problem}")
+                                } else {
+                                    missing.add(problem)
+                                }
+                            }
+                        }
+                    }
+                }
+                [["field", mixin.parsed.fields, owner.fields],
+                 ["method", mixin.parsed.methods, owner.methods]].each { kind, declared, present ->
+                    declared.findAll { member -> member.annotations.any { it.type == shadowType } }.each { shadow ->
+                        checked++
+                        if (!present.any { it.name == shadow.name && it.descriptor == shadow.descriptor }) {
+                            missing.add("${simpleName}: ${target} does not declare @Shadow ${kind} " +
+                                    "${shadow.name} ${shadow.descriptor}")
+                        }
+                    }
+                }
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new GradleException(
+                    "${archive.name}: ${missing.size()} mixin target(s) do not exist in this Minecraft " +
+                            "version, so the client crashes when the class is loaded:\n  " +
+                            missing.join("\n  "))
+        }
+        logger.lifecycle("${project.path}: ${checked} mixin targets in ${mixins.size()} classes exist")
+    }
+}
+
+tasks.named("build").configure {
+    dependsOn tasks.named("verifyMixinTargets")
+}

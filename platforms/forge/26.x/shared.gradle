@@ -121,3 +121,8 @@ tasks.named("processResources", ProcessResources).configure {
 // The reverse mixin check is applied by platforms/forge/shared.gradle, which this tree applies above, so
 // these four assets run it without a second apply here: registering verifyMixinConfigCoverage twice in
 // one project is a configuration-time failure, not a stricter check.
+
+// Neither the compiler nor ForgeGradle looks inside @Inject(method = "...") here, so a target that is
+// gone from this Minecraft version would only show up as a crash in the game.
+ext.mixinTargetClasspath = files({ sourceSets.main.compileClasspath })
+apply from: rootProject.file("gradle/mixin-target-verify.gradle")
