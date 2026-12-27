@@ -28,6 +28,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.io.OutputStream;
 import java.util.zip.GZIPOutputStream;
 import java.util.zip.ZipEntry;
@@ -86,6 +87,7 @@ public final class CoreSelfTest {
         laysOutInPlaceSettingsLists();
         keepsSettingsActionsReachable();
         keepsSettingsDraftRulesInCore();
+        keepsSharedConfigRulesInCore();
         roundTripsHotkeyNames();
         exportsSecretFreeDiagnostics();
         reportsOfflineStartupDiagnostics();
@@ -2657,6 +2659,66 @@ public final class CoreSelfTest {
     private static void assertTrue(boolean value, String detail) {
         if (!value) {
             throw new AssertionError(detail == null ? "Expected true" : "Expected true: " + detail);
+        }
+    }
+
+    private static void keepsSharedConfigRulesInCore() throws Exception {
+        Properties defaults = ConfigSnapshot.defaults();
+        assertEquals("6", defaults.getProperty("config-version"));
+        assertEquals("false", defaults.getProperty("enabled"));
+        assertEquals("offline", defaults.getProperty("provider"));
+        assertEquals(ConfigSnapshot.DEFAULT_SETTINGS_KEY, defaults.getProperty("settings-key"));
+        assertEquals(ConfigSnapshot.DEFAULT_TOGGLE_KEY, defaults.getProperty("toggle-key"));
+        assertEquals("translated-only", defaults.getProperty("display-mode"));
+
+        Properties handWritten = new Properties();
+        handWritten.setProperty("display-mode", "bilingual");
+        handWritten.setProperty("translate-english-only", "false");
+        Properties migrated = ConfigSnapshot.migrated(handWritten);
+        assertEquals("bilingual", migrated.getProperty("display-mode"));
+        assertEquals("false", migrated.getProperty("translate-english-only"));
+        assertEquals("original", migrated.getProperty("translated-text-color"));
+        assertEquals("6", migrated.getProperty("config-version"));
+
+        ConfigStore clamped = new ConfigStore(ConfigStore.Quarantine.TIMESTAMPED,
+                ConfigStore.BoundedIntPolicy.CLAMP, false);
+        ConfigStore fallback = new ConfigStore(ConfigStore.Quarantine.MILLIS,
+                ConfigStore.BoundedIntPolicy.FALLBACK, true);
+        assertEquals(ConfigStore.BoundedIntPolicy.CLAMP, clamped.boundedIntPolicy());
+        assertEquals(ConfigStore.BoundedIntPolicy.FALLBACK, fallback.boundedIntPolicy());
+        assertEquals(HudIndicatorSettings.MAX_SIZE, ConfigSnapshot.parseBoundedInt("999", 6,
+                HudIndicatorSettings.MIN_SIZE, HudIndicatorSettings.MAX_SIZE, true));
+        assertEquals(6, ConfigSnapshot.parseBoundedInt("999", 6,
+                HudIndicatorSettings.MIN_SIZE, HudIndicatorSettings.MAX_SIZE, false));
+        assertEquals("U", ConfigSnapshot.hotkey("settings-key", "NotAKey", "U"));
+        assertEquals("F8", ConfigSnapshot.hotkey("toggle-key", "F8", "U"));
+
+        Path dir = Files.createTempDirectory("ut-config-core");
+        try {
+            ConfigSnapshot loaded = clamped.load(dir);
+            assertEquals(ConfigSnapshot.DEFAULT_SETTINGS_KEY, loaded.settingsKey);
+            assertEquals(ConfigSnapshot.DEFAULT_TOGGLE_KEY, loaded.toggleKey);
+            assertFalse(loaded.allows(TextKind.CHAT));
+            assertTrue(loaded.withEnabled(true).allows(TextKind.CHAT));
+            SettingsDraft draft = loaded.toDraft();
+            assertEquals(TargetLanguage.SIMPLIFIED_CHINESE, draft.targetLanguage());
+            assertEquals(TranslationQuality.DEFAULT, draft.quality());
+            ConfigSnapshot saved = loaded.withDraft(draft).withEnabled(true);
+            saved.save();
+            Properties onDisk = new Properties();
+            try (java.io.Reader reader = Files.newBufferedReader(
+                    dir.resolve(ConfigSnapshot.FILE_NAME), StandardCharsets.UTF_8)) {
+                onDisk.load(reader);
+            }
+            assertEquals("true", onDisk.getProperty("enabled"));
+            assertEquals("6", onDisk.getProperty("config-version"));
+            assertEquals(ConfigSnapshot.DEFAULT_TOGGLE_KEY, onDisk.getProperty("toggle-key"));
+        } finally {
+            try (java.util.stream.Stream<Path> paths = Files.walk(dir)) {
+                for (Path entry : (Iterable<Path>) paths.sorted(java.util.Comparator.reverseOrder())::iterator) {
+                    Files.deleteIfExists(entry);
+                }
+            }
         }
     }
 

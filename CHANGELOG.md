@@ -2,6 +2,7 @@
 
 ## 待發布
 
+- **設定快照與檔案讀寫收斂到 translator-core（#210）**：把 Fabric legacy／modern、Forge 與 Forge legacy 四份 Config（合計 3,903 行）的欄位定義、預設值、驗證、版本遷移、序列化、草稿映射與 provider 建立收斂到 `translator-core` 的 `ConfigSnapshot` 與 `ConfigStore`；四份平台 Config 改為薄接線，只保留 hotkey 安裝、磁碟快取、救援 ladder 與 `File`／`Path` 路徑差異，合計 827 行。隔離備份、原子寫入、並行存檔鎖與舊版整數夾限行為皆依原平台策略保留，設定鍵、預設值與檔案格式不變；`CoreSelfTest` 補上預設值、遷移、草稿、熱鍵與策略契約測試。
 - **設定畫面共用草稿與事件規則（#208）**：把 10 份重複的設定畫面（Fabric 1.0–1.12、1.13、1.14–1.21.11、26.1–26.3、26.4；Forge 1.8.9／1.12.2、1.16.5、1.18.2–1.21.11、26.x；NeoForge 重用層）的欄位草稿、切換／循環、HUD 拖曳夾限、文字欄位同步與儲存快照抽到 `translator-core` 的 `SettingsDraft` 與 `HudPreviewGeometry`。各平台 Config 只保留 `toDraft()`／`withDraft(...)` 映射，畫面只保留控件、版面與繪圖；畫面程式淨減 1,443 行，並在 `CoreSelfTest` 補上切換、循環、供應商判斷、prompt 長度夾限與拖曳邊界測試。設定鍵、預設值與已發布版本不變。
 
 ## 1.4.1-beta4 - 2026-12-26
