@@ -18,6 +18,7 @@ import org.universaltranslator.core.TranslationResult;
 import org.universaltranslator.core.TranslationStatusLocalizer;
 import org.universaltranslator.core.DiagnosticsLogExporter;
 import org.universaltranslator.core.DebugLog;
+import org.universaltranslator.core.ui.UiAppearance;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -783,6 +784,23 @@ public abstract class FabricTranslationRuntimeBase {
         } catch (RejectedExecutionException shuttingDown) {
             writeConfig(config);
         }
+    }
+
+    /**
+     * Applies and stores a new look of the self-drawn screens.
+     *
+     * <p>Only the configuration object is replaced. Going through {@link #initialize} would rebuild
+     * the translation session, which for the offline engine means loading the model again.
+     */
+    static void updateAppearance(UiAppearance appearance) {
+        FabricTranslationRuntimeBase runtime = activeRuntime;
+        FabricConfig current = runtime == null ? null : runtime.activeConfig;
+        if (current == null) {
+            return;
+        }
+        FabricConfig updated = current.withAppearance(appearance);
+        runtime.activeConfig = updated;
+        saveInBackground(updated);
     }
 
     /** The current writer, rebuilt when a previous {@code shutdown()} closed the one before it. */

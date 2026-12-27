@@ -6,7 +6,7 @@ public interface UiCustomControl {
 
     int height();
 
-    void draw(UiCanvas canvas, int left, int top, boolean enabled);
+    void draw(UiCanvas canvas, UiTheme theme, int left, int top, boolean enabled);
 
     /** @return true when the press started a drag that {@link #drag} should follow */
     boolean press(double mouseX, double mouseY, int left, int top);

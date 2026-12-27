@@ -20,8 +20,9 @@ import org.universaltranslator.core.net.JsonStrings;
 import org.universaltranslator.core.provider.OpenAiModelCatalog;
 import org.universaltranslator.core.provider.ProviderProbe;
 import org.universaltranslator.core.ui.SettingsPages;
+import org.universaltranslator.core.ui.UiAccent;
 import org.universaltranslator.core.ui.UiPanel;
-import org.universaltranslator.core.ui.UiTheme;
+import org.universaltranslator.core.ui.UiTone;
 
 import java.net.URI;
 import java.util.Collections;
@@ -75,10 +76,19 @@ final class UniversalTranslatorConfigScreen extends SelfDrawnScreen {
                 UiLimits.ENDPOINT_MAX_CHARS, form::endpointText, form::setEndpointText);
         addField(SettingsPages.FIELD_PROMPT, tr("screen.universal_translator.diagnostics.prompt"),
                 UiLimits.PROMPT_EDITOR_MAX_CHARS, form::customPromptText, form::setCustomPromptText);
+        UiAccent[] accents = UiAccent.values();
+        String[] accentNames = new String[accents.length];
+        for (int index = 0; index < accents.length; index++) {
+            accentNames[index] = tr("value.universal_translator.accent." + accents[index].configName());
+        }
         return new UiPanel(metrics(), this.title.getString(), pages.pages(),
                 tr("gui.cancel"), this::onClose,
                 tr("screen.universal_translator.save"), this::saveAndApply)
-                .animatedWhen(form::animatedUi);
+                .animatedWhen(form::animatedUi)
+                .appearanceControls(SelfDrawnAppearance::change,
+                        tr("screen.universal_translator.ui.theme.dark"),
+                        tr("screen.universal_translator.ui.theme.light"),
+                        tr("screen.universal_translator.ui.accent"), accentNames);
     }
 
     @Override
@@ -91,17 +101,17 @@ final class UniversalTranslatorConfigScreen extends SelfDrawnScreen {
     @Override
     protected void beforeFrame() {
         String runtimeStatus = localizedStatus();
-        panel().setStatus(runtimeStatus, cachedStatusIsFailure ? UiTheme.ERROR : UiTheme.SUCCESS);
+        panel().setStatus(runtimeStatus, cachedStatusIsFailure ? UiTone.ERROR : UiTone.SUCCESS);
         int changes = pages.changes();
         if (!message.isEmpty() && changes != messageChanges && !testing && !fetchingModels) {
             message = "";
         }
         if (!message.isEmpty()) {
-            panel().setMessage(message, messageIsError ? UiTheme.ERROR : UiTheme.SUCCESS);
+            panel().setMessage(message, messageIsError ? UiTone.ERROR : UiTone.SUCCESS);
         } else if (changes > 0) {
-            panel().setMessage(tr("screen.universal_translator.ui.unsaved", changes), UiTheme.WARNING);
+            panel().setMessage(tr("screen.universal_translator.ui.unsaved", changes), UiTone.WARNING);
         } else {
-            panel().setMessage("", UiTheme.TEXT_MUTED);
+            panel().setMessage("", UiTone.MUTED);
         }
     }
 

@@ -2671,6 +2671,20 @@ public final class CoreSelfTest {
         assertEquals(ConfigSnapshot.DEFAULT_SETTINGS_KEY, defaults.getProperty("settings-key"));
         assertEquals(ConfigSnapshot.DEFAULT_TOGGLE_KEY, defaults.getProperty("toggle-key"));
         assertEquals("translated-only", defaults.getProperty("display-mode"));
+        assertEquals("dark", defaults.getProperty("ui-theme"));
+        assertEquals("cyan", defaults.getProperty("ui-accent"));
+
+        Path appearanceFile = java.nio.file.Paths.get("appearance", ConfigSnapshot.FILE_NAME);
+        ConfigSnapshot plain = ConfigSnapshot.of(
+                ConfigSnapshot.defaults(), appearanceFile, appearanceFile, null);
+        ConfigSnapshot styled = plain.withAppearance(new org.universaltranslator.core.ui.UiAppearance(
+                true, org.universaltranslator.core.ui.UiAccent.PINK));
+        assertEquals("light", styled.properties().getProperty("ui-theme"));
+        assertEquals("pink", styled.properties().getProperty("ui-accent"));
+        // Saving the form must keep the look, which is stored without waiting for Save.
+        ConfigSnapshot savedForm = styled.withDraft(plain.toDraft());
+        assertTrue(savedForm.uiAppearance.light());
+        assertEquals("pink", savedForm.uiAppearance.accent().configName());
 
         Properties handWritten = new Properties();
         handWritten.setProperty("display-mode", "bilingual");

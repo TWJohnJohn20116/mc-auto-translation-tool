@@ -1,6 +1,6 @@
 package org.universaltranslator.fabric;
 
-import net.minecraft.client.gui.Font;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -14,7 +14,6 @@ import org.universaltranslator.core.ui.UiKey;
 import org.universaltranslator.core.ui.UiMetrics;
 import org.universaltranslator.core.ui.UiPanel;
 import org.universaltranslator.core.ui.UiRect;
-import org.universaltranslator.core.ui.UiTheme;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -77,14 +76,14 @@ abstract class SelfDrawnScreen extends Screen {
     }
 
     protected final UiMetrics metrics() {
-        return this::measure;
+        return SelfDrawnCanvas.metrics(this.font);
     }
 
     @Override
     protected void init() {
         boolean first = panel == null;
         if (first) {
-            panel = createPanel();
+            panel = createPanel().themedBy(SelfDrawnAppearance::current);
         }
         // A resize drops the widgets but not the panel, so the page, the scroll position and whatever
         // was typed all survive it: every keystroke has already been written to the model.
@@ -93,7 +92,6 @@ abstract class SelfDrawnScreen extends Screen {
             box.setMaxLength(field.maxLength);
             box.setBordered(false);
             box.setTextShadow(false);
-            box.setTextColor(UiTheme.TEXT);
             box.setResponder(field.write);
             String value = field.read.get();
             box.setValue(value == null ? "" : value);
@@ -114,7 +112,7 @@ abstract class SelfDrawnScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         beforeFrame();
-        UiCanvas canvas = new Canvas(graphics, this.font);
+        UiCanvas canvas = new SelfDrawnCanvas(graphics, this.font);
         panel.draw(canvas, this.width, this.height, graphics.mouseX(), graphics.mouseY(), System.nanoTime());
         placeFields();
         super.extractRenderState(graphics);
@@ -127,11 +125,13 @@ abstract class SelfDrawnScreen extends Screen {
 
     /** Moves the text boxes into the frames of this frame and hides those scrolled out of view. */
     private void placeFields() {
+        int textColor = SelfDrawnAppearance.current().theme().text;
         for (Map.Entry<String, Field> entry : fields.entrySet()) {
             EditBox box = entry.getValue().box;
             UiRect bounds = panel.fieldBounds(entry.getKey());
             box.setVisible(bounds != null);
             if (bounds != null) {
+                box.setTextColor(textColor);
                 box.setX(bounds.left);
                 box.setY(bounds.top);
                 box.setWidth(bounds.width());
@@ -159,8 +159,9 @@ abstract class SelfDrawnScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        // Only the left button operates the panel; anything else must not change a setting.
-        if (event.button() != 0) {
+        // Only the left button operates the panel; anything else must not change a setting. Compared
+        // with the constant because Minecraft 26.3 renumbered the buttons: the left one is 1, not 0.
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
         if (panel.click(event.x(), event.y())) {
@@ -260,45 +261,5 @@ abstract class SelfDrawnScreen extends Screen {
     /** Runs {@code task} on the render thread, which owns the panel and every text it shows. */
     protected final void onRenderThread(Runnable task) {
         this.minecraft.execute(task);
-    }
-
-    private int measure(String value) {
-        TranslationRenderContext.pushTextInput();
-        try {
-            return this.font.width(value);
-        } finally {
-            TranslationRenderContext.popTextInput();
-        }
-    }
-
-    /**
-     * Draws for the panel with the mod's own translation switched off.
-     *
-     * <p>These texts are already localized, and some of them are endpoints, model names and error
-     * messages, which must not be sent to a translation service.
-     */
-    private static final class Canvas implements UiCanvas {
-        private final GuiGraphicsExtractor graphics;
-        private final Font font;
-
-        private Canvas(GuiGraphicsExtractor graphics, Font font) {
-            this.graphics = graphics;
-            this.font = font;
-        }
-
-        @Override
-        public void fill(int left, int top, int right, int bottom, int argb) {
-            graphics.fill(left, top, right, bottom, argb);
-        }
-
-        @Override
-        public void text(String value, int x, int y, int argb) {
-            TranslationRenderContext.pushTextInput();
-            try {
-                graphics.text(font, value, x, y, argb, false);
-            } finally {
-                TranslationRenderContext.popTextInput();
-            }
-        }
     }
 }

@@ -11,7 +11,7 @@ import org.universaltranslator.core.ui.UiPage;
 import org.universaltranslator.core.ui.UiPanel;
 import org.universaltranslator.core.ui.UiRow;
 import org.universaltranslator.core.ui.UiText;
-import org.universaltranslator.core.ui.UiTheme;
+import org.universaltranslator.core.ui.UiTone;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -80,7 +80,7 @@ final class UniversalTranslatorDiagnosticsScreen extends SelfDrawnScreen {
 
     @Override
     protected void beforeFrame() {
-        panel().setMessage(exportStatus, exportFailed ? UiTheme.ERROR : UiTheme.SUCCESS);
+        panel().setMessage(exportStatus, exportFailed ? UiTone.ERROR : UiTone.SUCCESS);
     }
 
     /** Text lines that refresh themselves, followed by the page's fixed controls. */

@@ -48,6 +48,10 @@ public final class UiPanelSelfTest {
         countsUnsavedChanges();
         dragsTheHudPreview();
         keepsDirectChoicesInRange();
+        roundsCornersWithoutGaps();
+        keepsEveryThemeReadable();
+        switchesTheAppearance();
+        drawsTheEntryButton();
     }
 
     private static void fitsTextIntoItsBox() {
@@ -82,7 +86,7 @@ public final class UiPanelSelfTest {
                     for (int width : widths) {
                         for (int height : heights) {
                             String at = fixture.panel.activePage() + " " + provider + " " + width + "x" + height;
-                            fixture.panel.setMessage("A long failure message that has to wrap or be cut", UiTheme.ERROR);
+                            fixture.panel.setMessage("A long failure message that has to wrap or be cut", UiTone.ERROR);
                             fixture.draw(width, height, width / 2, height / 2);
                             fixture.canvas.checkInside(width, height, at);
                             fixture.canvas.checkNoOverlap(at);
@@ -168,6 +172,10 @@ public final class UiPanelSelfTest {
             String narration = fixture.panel.narration();
             check(!narration.isEmpty(), "every stop is narrated");
             spoken.add(narration);
+            if (narration.equals("DARK-MODE") || narration.startsWith("ACCENT")) {
+                // Drawn as icons at this width; switchesTheAppearance covers them.
+                continue;
+            }
             int separator = narration.indexOf(": ");
             fixture.canvas.find(separator < 0 ? narration : narration.substring(0, separator));
         }
@@ -298,6 +306,134 @@ public final class UiPanelSelfTest {
         equal(5, fixture.draft.workers());
     }
 
+    private static void roundsCornersWithoutGaps() {
+        for (int radius = 0; radius <= 24; radius++) {
+            for (int size : new int[] {1, 2, 5, 14, 40}) {
+                int[][] covered = new int[size][size + 3];
+                UiShapes.roundFill(new UiCanvas() {
+                    @Override
+                    public void fill(int left, int top, int right, int bottom, int argb) {
+                        for (int y = top; y < bottom; y++) {
+                            for (int x = left; x < right; x++) {
+                                covered[y][x]++;
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void text(String value, int x, int y, int argb) {
+                    }
+                }, 0, 0, size + 3, size, radius, 0xFFFFFFFF);
+                int previous = 0;
+                for (int y = 0; y < size; y++) {
+                    int width = 0;
+                    for (int x = 0; x < size + 3; x++) {
+                        check(covered[y][x] <= 1, "a pixel is painted twice");
+                        equal(covered[y][x], covered[size - 1 - y][x]);
+                        equal(covered[y][x], covered[y][size + 2 - x]);
+                        width += covered[y][x];
+                    }
+                    check(width > 0, "empty row at radius " + radius);
+                    if (y < (size + 1) / 2) {
+                        check(width >= previous, "a corner must only widen towards the middle");
+                        previous = width;
+                    }
+                }
+                if (radius >= 3 && size >= 14) {
+                    equal(0, covered[0][0]);
+                }
+            }
+        }
+    }
+
+    private static void keepsEveryThemeReadable() {
+        for (UiAccent accent : UiAccent.values()) {
+            for (boolean light : new boolean[] {false, true}) {
+                UiTheme theme = new UiAppearance(light, accent).theme();
+                String at = accent + (light ? " light " : " dark ");
+                for (int surface : new int[] {theme.panel, theme.chrome, theme.rowHover, theme.control}) {
+                    readable(theme.text, surface, at + "text");
+                    readable(theme.textMuted, surface, at + "muted");
+                }
+                for (int surface : new int[] {theme.panel, theme.chrome}) {
+                    readable(theme.accent, surface, at + "accent");
+                    readable(theme.success, surface, at + "success");
+                    readable(theme.warning, surface, at + "warning");
+                    readable(theme.error, surface, at + "error");
+                }
+                readable(theme.onAccent, theme.accent, at + "accented button");
+                readable(theme.onAccent, theme.accentHover, at + "accented button, hovered");
+                readable(theme.text, theme.controlHover, at + "hovered control");
+            }
+        }
+        equal(UiAccent.CYAN, UiAccent.fromConfig("no such colour"));
+        equal(UiAccent.PINK, UiAccent.fromConfig(" Pink "));
+        check(!UiAppearance.fromConfig(null, null).light(), "dark is the default");
+    }
+
+    /** WCAG contrast for normal text. */
+    private static void readable(int first, int second, String at) {
+        double a = luminance(first);
+        double b = luminance(second);
+        double contrast = (Math.max(a, b) + 0.05D) / (Math.min(a, b) + 0.05D);
+        check(contrast >= 4.5D, at + ": contrast " + contrast);
+    }
+
+    private static double luminance(int argb) {
+        double[] weights = {0.2126D, 0.7152D, 0.0722D};
+        double sum = 0.0D;
+        for (int channel = 0; channel < 3; channel++) {
+            double value = (argb >>> (16 - channel * 8) & 0xFF) / 255.0D;
+            sum += weights[channel] * (value <= 0.03928D ? value / 12.92D
+                    : Math.pow((value + 0.055D) / 1.055D, 2.4D));
+        }
+        return sum;
+    }
+
+    private static void switchesTheAppearance() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.draw();
+        fixture.canvas.findFill(new UiAppearance(false, UiAccent.CYAN).theme().panel);
+        fixture.click("DARK-MODE");
+        check(fixture.appearance.light(), "the switch turns the light theme on");
+        fixture.draw();
+        fixture.canvas.findFill(new UiAppearance(true, UiAccent.CYAN).theme().panel);
+        fixture.canvas.find("LIGHT-MODE");
+
+        fixture.click("ACCENT");
+        check(fixture.panel.listOpen(), "the accent button opens a list");
+        fixture.draw();
+        fixture.canvas.checkInside(WIDTH, HEIGHT, "accent list");
+        fixture.canvas.findFill(UiAccent.PURPLE.color(true));
+        Text purple = fixture.canvas.find("accent-purple");
+        fixture.panel.click(purple.x + 1, purple.y + 1);
+        equal(UiAccent.PURPLE, fixture.appearance.accent());
+        check(fixture.appearance.light(), "the accent keeps the theme");
+        equal(0, fixture.pages.changes());
+
+        // Too narrow for captions: the buttons stay, as icons, and stay reachable.
+        fixture.draw(240, 200, 0, 0);
+        check(!fixture.canvas.has("LIGHT-MODE"), "captions give way to the message");
+        for (int step = 0; step < 40 && !"LIGHT-MODE".equals(fixture.panel.narration()); step++) {
+            fixture.panel.key(UiKey.NEXT);
+        }
+        fixture.panel.key(UiKey.ACTIVATE);
+        check(!fixture.appearance.light(), "back to dark by keyboard");
+    }
+
+    private static void drawsTheEntryButton() {
+        UiTheme theme = UiAppearance.DEFAULT.theme();
+        int width = UiEntryButton.width(METRICS, "OPEN", 132);
+        check(width < 132, "the button fits its label");
+        equal(132, UiEntryButton.width(METRICS, "A very long label that does not fit the button", 132));
+        for (boolean highlighted : new boolean[] {false, true}) {
+            Recorder canvas = new Recorder();
+            UiEntryButton.draw(canvas, METRICS, theme, new UiRect(0, 0, width, 20), "OPEN", highlighted);
+            equal("OPEN", canvas.find("OPEN").value);
+            canvas.checkInside(width, 20, "entry button");
+        }
+    }
+
     // ------------------------------------------------------------------ harness
 
     private static final class Fixture implements SettingsPages.Host {
@@ -306,6 +442,7 @@ public final class UiPanelSelfTest {
         private final SettingsPages pages;
         private final UiPanel panel;
         private final List<String> calls = new ArrayList<String>();
+        private UiAppearance appearance = UiAppearance.DEFAULT;
         private Recorder canvas = new Recorder();
         /** Large steps, so every animation has finished by the next frame. */
         private long clock = 10_000_000_000L;
@@ -330,8 +467,20 @@ public final class UiPanelSelfTest {
                     .build();
             this.pages = new SettingsPages(draft, this);
             this.panel = new UiPanel(METRICS, "TITLE", pages.pages(), "CANCEL", () -> calls.add("cancel"),
-                    "SAVE", () -> calls.add("save")).animatedWhen(draft::animatedUi);
-            this.panel.setStatus("running", UiTheme.SUCCESS);
+                    "SAVE", () -> calls.add("save")).animatedWhen(draft::animatedUi)
+                    .themedBy(() -> appearance)
+                    .appearanceControls(value -> appearance = value, "DARK-MODE", "LIGHT-MODE", "ACCENT",
+                            accentNames());
+            this.panel.setStatus("running", UiTone.SUCCESS);
+        }
+
+        private static String[] accentNames() {
+            UiAccent[] accents = UiAccent.values();
+            String[] names = new String[accents.length];
+            for (int index = 0; index < accents.length; index++) {
+                names[index] = "accent-" + accents[index].configName();
+            }
+            return names;
         }
 
         private void draw() {

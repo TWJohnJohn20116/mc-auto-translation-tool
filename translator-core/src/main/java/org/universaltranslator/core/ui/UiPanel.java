@@ -6,7 +6,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 
 /**
  * The self-drawn settings panel: sidebar, scrolling rows, drop-down lists and footer buttons.
@@ -32,7 +34,17 @@ public final class UiPanel {
     private static final int OUTSIDE = -10_000;
     private static final long SLIDE_NANOS = 140_000_000L;
 
-    private enum Zone { NONE, TABS, ROW, CANCEL, PRIMARY }
+    private static final int PANEL_RADIUS = 6;
+    private static final int RADIUS = 4;
+    /** Width of a footer button that only shows its icon. */
+    private static final int ICON_BUTTON = 20;
+    private static final int ICON_TEXT_LEFT = 17;
+    /** Room the footer message must keep before the appearance buttons may show their captions. */
+    private static final int MESSAGE_ROOM = 110;
+    /** Anchor of the accent list; no row uses this id. */
+    private static final String ACCENT_ANCHOR = "#accent";
+
+    private enum Zone { NONE, TABS, ROW, THEME, ACCENT, CANCEL, PRIMARY }
 
     private interface ClickHandler {
         void click(double x, double y);
@@ -58,6 +70,8 @@ public final class UiPanel {
     private static final class OpenList {
         private String anchorRow;
         private String[] options;
+        /** One colour sample per option, or null for a plain list. */
+        private int[] samples;
         private IntConsumer choose;
         private int selected;
         private int cursor;
@@ -90,10 +104,20 @@ public final class UiPanel {
     private Drag drag;
     private UiPanelLayout layout;
     private BooleanSupplier animated = () -> true;
+    private Supplier<UiAppearance> appearance = () -> UiAppearance.DEFAULT;
+    /** Null while the screen only follows the appearance and does not offer to change it. */
+    private Consumer<UiAppearance> changeAppearance;
+    private String darkLabel = "";
+    private String lightLabel = "";
+    private String accentLabel = "";
+    private String[] accentNames = new String[0];
+    /** False on a footer too narrow for the two buttons, which then are no keyboard stops either. */
+    private boolean appearanceShown;
+    private UiTheme theme = UiAppearance.DEFAULT.theme();
     private String status = "";
-    private int statusColor = UiTheme.TEXT_MUTED;
+    private UiTone statusTone = UiTone.MUTED;
     private String message = "";
-    private int messageColor = UiTheme.TEXT_MUTED;
+    private UiTone messageTone = UiTone.MUTED;
     private long now;
 
     /**
@@ -119,16 +143,40 @@ public final class UiPanel {
         return this;
     }
 
+    /** Where the colours come from; asked on every frame, so a change shows at once. */
+    public UiPanel themedBy(Supplier<UiAppearance> source) {
+        appearance = source;
+        return this;
+    }
+
+    /**
+     * Adds the light/dark switch and the accent list to the left end of the footer.
+     *
+     * @param accents names in the order of {@link UiAccent}
+     */
+    public UiPanel appearanceControls(Consumer<UiAppearance> change, String dark, String light,
+            String accent, String[] accents) {
+        if (accents.length != UiAccent.values().length) {
+            throw new IllegalArgumentException("Every accent needs a name");
+        }
+        changeAppearance = change;
+        darkLabel = dark;
+        lightLabel = light;
+        accentLabel = accent;
+        accentNames = accents.clone();
+        return this;
+    }
+
     /** Running state shown at the right end of the header. */
-    public void setStatus(String text, int color) {
+    public void setStatus(String text, UiTone tone) {
         status = text == null ? "" : text;
-        statusColor = color;
+        statusTone = tone;
     }
 
     /** Result of the last action, or what is still unsaved, shown beside the footer buttons. */
-    public void setMessage(String text, int color) {
+    public void setMessage(String text, UiTone tone) {
         message = text == null ? "" : text;
-        messageColor = color;
+        messageTone = tone;
     }
 
     public String activePage() {
@@ -141,6 +189,7 @@ public final class UiPanel {
     public void draw(UiCanvas canvas, int screenWidth, int screenHeight, int mouseX, int mouseY,
             long nowNanos) {
         now = nowNanos;
+        theme = appearance.get().theme();
         hits.clear();
         rowBounds.clear();
         fieldBounds.clear();
@@ -153,10 +202,13 @@ public final class UiPanel {
         UiPage page = pages.get(pageIndex);
         List<UiRow> rows = visibleRows();
         layout = UiPanelLayout.calculate(screenWidth, screenHeight, wantedSidebarWidth(), hasNote(page, rows));
-        canvas.fill(0, 0, screenWidth, screenHeight, UiTheme.BACKDROP);
+        canvas.fill(0, 0, screenWidth, screenHeight, theme.backdrop);
         UiRect panel = layout.panel;
-        canvas.fill(panel.left - 1, panel.top - 1, panel.right + 1, panel.bottom + 1, UiTheme.BORDER);
-        canvas.fill(panel.left, panel.top, panel.right, panel.bottom, UiTheme.PANEL);
+        canvas.roundFill(panel.left - 1, panel.top - 1, panel.right + 1, panel.bottom + 1,
+                PANEL_RADIUS + 1, theme.border);
+        canvas.roundFill(panel.left, panel.top, panel.right, panel.bottom, PANEL_RADIUS, theme.chrome);
+        // Header, sidebar and footer keep the chrome colour, so only square corners are painted here.
+        canvas.fill(layout.content.left, layout.headerBottom, panel.right, layout.footerTop, theme.panel);
         drawHeader(canvas);
         if (layout.sidebar.width() > 0) {
             drawSidebar(canvas, hoverX, hoverY);
@@ -168,16 +220,15 @@ public final class UiPanel {
 
     private void drawHeader(UiCanvas canvas) {
         UiRect panel = layout.panel;
-        canvas.fill(panel.left, panel.top, panel.right, layout.headerBottom, UiTheme.CHROME);
-        canvas.fill(panel.left, layout.headerBottom - 1, panel.right, layout.headerBottom, UiTheme.BORDER);
+        canvas.fill(panel.left, layout.headerBottom - 1, panel.right, layout.headerBottom, theme.border);
         int textY = panel.top + (UiPanelLayout.HEADER_HEIGHT - GLYPH_HEIGHT) / 2;
         int inner = panel.width() - PADDING * 2;
         String shownTitle = UiText.ellipsize(metrics, title, inner);
-        canvas.text(shownTitle, panel.left + PADDING, textY, UiTheme.ACCENT);
+        canvas.text(shownTitle, panel.left + PADDING, textY, theme.accent);
         int room = inner - metrics.width(shownTitle) - 16;
         String shownStatus = UiText.ellipsize(metrics, status, room);
         if (!shownStatus.isEmpty()) {
-            canvas.text(shownStatus, panel.right - PADDING - metrics.width(shownStatus), textY, statusColor);
+            canvas.text(shownStatus, panel.right - PADDING - metrics.width(shownStatus), textY, theme.tone(statusTone));
         }
     }
 
@@ -189,7 +240,7 @@ public final class UiPanel {
         for (UiPage page : pages) {
             widest = Math.max(widest, metrics.width(page.title));
         }
-        return Math.max(64, widest + 22);
+        return Math.max(64, widest + 26);
     }
 
     private int tabHeight() {
@@ -198,8 +249,7 @@ public final class UiPanel {
 
     private void drawSidebar(UiCanvas canvas, int mouseX, int mouseY) {
         UiRect bar = layout.sidebar;
-        canvas.fill(bar.left, bar.top, bar.right, bar.bottom, UiTheme.CHROME);
-        canvas.fill(bar.right - 1, bar.top, bar.right, bar.bottom, UiTheme.BORDER);
+        canvas.fill(bar.right - 1, bar.top, bar.right, bar.bottom, theme.border);
         int height = tabHeight();
         for (int index = 0; index < pages.size(); index++) {
             final int target = index;
@@ -207,13 +257,19 @@ public final class UiPanel {
             UiRect tab = new UiRect(bar.left, top, bar.right - 1, top + height);
             boolean active = index == pageIndex;
             boolean hovered = tab.contains(mouseX, mouseY);
-            if (active || hovered) {
-                canvas.fill(tab.left, tab.top, tab.right, tab.bottom,
-                        active ? UiTheme.TAB_ACTIVE : UiTheme.ROW_HOVER);
+            UiRect pill = new UiRect(tab.left + 4, tab.top + 1, tab.right - 4, tab.bottom - 1);
+            boolean ringed = active && zone == Zone.TABS;
+            if (ringed) {
+                canvas.roundFill(pill.left - 1, pill.top - 1, pill.right + 1, pill.bottom + 1,
+                        RADIUS + 1, theme.text);
             }
-            canvas.text(UiText.ellipsize(metrics, pages.get(index).title, tab.width() - 14),
-                    tab.left + 10, tab.top + (height - GLYPH_HEIGHT) / 2,
-                    active || hovered ? UiTheme.TEXT : UiTheme.TEXT_MUTED);
+            if (active || hovered) {
+                canvas.roundFill(pill.left, pill.top, pill.right, pill.bottom, RADIUS,
+                        active ? theme.tabActive : theme.rowHover);
+            }
+            canvas.text(UiText.ellipsize(metrics, pages.get(index).title, tab.width() - 18),
+                    tab.left + 12, tab.top + (height - GLYPH_HEIGHT) / 2,
+                    active || hovered ? theme.text : theme.textMuted);
             hit(tab, (x, y) -> {
                 zone = Zone.NONE;
                 selectPage(target);
@@ -224,10 +280,9 @@ public final class UiPanel {
         int from = bar.top + 4 + previousPage * height;
         int to = bar.top + 4 + pageIndex * height;
         int markerTop = from + Math.round((to - from) * slide);
-        canvas.fill(bar.left, markerTop, bar.left + 3, markerTop + height, UiTheme.ACCENT);
-        if (zone == Zone.TABS) {
-            outline(canvas, new UiRect(bar.left, to, bar.right - 1, to + height));
-        }
+        int markerInset = Math.min(5, height / 3);
+        canvas.roundFill(bar.left + 6, markerTop + markerInset, bar.left + 8,
+                markerTop + height - markerInset, 1, theme.accent);
     }
 
     /** @return the row under the pointer, or null */
@@ -264,11 +319,11 @@ public final class UiPanel {
     private void drawScrollbar(UiCanvas canvas, final int maximum) {
         final UiRect track = new UiRect(layout.content.right - SCROLLBAR, layout.content.top,
                 layout.content.right, layout.content.bottom);
-        canvas.fill(track.left, track.top, track.right, track.bottom, UiTheme.ROW_LINE);
+        canvas.fill(track.left, track.top, track.right, track.bottom, theme.rowLine);
         final int thumb = Math.max(12, track.height() * 2 / (maximum + 3));
         final int travel = Math.max(1, track.height() - thumb);
         int top = track.top + travel * scroll[pageIndex] / maximum;
-        canvas.fill(track.left, top, track.right, top + thumb, UiTheme.TEXT_DISABLED);
+        canvas.fill(track.left, top, track.right, top + thumb, theme.textDisabled);
         // Wider than it looks: three pixels are hard to hit.
         hit(new UiRect(track.left - 2, track.top, track.right, track.bottom), (x, y) -> startDrag(new Drag() {
             @Override
@@ -288,23 +343,26 @@ public final class UiPanel {
         if (row.kind == UiRow.Kind.INFO) {
             int y = area.top + 3;
             for (String line : infoLines(row)) {
-                canvas.text(line, area.left + PADDING, y, UiTheme.TEXT_MUTED);
+                canvas.text(line, area.left + PADDING, y, theme.textMuted);
                 y += LINE_HEIGHT;
             }
             return;
         }
-        if (hovered && enabled) {
-            canvas.fill(area.left, area.top, area.right, area.bottom, UiTheme.ROW_HOVER);
+        boolean ringed = zone == Zone.ROW && row.id.equals(focusedRow) && row.kind != UiRow.Kind.TEXT;
+        boolean lit = hovered && enabled;
+        if (ringed) {
+            canvas.roundFill(area.left + 2, area.top, area.right - 2, area.bottom - 1, RADIUS + 1, theme.text);
         }
-        canvas.fill(area.left, area.bottom - 1, area.right, area.bottom, UiTheme.ROW_LINE);
+        if (ringed || lit) {
+            canvas.roundFill(area.left + 3, area.top + 1, area.right - 3, area.bottom - 2, RADIUS,
+                    lit ? theme.rowHover : theme.panel);
+        }
+        canvas.fill(area.left, area.bottom - 1, area.right, area.bottom, theme.rowLine);
 
         int controlLeft = drawControl(canvas, row, area, enabled, hovered, mouseX, mouseY);
         canvas.text(UiText.ellipsize(metrics, row.label, controlLeft - PADDING - area.left - PADDING),
                 area.left + PADDING, area.top + (area.height() - GLYPH_HEIGHT) / 2,
-                enabled ? UiTheme.TEXT : UiTheme.TEXT_DISABLED);
-        if (zone == Zone.ROW && row.id.equals(focusedRow) && row.kind != UiRow.Kind.TEXT) {
-            outline(canvas, area);
-        }
+                enabled ? theme.text : theme.textDisabled);
     }
 
     /** Draws the control and registers its click areas. @return the control's left edge */
@@ -331,7 +389,7 @@ public final class UiPanel {
                 return drawStepper(canvas, row, right, controlTop, enabled, mouseX, mouseY);
             case ACTION: {
                 int chevron = right - 4;
-                int color = enabled ? (hovered ? UiTheme.ACCENT_HOVER : UiTheme.ACCENT) : UiTheme.TEXT_DISABLED;
+                int color = enabled ? (hovered ? theme.accentHover : theme.accent) : theme.textDisabled;
                 int middle = area.top + area.height() / 2;
                 for (int step = 0; step < 3; step++) {
                     canvas.fill(chevron + step, middle - 3 + step, chevron + step + 1, middle - 2 + step, color);
@@ -344,7 +402,7 @@ public final class UiPanel {
                 int left = chevron - 6 - metrics.width(value);
                 if (!value.isEmpty()) {
                     canvas.text(value, left, area.top + (area.height() - GLYPH_HEIGHT) / 2,
-                            enabled ? UiTheme.TEXT_MUTED : UiTheme.TEXT_DISABLED);
+                            enabled ? theme.textMuted : theme.textDisabled);
                 }
                 return left;
             }
@@ -353,7 +411,7 @@ public final class UiPanel {
             case CUSTOM: {
                 final int left = right - row.custom.width();
                 final int top = area.top + (area.height() - row.custom.height()) / 2;
-                row.custom.draw(canvas, left, top, enabled);
+                row.custom.draw(canvas, theme, left, top, enabled);
                 if (enabled) {
                     hit(area, (x, y) -> {
                         if (row.custom.press(x, y, left, top)) {
@@ -380,15 +438,15 @@ public final class UiPanel {
 
     private void drawToggle(UiCanvas canvas, UiRow row, int left, int top, boolean enabled) {
         boolean on = row.checked.getAsBoolean();
-        int track = !enabled ? UiTheme.DISABLED_FILL : on ? UiTheme.ACCENT : UiTheme.TRACK_OFF;
-        canvas.fill(left, top, left + TOGGLE_WIDTH, top + TOGGLE_HEIGHT, track);
+        int track = !enabled ? theme.disabledFill : on ? theme.accent : theme.trackOff;
+        canvas.roundFill(left, top, left + TOGGLE_WIDTH, top + TOGGLE_HEIGHT, TOGGLE_HEIGHT / 2, track);
         int knob = TOGGLE_HEIGHT - 4;
         int travel = TOGGLE_WIDTH - 4 - knob;
         Long since = toggledAt.get(row.id);
         float moved = since == null ? 1.0F : slide(since);
         int offset = Math.round(travel * (on ? moved : 1.0F - moved));
-        int color = !enabled ? UiTheme.TEXT_DISABLED : on ? UiTheme.TEXT_ON_ACCENT : UiTheme.KNOB_OFF;
-        canvas.fill(left + 2 + offset, top + 2, left + 2 + offset + knob, top + 2 + knob, color);
+        int color = !enabled ? theme.textDisabled : on ? theme.onAccent : theme.knobOff;
+        canvas.roundFill(left + 2 + offset, top + 2, left + 2 + offset + knob, top + 2 + knob, knob / 2, color);
     }
 
     /** Few and short options are laid out side by side; anything else opens as a list. */
@@ -413,17 +471,20 @@ public final class UiPanel {
         int left = right - segmentsWidth(row);
         int selected = row.number.getAsInt();
         int x = left;
+        canvas.roundFill(left, top, right, top + CONTROL_HEIGHT, RADIUS,
+                enabled ? theme.control : theme.disabledFill);
         for (int index = 0; index < row.options.length; index++) {
             final int option = index;
             int width = metrics.width(row.options[index]) + 10;
             UiRect segment = new UiRect(x, top, x + width, top + CONTROL_HEIGHT);
             boolean chosen = index == selected;
             boolean over = enabled && segment.contains(mouseX, mouseY);
-            int fill = !enabled ? (chosen ? UiTheme.TRACK_OFF : UiTheme.DISABLED_FILL)
-                    : chosen ? UiTheme.ACCENT : over ? UiTheme.CONTROL_HOVER : UiTheme.CONTROL;
-            canvas.fill(segment.left, segment.top, segment.right, segment.bottom, fill);
-            canvas.text(row.options[index], x + 5, top + 3, !enabled ? UiTheme.TEXT_DISABLED
-                    : chosen ? UiTheme.TEXT_ON_ACCENT : over ? UiTheme.TEXT : UiTheme.TEXT_MUTED);
+            if (chosen || over) {
+                canvas.roundFill(segment.left, segment.top, segment.right, segment.bottom, RADIUS,
+                        !enabled ? theme.trackOff : chosen ? theme.accent : theme.controlHover);
+            }
+            canvas.text(row.options[index], x + 5, top + 3, !enabled ? (chosen ? theme.textMuted : theme.textDisabled)
+                    : chosen ? theme.onAccent : over ? theme.text : theme.textMuted);
             if (enabled) {
                 hit(segment, (clickX, clickY) -> row.change.accept(option));
             }
@@ -436,9 +497,9 @@ public final class UiPanel {
             boolean enabled, boolean hovered) {
         String caption = UiText.ellipsize(metrics, row.spokenValue(), inner * 3 / 5 - 20);
         int left = right - Math.max(48, metrics.width(caption) + 20);
-        canvas.fill(left, top, right, top + CONTROL_HEIGHT, !enabled ? UiTheme.DISABLED_FILL
-                : hovered ? UiTheme.CONTROL_HOVER : UiTheme.CONTROL);
-        int color = enabled ? UiTheme.TEXT : UiTheme.TEXT_DISABLED;
+        canvas.roundFill(left, top, right, top + CONTROL_HEIGHT, RADIUS, !enabled ? theme.disabledFill
+                : hovered ? theme.controlHover : theme.control);
+        int color = enabled ? theme.text : theme.textDisabled;
         canvas.text(caption, left + 5, top + 3, color);
         for (int step = 0; step < 3; step++) {
             canvas.fill(right - 10 + step, top + 6 + step, right - 5 - step, top + 7 + step, color);
@@ -455,7 +516,7 @@ public final class UiPanel {
         final int current = row.number.getAsInt();
         String value = Integer.toString(current);
         canvas.text(value, left + STEP_BUTTON + (STEP_VALUE - metrics.width(value)) / 2, top + 3,
-                enabled ? UiTheme.TEXT : UiTheme.TEXT_DISABLED);
+                enabled ? theme.text : theme.textDisabled);
         drawStepButton(canvas, row, new UiRect(left, top, left + STEP_BUTTON, top + CONTROL_HEIGHT),
                 -1, enabled && current > row.minimum, mouseX, mouseY);
         drawStepButton(canvas, row, new UiRect(right - STEP_BUTTON, top, right, top + CONTROL_HEIGHT),
@@ -465,9 +526,9 @@ public final class UiPanel {
 
     private void drawStepButton(UiCanvas canvas, final UiRow row, UiRect area, final int delta,
             boolean enabled, int mouseX, int mouseY) {
-        canvas.fill(area.left, area.top, area.right, area.bottom, !enabled ? UiTheme.DISABLED_FILL
-                : area.contains(mouseX, mouseY) ? UiTheme.CONTROL_HOVER : UiTheme.CONTROL);
-        int color = enabled ? UiTheme.TEXT : UiTheme.TEXT_DISABLED;
+        canvas.roundFill(area.left, area.top, area.right, area.bottom, RADIUS, !enabled ? theme.disabledFill
+                : area.contains(mouseX, mouseY) ? theme.controlHover : theme.control);
+        int color = enabled ? theme.text : theme.textDisabled;
         canvas.fill(area.left + 4, area.top + 6, area.right - 5, area.top + 7, color);
         if (delta > 0) {
             canvas.fill(area.left + 6, area.top + 4, area.left + 7, area.top + 9, color);
@@ -481,14 +542,15 @@ public final class UiPanel {
         int left = right - Math.max(60, inner * 11 / 20);
         UiRect frame = new UiRect(left, top, right, top + CONTROL_HEIGHT);
         boolean focused = row.id.equals(focusedField());
-        canvas.fill(left - 1, top - 1, right + 1, frame.bottom + 1, focused ? UiTheme.ACCENT : UiTheme.BORDER);
-        canvas.fill(left, top, right, frame.bottom, UiTheme.CONTROL);
+        canvas.roundFill(left - 1, top - 1, right + 1, frame.bottom + 1, RADIUS + 1,
+                focused ? theme.accent : theme.border);
+        canvas.roundFill(left, top, right, frame.bottom, RADIUS, theme.control);
         UiRect inside = new UiRect(left + 4, top + 3, right - 4, frame.bottom - 2);
         fieldBounds.put(row.id, inside);
         String current = row.value.get();
         if (!focused && (current == null || current.isEmpty())) {
             canvas.text(UiText.ellipsize(metrics, row.hint, inside.width()), inside.left, inside.top,
-                    UiTheme.TEXT_DISABLED);
+                    theme.textDisabled);
         }
         hit(frame, (x, y) -> focusRow(row.id));
         return left;
@@ -506,24 +568,82 @@ public final class UiPanel {
                 text = explained.hint;
             }
         }
-        canvas.fill(note.left, note.top, note.right, note.top + 1, UiTheme.BORDER);
+        canvas.fill(note.left, note.top, note.right, note.top + 1, theme.border);
         List<String> lines = UiText.wrap(metrics, text, note.width() - PADDING * 2, 2);
         drawLines(canvas, lines, note.left + PADDING, note.top + 1, note.height() - 1,
-                page.pinnedNote ? UiTheme.WARNING : UiTheme.TEXT_MUTED);
+                page.pinnedNote ? theme.warning : theme.textMuted);
     }
 
     private void drawFooter(UiCanvas canvas, int mouseX, int mouseY) {
         UiRect panel = layout.panel;
-        canvas.fill(panel.left, layout.footerTop, panel.right, panel.bottom, UiTheme.CHROME);
-        canvas.fill(panel.left, layout.footerTop, panel.right, layout.footerTop + 1, UiTheme.BORDER);
+        canvas.fill(panel.left, layout.footerTop, panel.right, layout.footerTop + 1, theme.border);
         int right = panel.right - PADDING;
         if (primaryLabel != null) {
             right = drawButton(canvas, primaryLabel, right, true, zone == Zone.PRIMARY, primary, mouseX, mouseY) - 6;
         }
         right = drawButton(canvas, cancelLabel, right, false, zone == Zone.CANCEL, cancel, mouseX, mouseY) - 8;
-        List<String> lines = UiText.wrap(metrics, message, right - panel.left - PADDING, 2);
-        drawLines(canvas, lines, panel.left + PADDING, layout.footerTop + 1,
-                UiPanelLayout.FOOTER_HEIGHT - 1, messageColor);
+        int left = drawAppearance(canvas, panel.left + PADDING, right, mouseX, mouseY);
+        List<String> lines = UiText.wrap(metrics, message, right - left, 2);
+        drawLines(canvas, lines, left, layout.footerTop + 1,
+                UiPanelLayout.FOOTER_HEIGHT - 1, theme.tone(messageTone));
+    }
+
+    /** Draws the light/dark switch and the accent button. @return where the message may start */
+    private int drawAppearance(UiCanvas canvas, int left, int right, int mouseX, int mouseY) {
+        final UiAppearance current = appearance.get();
+        String modeLabel = current.light() ? lightLabel : darkLabel;
+        int captions = metrics.width(modeLabel) + metrics.width(accentLabel)
+                + (ICON_TEXT_LEFT + 6) * 2 + 4;
+        boolean captioned = captions + 8 + MESSAGE_ROOM <= right - left;
+        appearanceShown = changeAppearance != null && (captioned || ICON_BUTTON * 2 + 4 <= right - left);
+        if (!appearanceShown) {
+            return left;
+        }
+        UiRect mode = drawIconButton(canvas, left, captioned ? modeLabel : "", zone == Zone.THEME,
+                this::toggleTheme, mouseX, mouseY);
+        UiShapes.icon(canvas, current.light() ? UiShapes.SUN : UiShapes.MOON, mode.left + 6, mode.top + 5,
+                theme.text);
+        UiRect accent = drawIconButton(canvas, mode.right + 4, captioned ? accentLabel : "",
+                zone == Zone.ACCENT, this::openAccentList, mouseX, mouseY);
+        canvas.roundFill(accent.left + 6, accent.top + 4, accent.left + 14, accent.top + 12, 4, theme.accent);
+        rowBounds.put(ACCENT_ANCHOR, accent);
+        return accent.right + 8;
+    }
+
+    private UiRect drawIconButton(UiCanvas canvas, int left, String caption, boolean focused,
+            final Runnable action, int mouseX, int mouseY) {
+        int width = caption.isEmpty() ? ICON_BUTTON : ICON_TEXT_LEFT + metrics.width(caption) + 6;
+        int top = layout.footerTop + (UiPanelLayout.FOOTER_HEIGHT - BUTTON_HEIGHT) / 2 + 1;
+        UiRect area = new UiRect(left, top, left + width, top + BUTTON_HEIGHT);
+        drawButtonShape(canvas, area, focused,
+                area.contains(mouseX, mouseY) ? theme.controlHover : theme.control);
+        canvas.text(caption, area.left + ICON_TEXT_LEFT, area.top + 4, theme.text);
+        hit(area, (x, y) -> action.run());
+        return area;
+    }
+
+    private void drawButtonShape(UiCanvas canvas, UiRect area, boolean focused, int fill) {
+        if (focused) {
+            canvas.roundFill(area.left - 2, area.top - 2, area.right + 2, area.bottom + 2, RADIUS + 2, theme.text);
+            canvas.roundFill(area.left - 1, area.top - 1, area.right + 1, area.bottom + 1, RADIUS + 1, theme.chrome);
+        }
+        canvas.roundFill(area.left, area.top, area.right, area.bottom, RADIUS, fill);
+    }
+
+    private void toggleTheme() {
+        UiAppearance current = appearance.get();
+        changeAppearance.accept(current.withLight(!current.light()));
+    }
+
+    private void openAccentList() {
+        final UiAccent[] accents = UiAccent.values();
+        UiAppearance current = appearance.get();
+        openList(ACCENT_ANCHOR, accentNames, current.accent().ordinal(),
+                index -> changeAppearance.accept(appearance.get().withAccent(accents[index])));
+        list.samples = new int[accents.length];
+        for (int index = 0; index < accents.length; index++) {
+            list.samples[index] = accents[index].color(current.light());
+        }
     }
 
     /** @return the button's left edge */
@@ -534,15 +654,12 @@ public final class UiPanel {
         int top = layout.footerTop + (UiPanelLayout.FOOTER_HEIGHT - BUTTON_HEIGHT) / 2 + 1;
         UiRect area = new UiRect(right - width, top, right, top + BUTTON_HEIGHT);
         boolean hovered = area.contains(mouseX, mouseY);
-        canvas.fill(area.left, area.top, area.right, area.bottom, accented
-                ? (hovered ? UiTheme.ACCENT_HOVER : UiTheme.ACCENT)
-                : (hovered ? UiTheme.CONTROL_HOVER : UiTheme.CONTROL));
+        drawButtonShape(canvas, area, focused, accented
+                ? (hovered ? theme.accentHover : theme.accent)
+                : (hovered ? theme.controlHover : theme.control));
         String shown = UiText.ellipsize(metrics, label, width - 6);
         canvas.text(shown, area.left + (width - metrics.width(shown)) / 2, top + 4,
-                accented ? UiTheme.TEXT_ON_ACCENT : UiTheme.TEXT);
-        if (focused) {
-            outline(canvas, new UiRect(area.left - 2, area.top - 2, area.right + 2, area.bottom + 2));
-        }
+                accented ? theme.onAccent : theme.text);
         hit(area, (x, y) -> action.run());
         return area.left;
     }
@@ -553,13 +670,6 @@ public final class UiPanel {
             canvas.text(line, left, y, color);
             y += LINE_HEIGHT;
         }
-    }
-
-    private static void outline(UiCanvas canvas, UiRect area) {
-        canvas.fill(area.left, area.top, area.right, area.top + 1, UiTheme.TEXT);
-        canvas.fill(area.left, area.bottom - 1, area.right, area.bottom, UiTheme.TEXT);
-        canvas.fill(area.left, area.top + 1, area.left + 1, area.bottom - 1, UiTheme.TEXT);
-        canvas.fill(area.right - 1, area.top + 1, area.right, area.bottom - 1, UiTheme.TEXT);
     }
 
     /** Draws the open list, if any; call it after the platform has drawn its text boxes. */
@@ -588,7 +698,8 @@ public final class UiPanel {
         for (String option : open.options) {
             widest = Math.max(widest, metrics.width(option));
         }
-        int width = Math.min(Math.max(80, widest + 20 + (maximum > 0 ? SCROLLBAR + 1 : 0)), panel.width() - 16);
+        int textLeft = open.samples == null ? 8 : 20;
+        int width = Math.min(Math.max(80, widest + textLeft + 12 + (maximum > 0 ? SCROLLBAR + 1 : 0)), panel.width() - 16);
         int height = open.shown * LIST_ROW + 2;
         int right = anchor.right - PADDING;
         int left = Math.max(panel.left + 4, right - width);
@@ -601,8 +712,9 @@ public final class UiPanel {
             top = Math.max(panel.top + 4, panel.bottom - 4 - height);
         }
         UiRect frame = new UiRect(left, top, left + width, top + height);
-        canvas.fill(frame.left - 1, frame.top - 1, frame.right + 1, frame.bottom + 1, UiTheme.ACCENT);
-        canvas.fill(frame.left, frame.top, frame.right, frame.bottom, UiTheme.CHROME);
+        canvas.roundFill(frame.left - 1, frame.top - 1, frame.right + 1, frame.bottom + 1, RADIUS + 1,
+                theme.accent);
+        canvas.roundFill(frame.left, frame.top, frame.right, frame.bottom, RADIUS, theme.chrome);
 
         int rowRight = frame.right - (maximum > 0 ? SCROLLBAR + 1 : 0);
         for (int index = open.first; index < open.first + open.shown; index++) {
@@ -611,14 +723,17 @@ public final class UiPanel {
             UiRect area = new UiRect(frame.left, y, rowRight, y + LIST_ROW);
             boolean over = drag == null && area.contains(mouseX, mouseY);
             if (over || index == open.cursor) {
-                canvas.fill(area.left, area.top, area.right, area.bottom,
-                        over ? UiTheme.CONTROL_HOVER : UiTheme.CONTROL);
+                canvas.roundFill(area.left + 1, area.top, area.right - 1, area.bottom, RADIUS - 1,
+                        over ? theme.controlHover : theme.control);
             }
             if (index == open.selected) {
-                canvas.fill(area.left, area.top, area.left + 2, area.bottom, UiTheme.ACCENT);
+                canvas.roundFill(area.left + 3, area.top + 3, area.left + 5, area.bottom - 3, 1, theme.accent);
             }
-            canvas.text(UiText.ellipsize(metrics, open.options[index], area.width() - 14),
-                    area.left + 8, y + 3, index == open.selected ? UiTheme.ACCENT : UiTheme.TEXT);
+            if (open.samples != null) {
+                canvas.roundFill(area.left + 8, y + 3, area.left + 16, y + 11, 4, open.samples[index]);
+            }
+            canvas.text(UiText.ellipsize(metrics, open.options[index], area.width() - textLeft - 6),
+                    area.left + textLeft, y + 3, index == open.selected ? theme.accent : theme.text);
             listHits.add(new Hit(area, (x, clickY) -> chooseFromList(option)));
         }
         if (maximum > 0) {
@@ -631,8 +746,8 @@ public final class UiPanel {
         final int thumb = Math.max(12, track.height() * open.shown / open.options.length);
         final int travel = Math.max(1, track.height() - thumb);
         int top = track.top + travel * open.first / maximum;
-        canvas.fill(track.left, track.top, track.right, track.bottom, UiTheme.ROW_LINE);
-        canvas.fill(track.left, top, track.right, top + thumb, UiTheme.TEXT_DISABLED);
+        canvas.fill(track.left, track.top, track.right, track.bottom, theme.rowLine);
+        canvas.fill(track.left, top, track.right, top + thumb, theme.textDisabled);
         listHits.add(new Hit(new UiRect(track.left - 1, track.top, track.right, track.bottom),
                 (x, y) -> startDrag(new Drag() {
                     @Override
@@ -778,6 +893,14 @@ public final class UiPanel {
             primary.run();
             return true;
         }
+        if (zone == Zone.THEME) {
+            toggleTheme();
+            return true;
+        }
+        if (zone == Zone.ACCENT) {
+            openAccentList();
+            return true;
+        }
         if (zone == Zone.CANCEL) {
             cancel.run();
             return true;
@@ -810,7 +933,7 @@ public final class UiPanel {
         }
     }
 
-    /** Walks the stops in reading order: sidebar, usable rows, Cancel, Save. */
+    /** Walks the stops in reading order: sidebar, usable rows, appearance, Cancel, Save. */
     private void moveFocus(int direction) {
         List<UiRow> rows = visibleRows();
         List<Zone> zones = new ArrayList<Zone>();
@@ -824,6 +947,12 @@ public final class UiPanel {
                 zones.add(Zone.ROW);
                 ids.add(row.id);
             }
+        }
+        if (appearanceShown) {
+            zones.add(Zone.THEME);
+            ids.add("");
+            zones.add(Zone.ACCENT);
+            ids.add("");
         }
         zones.add(Zone.CANCEL);
         ids.add("");
@@ -978,6 +1107,10 @@ public final class UiPanel {
         switch (zone) {
             case TABS:
                 return pages.get(pageIndex).title;
+            case THEME:
+                return appearance.get().light() ? lightLabel : darkLabel;
+            case ACCENT:
+                return accentLabel + ": " + accentNames[appearance.get().accent().ordinal()];
             case CANCEL:
                 return cancelLabel;
             case PRIMARY:

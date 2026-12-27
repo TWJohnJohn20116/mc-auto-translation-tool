@@ -6,7 +6,7 @@ import org.universaltranslator.core.provider.OpenAiModelCatalog;
 import org.universaltranslator.core.ui.UiPage;
 import org.universaltranslator.core.ui.UiPanel;
 import org.universaltranslator.core.ui.UiRow;
-import org.universaltranslator.core.ui.UiTheme;
+import org.universaltranslator.core.ui.UiTone;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -69,7 +69,7 @@ final class UniversalTranslatorLlmConfigScreen extends SelfDrawnScreen {
         String endpointValue = endpoint.trim();
         String modelValue = model.trim();
         if (endpointValue.isEmpty() || modelValue.isEmpty()) {
-            panel().setMessage(tr("error.universal_translator.llm_required"), UiTheme.ERROR);
+            panel().setMessage(tr("error.universal_translator.llm_required"), UiTone.ERROR);
             return;
         }
         settings.applyLlmSettings(endpointValue, modelValue, effectiveKey());
@@ -89,12 +89,12 @@ final class UniversalTranslatorLlmConfigScreen extends SelfDrawnScreen {
         }
         final String endpointValue = endpoint.trim();
         if (endpointValue.isEmpty()) {
-            panel().setMessage(tr("error.universal_translator.llm_required"), UiTheme.ERROR);
+            panel().setMessage(tr("error.universal_translator.llm_required"), UiTone.ERROR);
             return;
         }
         final String keyValue = effectiveKey();
         fetching = true;
-        panel().setMessage(tr("screen.universal_translator.llm.fetching"), UiTheme.TEXT_MUTED);
+        panel().setMessage(tr("screen.universal_translator.llm.fetching"), UiTone.MUTED);
         ScreenWorkerPool.execute(() -> {
             List<String> models = Collections.emptyList();
             String failure = tr("screen.universal_translator.llm.fetch_empty");
@@ -114,10 +114,10 @@ final class UniversalTranslatorLlmConfigScreen extends SelfDrawnScreen {
     private void modelsFetched(final List<String> models, String failure) {
         fetching = false;
         if (models == null || models.isEmpty()) {
-            panel().setMessage(failure, UiTheme.ERROR);
+            panel().setMessage(failure, UiTone.ERROR);
             return;
         }
-        panel().setMessage("", UiTheme.TEXT_MUTED);
+        panel().setMessage("", UiTone.MUTED);
         panel().openList(MODEL, models.toArray(new String[0]), models.indexOf(model.trim()),
                 index -> setField(MODEL, models.get(index)));
     }

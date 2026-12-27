@@ -3,6 +3,7 @@ package org.universaltranslator.core;
 import org.universaltranslator.core.provider.FallbackTranslationProvider;
 import org.universaltranslator.core.provider.LlamaCppOfflineProvider;
 import org.universaltranslator.core.provider.OnlineProviderConfig;
+import org.universaltranslator.core.ui.UiAppearance;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -42,6 +43,7 @@ public final class ConfigSnapshot {
     public final boolean streamOutgoing;
     public final boolean translatePlayerNames;
     public final boolean animatedUi;
+    public final UiAppearance uiAppearance;
     public final boolean hudIndicator;
     public final HudIndicatorCorner hudIndicatorCorner;
     public final int hudIndicatorSize;
@@ -105,6 +107,8 @@ public final class ConfigSnapshot {
         this.translatePlayerNames = Boolean.parseBoolean(
                 properties.getProperty("translate-player-names", "false"));
         this.animatedUi = Boolean.parseBoolean(properties.getProperty("animated-ui", "true"));
+        this.uiAppearance = UiAppearance.fromConfig(properties.getProperty(UiAppearance.THEME_KEY),
+                properties.getProperty(UiAppearance.ACCENT_KEY));
         this.hudIndicator = Boolean.parseBoolean(properties.getProperty("hud-indicator", "true"));
         this.hudIndicatorCorner = parseField("hud-indicator-corner",
                 properties.getProperty("hud-indicator-corner", "top-left"),
@@ -202,6 +206,8 @@ public final class ConfigSnapshot {
         properties.setProperty("stream-outgoing", "true");
         properties.setProperty("translate-player-names", "false");
         properties.setProperty("animated-ui", "true");
+        properties.setProperty(UiAppearance.THEME_KEY, UiAppearance.DEFAULT.themeName());
+        properties.setProperty(UiAppearance.ACCENT_KEY, UiAppearance.DEFAULT.accent().configName());
         properties.setProperty("hud-indicator", "true");
         properties.setProperty("hud-indicator-corner", "top-left");
         properties.setProperty("hud-indicator-size", "6");
@@ -330,6 +336,8 @@ public final class ConfigSnapshot {
         properties.setProperty("stream-outgoing", Boolean.toString(streamOutgoing));
         properties.setProperty("translate-player-names", Boolean.toString(translatePlayerNames));
         properties.setProperty("animated-ui", Boolean.toString(animatedUi));
+        properties.setProperty(UiAppearance.THEME_KEY, uiAppearance.themeName());
+        properties.setProperty(UiAppearance.ACCENT_KEY, uiAppearance.accent().configName());
         properties.setProperty("hud-indicator", Boolean.toString(hudIndicator));
         properties.setProperty("hud-indicator-corner", hudIndicatorCorner.configName());
         properties.setProperty("hud-indicator-size", Integer.toString(hudIndicatorSize));
@@ -591,6 +599,14 @@ public final class ConfigSnapshot {
     public ConfigSnapshot withEnabled(boolean enabled) {
         Properties properties = properties();
         properties.setProperty("enabled", Boolean.toString(enabled));
+        return rebuild(properties, ownedPromptKeys);
+    }
+
+    /** Same configuration with a different look of the self-drawn screens. */
+    public ConfigSnapshot withAppearance(UiAppearance appearance) {
+        Properties properties = properties();
+        properties.setProperty(UiAppearance.THEME_KEY, appearance.themeName());
+        properties.setProperty(UiAppearance.ACCENT_KEY, appearance.accent().configName());
         return rebuild(properties, ownedPromptKeys);
     }
 

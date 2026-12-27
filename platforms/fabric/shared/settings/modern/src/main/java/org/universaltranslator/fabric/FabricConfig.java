@@ -217,6 +217,12 @@ final class FabricConfig {
         return wrap(snapshot.withTranslationTuning(workers, batchSize));
     }
 
+    org.universaltranslator.core.ui.UiAppearance appearance() { return snapshot.uiAppearance; }
+
+    FabricConfig withAppearance(org.universaltranslator.core.ui.UiAppearance appearance) {
+        return wrap(snapshot.withAppearance(appearance));
+    }
+
     boolean debugLog() { return snapshot.debugLog(); }
 
     FabricConfig withDebugLog(boolean debugEnabled) {

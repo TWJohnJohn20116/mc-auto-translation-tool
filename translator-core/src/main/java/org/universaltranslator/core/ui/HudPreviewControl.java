@@ -28,21 +28,21 @@ final class HudPreviewControl implements UiCustomControl {
     }
 
     @Override
-    public void draw(UiCanvas canvas, int left, int top, boolean enabled) {
-        canvas.fill(left - 1, top - 1, left + WIDTH + 1, top + HEIGHT + 1, UiTheme.BORDER);
-        canvas.fill(left, top, left + WIDTH, top + HEIGHT, UiTheme.CONTROL);
+    public void draw(UiCanvas canvas, UiTheme theme, int left, int top, boolean enabled) {
+        canvas.roundFill(left - 1, top - 1, left + WIDTH + 1, top + HEIGHT + 1, 4, theme.border);
+        canvas.roundFill(left, top, left + WIDTH, top + HEIGHT, 3, theme.control);
         // Crosshair and hotbar, so the box reads as the game screen.
         int centerX = left + WIDTH / 2;
         int centerY = top + HEIGHT / 2;
-        canvas.fill(centerX - 2, centerY, centerX + 3, centerY + 1, UiTheme.TRACK_OFF);
-        canvas.fill(centerX, centerY - 2, centerX + 1, centerY + 3, UiTheme.TRACK_OFF);
-        canvas.fill(centerX - 18, top + HEIGHT - 5, centerX + 18, top + HEIGHT, UiTheme.TRACK_OFF);
+        canvas.fill(centerX - 2, centerY, centerX + 3, centerY + 1, theme.trackOff);
+        canvas.fill(centerX, centerY - 2, centerX + 1, centerY + 3, theme.trackOff);
+        canvas.fill(centerX - 18, top + HEIGHT - 5, centerX + 18, top + HEIGHT, theme.trackOff);
 
         HudIndicatorColor color = draft.hudIndicatorColor();
         int x = handleX(left);
         int y = handleY(top);
         canvas.fill(x, y, x + HudPreviewGeometry.HANDLE_SIZE, y + HudPreviewGeometry.HANDLE_SIZE,
-                !enabled ? UiTheme.TEXT_DISABLED : draft.hudDragging() ? UiTheme.TEXT
+                !enabled ? theme.textDisabled : draft.hudDragging() ? theme.text
                         : color == null ? HudIndicatorColor.GREEN.argb() : color.argb());
     }
 

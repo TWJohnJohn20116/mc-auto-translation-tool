@@ -228,4 +228,13 @@
   ,"provider.universal_translator.custom_http_json": "Custom HTTP JSON"
   ,"screen.universal_translator.ui.animation": "Interface animation"
   ,"screen.universal_translator.ui.unsaved": "%s unsaved changes"
+  ,"screen.universal_translator.ui.theme.dark": "Dark"
+  ,"screen.universal_translator.ui.theme.light": "Light"
+  ,"screen.universal_translator.ui.accent": "Accent"
+  ,"value.universal_translator.accent.cyan": "Cyan"
+  ,"value.universal_translator.accent.blue": "Blue"
+  ,"value.universal_translator.accent.purple": "Purple"
+  ,"value.universal_translator.accent.pink": "Pink"
+  ,"value.universal_translator.accent.orange": "Orange"
+  ,"value.universal_translator.accent.green": "Green"
 }
