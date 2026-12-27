@@ -178,7 +178,6 @@ final class EnginePage {
             rows.addAll(protocols);
             return rows;
         }
-
         if (view == View.MODELS) {
             rows.add(back);
             rows.add(search);

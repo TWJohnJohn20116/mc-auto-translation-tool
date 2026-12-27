@@ -482,6 +482,8 @@ public final class UiPanelSelfTest {
         check(!fixture.panel.click(1, 1), "a click beside the question is no answer");
         check(fixture.panel.dismiss(), "ESC keeps the service");
         check(!fixture.panel.listOpen(), "and closes the question");
+        // The largest window had room for the whole page, so it is at its top again.
+        fixture.toBottom();
         fixture.press("custom.delete");
         fixture.answer("gui.cancel");
         fixture.press("custom.delete");
