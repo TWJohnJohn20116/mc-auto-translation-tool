@@ -50,7 +50,8 @@
   的字串，目標消失時建置照樣全綠，要等遊戲載入那個類別才崩潰（26.4 的告示牌畫面就讓三個載入器進任何
   世界都崩潰）。`gradle/mixin-target-verify.gradle` 的 `verifyMixinTargets` 會讀 JAR 內的 mixin，比對注入點
   與 `@Shadow` 成員是否宣告在目標類別本身；標了 `require = 0` 的只警告。新增遊戲版本時先看這項結果，
-  不要用 `require = 0` 蓋掉失敗。
+  不要用 `require = 0` 蓋掉失敗。Fabric 的 CI 只建合併檔，成員版本自己的 `build` 檢查不會執行，
+  所以由 `platforms/fabric/26.x/bundle/build.gradle` 明確依賴。
 - **Forge 26.x 相鄰版本共用 API 層**：`platforms/forge/26.x/shared/api/<版本範圍>` 只放一份多個版本
   完全相同的 API 檔案，各版本在 `api/<版本>` 只保留真正不同的 override。`platforms/forge/26.x/shared.gradle`
   的 `sourceLayers` 是依序掛載的層清單：26.2 與 26.3 都先掛 `api/26.2-26.3`，再各掛自己的

@@ -130,3 +130,9 @@ test {
 }
 
 build.dependsOn verifyBundle, verifyLoaderSelection
+// CI builds only this bundle, and `jar` above pulls in nothing but each member's `jar`: the checks the
+// members attach to their own `build` never ran, so a mixin aimed at a missing method was still packed.
+supportedVersions.each { gameVersion ->
+    build.dependsOn ":platform-fabric-${gameVersion}:verifyMixinConfigCoverage",
+            ":platform-fabric-${gameVersion}:verifyMixinTargets"
+}
