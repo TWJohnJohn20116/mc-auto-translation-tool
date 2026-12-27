@@ -314,7 +314,7 @@ public final class UiPanelSelfTest {
 
         // A slider follows the pointer past its ends without leaving the range.
         fixture.draw();
-        Text size = fixture.canvas.find("hud.size");
+        Text size = fixture.canvas.exactly("hud.size");
         check(fixture.panel.click(size.x + 1, size.y + 14), "press the slider");
         equal(HudIndicatorSettings.MIN_SIZE, fixture.draft.hudIndicatorSize());
         fixture.panel.drag(WIDTH, 0);
@@ -343,7 +343,9 @@ public final class UiPanelSelfTest {
         equal(0, fixture.draft.hudIndicatorOffsetY());
 
         // With the indicator off, only its switch reacts.
-        fixture.click("hud_indicator");
+        fixture.draw();
+        Text toggle = fixture.canvas.exactly("option.hud_indicator");
+        fixture.panel.click(toggle.x + 1, toggle.y + 1);
         check(!fixture.draft.hudIndicator(), "switched off");
         fixture.clickUnder("hud.moments", 92);
         equal(HudIndicatorVisibility.ALWAYS, fixture.draft.hudIndicatorVisibility());
@@ -611,7 +613,7 @@ public final class UiPanelSelfTest {
         /** Clicks the card {@code offset} pixels right of its group's caption; card names may be cut. */
         private void clickUnder(String caption, int offset) {
             draw();
-            Text group = canvas.find(caption);
+            Text group = canvas.exactly(caption);
             panel.click(group.x + offset, group.y + 20);
         }
 
@@ -739,6 +741,16 @@ public final class UiPanelSelfTest {
                 throw new AssertionError("\"" + wanted + "\" was not drawn; drawn: " + drawn);
             }
             return found;
+        }
+
+        /** For names whose start another, cut text shares, which {@link #find} could not tell apart. */
+        private Text exactly(String wanted) {
+            for (Text text : texts) {
+                if (text.value.equals(wanted)) {
+                    return text;
+                }
+            }
+            throw new AssertionError("\"" + wanted + "\" was not drawn uncut");
         }
 
         private Fill findFill(int color) {
