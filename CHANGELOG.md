@@ -2,6 +2,7 @@
 
 ## 待發布
 
+- **發布二進位產物移出版控（#229）**：`downloads/` 不再追蹤 JAR 與 600 KiB 分片，只保留目前版本的 `release-assets.txt` 清單；`.gitignore` 擋下 `downloads/**/*.jar`、`downloads/**/*.jar.part-*` 與 `*.jar.part-*`，並從 HEAD 移除 97 個已入庫的二進位檔（歷史仍保留，瘦身評估見 `docs/agent/RELEASE.md`）。`prepare-release.yml` 改在 `build/prepared-release/<version>` 組裝、產生完整 JAR 的 `SHA256SUMS.txt` 並用 `verify_release_jars.py` 驗證，上傳保留 30 天的 `prepared-release-<version>` Actions artifact，PR 只提交清單；非 `main` 分支只驗證不開 PR。`publish-release.yml` 從最新未過期的 artifact 取回原始 JAR，兩次比對版控清單（artifact 內與實際縮減後），驗證後才把 25 顆可安裝 JAR 與 checksum 上傳 GitHub Releases；push 遇到已存在的 Release 只更新說明，`workflow_dispatch` 才重建，新增 `dry_run` 供分支乾跑。`build.yml` 的 `release-assets` job 改為在 runner 還原 artifact 後執行原有 Gradle 驗證；下載連結、發布目標與可安裝檔名不變。
 - **設定畫面共用草稿與事件規則（#208）**：把 10 份重複的設定畫面（Fabric 1.0–1.12、1.13、1.14–1.21.11、26.1–26.3、26.4；Forge 1.8.9／1.12.2、1.16.5、1.18.2–1.21.11、26.x；NeoForge 重用層）的欄位草稿、切換／循環、HUD 拖曳夾限、文字欄位同步與儲存快照抽到 `translator-core` 的 `SettingsDraft` 與 `HudPreviewGeometry`。各平台 Config 只保留 `toDraft()`／`withDraft(...)` 映射，畫面只保留控件、版面與繪圖；畫面程式淨減 1,443 行，並在 `CoreSelfTest` 補上切換、循環、供應商判斷、prompt 長度夾限與拖曳邊界測試。設定鍵、預設值與已發布版本不變。
 
 ## 1.4.1-beta4 - 2026-12-26

@@ -309,14 +309,12 @@ Wrapper 固定為 Gradle 2.14.1，ForgeGradle 使用 2.1 系列，Forge 固定�
 
 ## 發佈 JAR 驗證與縮減
 
-下面的 `<mod_version>` 換成 `gradle.properties` 的現行值；`downloads/` 只保留現行版本的目錄。
+下面的 `<mod_version>` 換成 `gradle.properties` 的現行值；`downloads/` 只保留現行版本的 `release-assets.txt` 清單，JAR 與分片不進版控（#229）。
 
-PR 必經的 `./gradlew check` **不驗發佈資產**：它需要 `downloads/<mod_version>`，而那個目錄是發佈後
-才存在的，把它掛回 `check` 會讓「改版本號」與「必經檢查」互鎖（C2-163）。發佈資產的驗證入口是三個：
+PR 必經的 `./gradlew check` **不驗發佈資產**：它需要 `downloads/<mod_version>` 的原始 JAR 與 `SHA256SUMS.txt`，這些只在發佈準備時由 `prepared-release-<version>` Actions artifact 提供（保留 30 天），掛回 `check` 會讓「改版本號」與「必經檢查」互鎖（C2-163）。發佈資產的驗證入口是三個：
 `./gradlew verifyReleaseJars` 驗證任意已建置的 JAR（ZIP/metadata/Mixin/refmap/選版）；
 `./gradlew verifyPreparedReleaseAssets` 驗證 `downloads/<版本>` 的 54 顆與縮減後的 25 顆；
-`./gradlew verifyPublishedRelease` 是上面兩者的聚合，由 `prepare-release.yml` 與 `build.yml` 的
-`release-assets` job 明確呼叫（後者在 `downloads/<mod_version>` 不存在時整步略過）。
+`./gradlew verifyPublishedRelease` 是上面兩者的聚合，由 `build.yml` 的 `release-assets` job 在 `workflow_dispatch` 時明確呼叫：它先從 artifact 下載原始 JAR 還原到 runner 的 `downloads/<mod_version>/`（只寫 runner，不 commit），再執行 Gradle 任務。`prepare-release.yml` 則直接用 `scripts/verify_release_jars.py` 驗證暫存目錄。
 
 也可以直接驗證任意建置產物：
 
@@ -334,7 +332,7 @@ Forge／NeoForge 1.20.1 與其他位元組不同的版本保留為各自獨立�
 
 ```bash
 python3 scripts/prepare_release_assets.py \
-  --release-dir downloads/<mod_version> \
+  --release-dir build/prepared-release/<mod_version> \
   --output-dir build/release-assets \
   --version <mod_version>
 ```

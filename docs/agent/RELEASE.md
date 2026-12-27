@@ -2,77 +2,62 @@
 
 本文件是 [`AGENTS.md`](../../AGENTS.md) 的細則延伸，與主檔同等效力；與主檔衝突時以主檔為準。發版、更新版本號、prepare-release、publish-release、downloads 與 Release 資產時先讀本檔。
 
+## 三層產物（#229）
+
+| 位置 | 內容 | 保留 |
+| --- | --- | --- |
+| git `downloads/<version>/release-assets.txt` | 只有可安裝 JAR 的檔名清單（排序、去重），是 PR 審查過的權威 | 永久（只留目前 `mod_version`） |
+| Actions artifact `prepared-release-<version>` | 54 顆原始目標 JAR、完整 JAR 的 `SHA256SUMS.txt`、同一份 `release-assets.txt` | 30 天 |
+| GitHub Release `v<version>` | 縮減後的 25 顆可直接安裝 JAR 加 `SHA256SUMS.txt`（26 個資產） | 永久 |
+
+`downloads/` **不再追蹤任何 JAR 或分片**；`.gitignore` 擋下 `downloads/**/*.jar`、`downloads/**/*.jar.part-*` 與 `*.jar.part-*`。Actions artifact 與 Release 都能直接存放大檔，新流程不再產生 `.part-aa` 分片；`scripts/release_layout.py` 與其分片解析只為舊資產、手動參考工具與既有單元測試保留。
+
 ## 發布（Release）流程
 
 Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手動上傳資產或手動開 Release**。
 
 1. 更新 `gradle.properties` 的 `mod_version`。
-2. 準備 `downloads/<mod_version>/`：**54 個**目標 JAR（52 個一般目標 + 2 個獨立 Forge 舊版）加 `SHA256SUMS.txt`。這一步現在由
-   `.github/workflows/prepare-release.yml` 自動完成：
+2. 執行準備：
 
    ```bash
    gh workflow run prepare-release.yml -R TWJohnJohn20116/mc-auto-translation-tool
    ```
 
-   它會建置 54 個目標、用標準檔名 `MCAutoTranslationTool-<version>-mc<版本>-<載入器>.jar` 收集、
-   產生 `SHA256SUMS.txt`、跑 `verify_release_jars.py`，然後開一個 `release/prepare-<version>-<run_id>` PR。
-   因為用 `GITHUB_TOKEN` 開的 PR 不會觸發其他 workflow，它會順便手動觸發該分支的建置，讓分支保護
-   要求的 `CI 總結` 能產生。只想煙霧測試時用 `-f targets=mc1.21.7-forge,mc1.13.x-fabric`：只指定
-   部分目標時不會開 PR、也不會檢查數量是否為 54。
+   它會建置 54 個目標（52 個一般目標 + 2 個獨立 Forge 舊版），用標準檔名 `MCAutoTranslationTool-<version>-mc<版本>-<載入器>.jar` 收集到 runner 的 `build/prepared-release/<version>/`，對完整 JAR 產生 `SHA256SUMS.txt` 並跑 `verify_release_jars.py`，再用 `prepare_release_assets.py --manifest-only` 推出 `release-assets.txt`。**不會**把 JAR 或分片寫進版控。
 
-   **注意：GitHub Actions 目前無權建立 PR**（2026-11-14 實測）。倉庫的
-   `can_approve_pull_request_reviews` 是 `false`（查詢：
-   `gh api repos/<owner>/<repo>/actions/permissions/workflow`），`GITHUB_TOKEN` 走到 `gh pr create`
-   會被 GraphQL 拒絕：`pull request create failed: GraphQL: GitHub Actions is not permitted to create or
-   approve pull requests`。此時 **54 個目標其實都已建置成功**、`downloads/<version>` 已彙整、
-   `release/prepare-<version>-<run_id>` 分支也已推上去，只有 PR 沒開成；不要因此重跑（重跑要再等 10～20 分鐘）。
-   補救：用有權限的帳號 `gh pr create --base main --head release/prepare-<version>-<run_id>`，再
-   `gh workflow run build.yml --ref release/prepare-<version>-<run_id>`。要恢復自動開 PR，把該設定改成
-   `gh api -X PUT repos/<owner>/<repo>/actions/permissions/workflow -f can_approve_pull_request_reviews=true`。
+   全量（未指定 `targets`）時，`assemble` 把原始 JAR、`SHA256SUMS.txt` 與 `release-assets.txt` 上傳為 Actions artifact **`prepared-release-<version>`**（`retention-days: 30`），這是 `publish-release` 唯一的二進位輸入。在 `main` 上執行時會開一個 `release/prepare-<version>-<run_id>` PR：diff 只有新增 `downloads/<version>/release-assets.txt` 與移除舊版本清單目錄，commit 仍由 bot 產生（`chore(release): 準備 <version> 的發布資產`）。在非 `main` 分支手動全量執行只驗證並上傳 artifact，不開 PR、不建立 Release，可用來端到端驗證流程。只指定部分 `targets` 的煙霧測試只建置、驗證暫存目錄，不上傳 prepared artifact、不開 PR、不碰 `downloads/`。
 
-   `downloads/<version>` 會**整個重新產生**（舊檔案與舊分片都不留），而且 fabric 的 JAR 超過
-   614400 bytes（600 KiB）會切成 `.jar.part-aa`、`.jar.part-ab`…；`SHA256SUMS.txt` 記的是
-   **完整 JAR** 的雜湊，不是分片的雜湊。這段邏輯的參考實作是 `scripts/tools/_assemble_*.py`
-   （它同時是手動版的流程）。同一顆 JAR 同時存在完整檔與分片會被驗證器視為錯誤。
-3. 在 `CHANGELOG.md` 加上 `## <mod_version> - <日期>` 區段，workflow 會把它當成 release notes；
-   缺少這個區段會讓發布失敗。
-4. 推送到 `origin/main`。workflow 只在這些路徑變動時觸發：`downloads/**`、`gradle.properties`、
-   `CHANGELOG.md`、`scripts/prepare_release_assets.py`、`scripts/verify_release_jars.py`、
-   `scripts/release_layout.py`（分片門檻與後綴公式的唯一實作，改壞它會讓已提交的分片對不上）、
-   `scripts/ci/read-mod-version.sh`（版本號白名單是這支 workflow 的入口邏輯）、
-   `publish-release.yml` 自己。
-5. workflow 會驗證 54 顆 JAR 與 checksum、縮減成 **25 顆可直接安裝 JAR**（加 `SHA256SUMS.txt` 共
-   26 個資產），再建立或更新 `v<mod_version>` Release；版本號含 `-` 者視為 prerelease。
-   Fabric 以 `fabric-all` 嵌套 53 個精確實作；Forge／NeoForge 只在排除載入器 metadata 後 payload
-   逐 entry 相同、其餘 metadata 逐字一致時，才由 `scripts/prepare_release_assets.py` 的
-   `FORGE_FAMILIES`／`NEOFORGE_FAMILIES` 合併成族群 JAR：Minecraft 範圍是各成員精確 restriction
-   的聯集，NeoForge 的 `neoforge` 相依範圍取各成員原始範圍的聯集、`loaderVersion` 取最小下限。
-   不可把多套同 `modId` 實作塞進同一個 JAR，也不可合併 payload 不同或 API 不相容的版本。目前是
-   1 顆 Fabric + 13 顆 Forge + 11 顆 NeoForge = 25 顆；新增或調整家族時同步更新這裡、家族宣告、
-   `downloads/<version>/release-assets.txt` 與文件。
-   **注意**：`publish-release.yml` 沒有手寫的目標清單——`expected` 由
-   `downloads/<version>/SHA256SUMS.txt` 逐行推導，數量檢查是兩條自我一致關係
-   （`assets == jars + 1`、`checksum_lines == jars`）。所以「要發布什麼」完全由 `downloads/` 決定：
-   改發布內容就改 `downloads/`（由 `prepare-release` 產生），**不要在 workflow 裡手寫目標清單或
-   數字**——手寫清單就是該檔註解明文要避免的第二份真相，bump 之後第一次 push 到 `main` 會以
-   `Missing release target` 失敗。
-6. 更新文件與網站：`README.md` 與 `docs/Zh-cn|Zh-tw|en/README.md` 裡的連結是**寫死版本號**的
-   （`releases/download/v<版本>/...`），新增或移除目標時四個檔案都要一起改，否則會指向不存在的檔案。
-   `website/app/page.tsx` 也要一起更新：`releaseVersion`、`metadata.title`／`description`、按鈕文字，
-   以及文案裡的 **JAR 數量**與**覆蓋範圍**（1.3.11 的說明寫著「不含 1.16.0–1.16.4」，1.4 的 Fabric
-   1.16 bundle 已涵蓋那 5 個版本）。這些**大多已由 `website/tests/rendered-html.test.mjs` 守住**：
-   25／54／53／22（可安裝、建置目標、Fabric 實作、NeoForge 建置版本；NeoForge 另有 11 顆可安裝 JAR，
-   網站卡片數以此為準，不再等於 22 個建置目標）、9 處 Fabric 版本清單、23 份文件的反引號路徑與版本號、
-   `downloads/<版本>/release-assets.txt`、Forge 家族的 loader 版本、`CHANGELOG.md` 的本版區段——
-   逐條清單見 `website/README.md` 的「驗證」一節，這裡不抄第二份。仍靠人工的只有措辭本身
-   （例如「不含 1.16.0–1.16.4」這種歷史敘述）。漏掉的後果：PR 動到 `website/`、`README.md`、`docs/`
-   時 website job 紅燈，非 PR 觸發則一律執行。
-7. 更新**程式碼內**寫死的版本號：`translator-core` 的 `core/UserAgent.java` 是對外請求版本號的
-   **唯一來源**（`HttpJsonClient` 與 `VerifiedDownloader` 都引用它的 `VALUE`）。`translator-core` 的
-   `build.gradle` **沒有** `processResources`，也沒有任何建置產生的版本資源，所以那個常數無法由建置
-   產生，必須跟著 `mod_version` 一起手改，否則每次對外請求都會送出舊版本號。改完用
-   `grep -rn 'MCAutoTranslationTool/' translator-core/src/main/java` 確認**只剩 `UserAgent.java` 一處**
-   ——2026-10-06 就是因為兩處各有一份而飄掉（下載模型宣告 `1.1`，當時版本已是 `1.3.11`）。
+   **artifact 只保留 30 天**：PR 合併前過期就重跑 `prepare-release.yml`（會產生新的 run id 分支與新 artifact）。PR 仍可人工加 CHANGELOG 等 commit；重跑時既有的 bot-commit 與 `--force-with-lease` 保護不變。
 
-發布前務必先讓主要建置的 `CI 總結` 變綠，且 `downloads/` 內容必須與 `mod_version` 一致，否則
-`verify_release_jars.py` 會失敗。
+   **注意：GitHub Actions 目前無權建立 PR**（2026-11-14 實測）。倉庫的 `can_approve_pull_request_reviews` 是 `false`，`GITHUB_TOKEN` 走到 `gh pr create` 會被 GraphQL 拒絕。此時 54 個目標其實都已建置成功、artifact 已上傳、分支也已推上去，只有 PR 沒開成；不要因此重跑（重跑要再等 10～20 分鐘且會換 artifact）。補救：用有權限的帳號 `gh pr create --base main --head release/prepare-<version>-<run_id>`，再 `gh workflow run build.yml --ref release/prepare-<version>-<run_id>`。要恢復自動開 PR，把 `can_approve_pull_request_reviews` 改成 `true`。
+3. 在 `CHANGELOG.md` 加上 `## <mod_version> - <日期>` 區段（可放在 prepare-release 的 PR 裡一起合併）；`publish-release` 會把它當成 release notes，缺少會失敗。
+4. 合併到 `main`。`publish-release.yml` 只在這些路徑變動時觸發：`.github/workflows/publish-release.yml`、`downloads/**`、`gradle.properties`、`CHANGELOG.md`。只改發布腳本不再觸發重傳；需要重建目前版本時用 `workflow_dispatch`。
+   - `downloads/<mod_version>/release-assets.txt` 不存在（版本剛 bump、還沒準備）→ 印 notice 並跳過，不建立 tag。
+   - push 只改 `CHANGELOG.md` → 只更新既有 Release 說明。
+   - push 帶有新版本的清單、且 `v<version>` 尚不存在 → 進入資產模式。
+   - push 時 `v<version>` 已存在（包含 #229 之前已發布的 `v1.4.1-beta4`，或之後清理舊清單的 push）→ 只更新 Release 說明，**不覆寫已上架的二進位資產**。要重建或重新上傳同一版本，明確執行 `gh workflow run publish-release.yml -R TWJohnJohn20116/mc-auto-translation-tool --ref main`；`workflow_dispatch` 一律走資產模式。分支乾跑用 `-f dry_run=true`，只允許驗證、不建立或修改 Release。
+5. 資產模式的下載、驗證與上架：
+   - 用 `scripts/ci/find_prepared_release.py` 查詢 `actions/artifacts?name=prepared-release-<version>`，只接受 `workflow_run.head_branch` 為 `main`（正式重建）或目前分支（乾跑）的候選，選最新且未過期的一筆；`gh run download <run_id> -n prepared-release-<version>` 取回到 runner 的暫存目錄。feature 分支產生的同版本 artifact 不會被 main 的重建採用。
+   - 先 `cmp` artifact 內的 `release-assets.txt` 與版控 `downloads/<version>/release-assets.txt`；不同就失敗（代表合併的清單不是這個 artifact 的那一批）。
+   - 用 `scripts/verify_release_jars.py --checksum-file <prepared>/SHA256SUMS.txt --require-complete-checksums` 驗證原始 JAR 與 checksum 覆蓋。
+   - 用 `scripts/prepare_release_assets.py --release-dir <prepared> --output-dir <assets> --version <version>` 縮減成 25 顆可安裝 JAR（Fabric 1、Forge 13、NeoForge 11）加新的 `SHA256SUMS.txt`；再跑一次 `verify_release_jars.py`，並把實際推導出的 `release-assets.txt` 與版控清單 `cmp`。
+   - 比對四份 README 的檔名與真實可安裝資產；建立或更新 GitHub Release，上傳可安裝 JAR 與 checksum，清理舊的多餘 `.jar`，套用 prerelease／latest 規則。版本號含 `-` 或 `_` 視為 prerelease。
+   - 發布目標清單只有 `prepare-release.yml` 的 `TARGETS_JSON` 一份；`publish-release.yml` 沒有手寫 expected 陣列，原始目標數由 artifact 的 `SHA256SUMS.txt` 行數與實際 JAR 數互相驗證，可安裝資產數由 `assets == jars + 1` 與 `checksum_lines == jars` 驗證。改發布內容就重跑 `prepare-release`，不要在 workflow 裡手寫清單或數字。
+   - Fabric 以 `fabric-all` 嵌套 53 個精確實作；Forge／NeoForge 只在排除載入器 metadata 後 payload 逐 entry 相同、其餘 metadata 逐字一致時，才由 `scripts/prepare_release_assets.py` 的 `FORGE_FAMILIES`／`NEOFORGE_FAMILIES` 合併成族群 JAR。Minecraft 範圍是各成員精確 restriction 的聯集，NeoForge 的 `neoforge` 相依範圍取各成員原始範圍的聯集、`loaderVersion` 取最小下限。不可把多套同 `modId` 實作塞進同一個 JAR，也不可合併 payload 不同或 API 不相容的版本。新增或調整家族時同步更新家族宣告、四份 README、網站與文件。
+6. 更新文件與網站：`README.md` 與 `docs/Zh-cn|Zh-tw|en/README.md` 的下載連結寫死版本號；`website/app/page.tsx` 同步 `releaseVersion`、標題、按鈕與文案裡的 JAR 數量／覆蓋範圍。`website/tests/rendered-html.test.mjs` 會比對 `downloads/<releaseVersion>/release-assets.txt` 與 25／54／53／22 等數字；清單仍是 PR 裡可審查的純文字權威，只是不再伴隨入庫的 JAR。細節見 `website/README.md`。
+7. 更新程式碼內寫死的版本號：`translator-core` 的 `core/UserAgent.java` 的 `VALUE` 必須跟著 `mod_version` 手改，改完 `grep -rn 'MCAutoTranslationTool/' translator-core/src/main/java` 確認只剩一處。
+
+## 驗證邊界
+
+- `prepare-release.yml` 的驗證直接跑 `scripts/verify_release_jars.py` 與 `scripts/prepare_release_assets.py`；`build.yml` 的 `release-assets` job 在 `workflow_dispatch` 且清單存在（或指定 `targets=release`）時，會從同一個 prepared artifact 把原始 JAR 還原到 runner 的 `downloads/<version>/`，再執行既有的 `verifyPublishedRelease` 與 8 個 `verifyPreparedReleaseBundle`。還原只發生在 runner，不會 commit，也不影響版控。
+- `publish-release.yml` 上架前會再完整驗證原始 JAR、可安裝 JAR、checksum 與清單；push `main` 不重跑 Gradle 的 bundle 驗證，那一段由 prepare-release PR 上手動觸發的 `build.yml` 負責。
+- `scripts/tools/_assemble_1_3_11_beta.py` 是舊手動流程的參考實作，只作歷史參考；它若在本機寫出 JAR，會被 `.gitignore` 擋下，不是發布途徑。
+
+## 倉庫歷史瘦身評估（#229，未執行）
+
+從 HEAD 移除 97 個 JAR／分片只停止未來膨脹，過去的 blob 仍留在 git 歷史；2026-12-27 在本機量到 `.git` 的 pack 約 **456.5 MiB**（含所有遠端追蹤分支），其中 HEAD 的 `downloads/` 曾佔 52.7 MiB。之後每版不再新增約 50MB 的入庫切片，所以止血已由本流程完成；要回收舊空間必須改寫歷史，屬破壞性、需協調的一次性維運：
+
+1. 等 #210 等進行中的長分支合併或收斂，通知所有協作者凍結推送並備份鏡像；改寫會讓所有 commit SHA 變動、既有 PR 與 fork 需要重新 rebase。
+2. 用 `git filter-repo` 只移除 `downloads/` 下的二進位路徑（例如 `--path-glob 'downloads/*/*.jar' --path-glob 'downloads/*/*.jar.part-*' --invert-paths`，實際 glob 先以 `git log --all --name-only` 盤點舊版目錄結構），保留 `release-assets.txt` 與其他檔案。
+3. 在鏡像驗證 commit 數、樹內容（除了被移除的 JAR）與 Release 資產不受影響，再協調更新遠端分支與 tag；GitHub Release 已上傳的資產獨立於 git，不需要重傳。
+4. 未完成上述協調前不要在本機或共用 clone 逕行改寫；這不屬於日常發版步驟。

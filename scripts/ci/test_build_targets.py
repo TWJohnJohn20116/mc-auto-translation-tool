@@ -231,7 +231,7 @@ class BuildTargetsTest(unittest.TestCase):
     def test_prepare_release_java_matches_the_toolchain_prefixes(self):
         entries = target_entries(PREPARE_WORKFLOW, with_project=True)
         # 54 是 prepare-release 的 TARGETS_JSON 總筆數（52 個一般目標 + 2 個獨立 Forge 舊版）；
-        # publish-release.yml 沒有手寫 expected 陣列，而是從 downloads/<version>/SHA256SUMS.txt 推導。
+        # publish-release.yml 沒有手寫 expected 陣列，而是從 prepared-release-<version> artifact 的 SHA256SUMS.txt 推導。
         # 抓不到清單就代表形狀變了，不能讓下面的斷言在空集合上通過。
         self.assertEqual(54, len(entries), "prepare-release.yml 的目標清單筆數變了")
         self.assertTrue(

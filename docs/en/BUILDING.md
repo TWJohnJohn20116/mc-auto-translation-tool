@@ -336,25 +336,17 @@ need this argument.
 
 ## Release JAR verification
 
-Below, `<mod_version>` is the current value in `gradle.properties`, and `downloads/` only ever holds
-the directory of the current version.
+Below, `<mod_version>` is the current value in `gradle.properties`. `downloads/` only tracks the current version's `release-assets.txt` manifest; JARs and split parts are no longer committed (#229).
 
-The `./gradlew check` task that every pull request runs does **not** validate release assets: it needs
-`downloads/<mod_version>`, a directory that only exists once a release has been prepared, so hooking
-it back into `check` would lock the version bump to the required check (C2-163). Release assets are
-validated by three tasks: `./gradlew verifyReleaseJars` checks any built JAR (ZIP/metadata/Mixin/
-refmap/version selection), `./gradlew verifyPreparedReleaseAssets` checks the 54 JARs of
-`downloads/<version>` plus the 25 reduced installable ones, and `./gradlew verifyPublishedRelease`
-aggregates both and is invoked explicitly by `prepare-release.yml` and by the `release-assets` job of
-`build.yml` (that job skips the step entirely when `downloads/<mod_version>` is absent).
+The `./gradlew check` task that every pull request runs does **not** validate release assets: it needs the raw JARs and `SHA256SUMS.txt` under `downloads/<mod_version>`, which are supplied only during release preparation by the `prepared-release-<version>` Actions artifact (retained for 30 days). Hooking it back into `check` would lock the version bump to the required check (C2-163). Release assets are validated by three tasks: `./gradlew verifyReleaseJars` checks any built JAR (ZIP/metadata/Mixin/refmap/version selection), `./gradlew verifyPreparedReleaseAssets` checks the 54 JARs under `downloads/<version>` plus the 25 reduced installable ones, and `./gradlew verifyPublishedRelease` aggregates both. It is invoked explicitly by the `release-assets` job of `build.yml` on `workflow_dispatch`: that job downloads the artifact and restores the raw JARs into the runner's `downloads/<mod_version>/` (runner only, never committed) before running the Gradle tasks. `prepare-release.yml` validates its staging directory directly with `scripts/verify_release_jars.py`.
 
 To validate arbitrary build outputs directly, pass them to the standalone verifier:
 
 ```bash
 python3 scripts/verify_release_jars.py path/to/mod.jar
 python3 scripts/verify_release_jars.py \
-  --checksum-file downloads/<mod_version>/SHA256SUMS.txt \
-  --require-complete-checksums downloads/<mod_version>/*.jar
+  --checksum-file build/prepared-release/<mod_version>/SHA256SUMS.txt \
+  --require-complete-checksums build/prepared-release/<mod_version>/*.jar
 ```
 
 It checks ZIP structure, expanded metadata, entrypoints, declared Mixin classes and refmaps, nested
@@ -373,7 +365,7 @@ APIs remain separate. Reproduce and validate the publish set with:
 
 ```bash
 python3 scripts/prepare_release_assets.py \
-  --release-dir downloads/<mod_version> \
+  --release-dir build/prepared-release/<mod_version> \
   --output-dir build/release-assets \
   --version <mod_version>
 python3 scripts/verify_release_jars.py \

@@ -9,25 +9,23 @@ on:
       - "downloads/**"
       - "gradle.properties"
       - "CHANGELOG.md"
-      # 版本號白名單是這支 workflow 的入口（下面 `read-mod-version.sh`）：它的語意被改壞時，
-      # `build.yml` 的 lint 只看得到語法（`bash -n`），要等下一次真正的發布才以 ::error:: 失敗。
-      # 只列這一個檔案，不要整包 scripts/ci/** 進來——那會讓任何 CI 腳本改動都跑一次發布。
-      - "scripts/ci/read-mod-version.sh"
-      - "scripts/prepare_release_assets.py"
-      - "scripts/verify_release_jars.py"
-      # 分片門檻（PART_SIZE）與後綴公式（part_suffix）的唯一實作，而驗證端 import 的是同一份
-      # 常數：改壞它時生產端與驗證端一起漂移、彼此一致，只有已提交的分片會對不上。它決定
-      # downloads/ 的佈局，所以和上面兩支腳本同一個理由要列進來。
-      - "scripts/release_layout.py"
-      # README.md／docs/** 刻意**不**列進來：只改文件或只改下載連結的 push 不會改變任何位元組，
-      # 卻會讓這個 job 重解 48 顆 JAR、重建 fabric-all.jar，再用 --clobber 把 31 顆先刪後傳
-      # （那段視窗裡 Release 的下載連結會 404）。“改了家族名卻漏改其中一份 README”改由
-      # scripts/ci/test_ci_docs.py 在 PR 上比對 downloads/<version>/release-assets.txt，成本是
-      # 幾份文字檔，而且在那個 PR 就紅，不必等合併。
+      # 發布二進位產物不再進版控：prepare-release 只提交 release-assets.txt，push main 時
+      # 才由這支 workflow 從 prepared-release-<version> artifact 取回原始 JAR 並上架。
+      # 只改發布腳本不會改變任何已發布的位元組；需要重建目前版本時用 workflow_dispatch。
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: >-
+          只驗證：允許在非 main 分支執行，下載 prepared-release artifact、組裝並比對，
+          但不建立或修改 GitHub Release。正式發布保持 false。
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
+  # 下載 prepare-release 上傳的 prepared-release-<version> artifact。
+  actions: read
 
 concurrency:
   group: publish-release
@@ -59,70 +57,36 @@ jobs:
       - name: 讀取並驗證發布版本
         id: version
         shell: bash
+        env:
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
           set -euo pipefail
-          # workflow_dispatch 可以在任何分支上觸發，而下面的 --target 就是那個 ref 的 HEAD：
-          # 從一個落後的分支手動觸發會把 v<version> 建立或移動到那個 commit，並把全部資產掛上去、
-          # 再用 --latest 設成最新版。發布只在 main（或明確的 tag）上成立。
-          if [[ "$GITHUB_REF" != "refs/heads/main" && "$GITHUB_REF" != refs/tags/* ]]; then
-            echo "::error::發布只能從 main 或 tag 觸發，目前是 $GITHUB_REF" >&2
+          dry_run="${DRY_RUN:-false}"
+          if [[ "$dry_run" != "true" ]]; then
+            dry_run=false
+          fi
+          # workflow_dispatch 可以在任何分支上觸發，而正式發布的 --target 就是那個 ref 的 HEAD。
+          # 從落後分支手動觸發會把 v<version> 建立或移動到舊 commit，所以正式發布只允許 main／tag。
+          # 唯一例外是明確勾選 dry_run：只驗證，不建立、不修改、不上傳任何 Release 資產。
+          if [[ "$GITHUB_REF" != "refs/heads/main" && "$GITHUB_REF" != refs/tags/* && "$dry_run" != "true" ]]; then
+            echo "::error::發布只能從 main 或 tag 觸發，目前是 $GITHUB_REF（分支驗證請勾選 dry_run）" >&2
             exit 1
           fi
-          # 讀取與字元白名單與 prepare-release.yml 共用同一份（先前 prepare-release 只驗「非空」）。
           version="$(bash scripts/ci/read-mod-version.sh)"
           release_dir="downloads/$version"
-          if [[ ! -d "$release_dir" ]]; then
-            # 升版（只改 gradle.properties 的 mod_version）必然先於 downloads/<version> 產生：
-            # 那個目錄是 prepare-release 建完所有目標之後才寫的。把它當失敗會讓文件記載的發布流程
-            # 第 1 步一合併就讓 main 紅燈，而且唯一的出路是無視分支保護直接推 main。
-            echo "::notice::$release_dir 還不存在（版本已升、資產還沒準備）；跳過發布，不建立任何 tag"
+          manifest="$release_dir/release-assets.txt"
+          if [[ ! -f "$manifest" ]]; then
+            # 升版（只改 gradle.properties 的 mod_version）必然先於 prepare-release 產生清單。
+            # 把它當失敗會讓版本 bump 一合併就讓 main 紅燈。
+            echo "::notice::$manifest 還不存在（版本已升、發布清單還沒準備）；跳過發布，不建立任何 tag"
             {
               echo "### 發布已跳過"
               echo ""
-              echo "\`$release_dir\` 不存在：先執行 \`gh workflow run prepare-release.yml\`，並合併它開的 PR。"
+              echo "\`$manifest\` 不存在：先執行 \`gh workflow run prepare-release.yml\`，並合併它開的 PR。"
             } >> "$GITHUB_STEP_SUMMARY"
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          shopt -s nullglob
-          for first_part in "$release_dir"/*.jar.part-aa; do
-            jar="${first_part%.part-aa}"
-            parts=("$jar".part-*)
-            if [[ -e "$jar" ]]; then
-              echo "Both assembled JAR and split parts are present: $jar" >&2
-              exit 1
-            fi
-            if [[ "${#parts[@]}" -lt 2 ]]; then
-              echo "Incomplete split JAR: $jar" >&2
-              exit 1
-            fi
-            cat "${parts[@]}" > "$jar"
-            rm -f -- "${parts[@]}"
-          done
-          # 預期清單直接從 SHA256SUMS.txt 推導：那份 manifest 是「這個版本有哪些目標 JAR」的權威
-          # 來源。手寫 48 個檔名是第二份真相，而且每個版本都得人工改一次——prepare-release 開的 PR
-          # 只 git add -A downloads，永遠不會動這裡，於是 bump 之後第一次 push 到 main 必定以
-          # 「Missing release target: …1.4…」失敗，訊息還指向完全無關的方向。
-          expected=()
-          while IFS= read -r checksum_line; do
-            [[ -n "${checksum_line// }" ]] || continue
-            expected+=("${checksum_line#*  }")
-          done < "$release_dir/SHA256SUMS.txt"
-          if [[ "${#expected[@]}" -eq 0 ]]; then
-            echo "$release_dir/SHA256SUMS.txt 沒有任何項目" >&2
-            exit 1
-          fi
-          mapfile -t jars < <(find "$release_dir" -maxdepth 1 -type f -name '*.jar' -print | sort)
-          if [[ "${#jars[@]}" -ne "${#expected[@]}" ]]; then
-            echo "Release must contain exactly ${#expected[@]} target JARs (from SHA256SUMS.txt), found ${#jars[@]}" >&2
-            exit 1
-          fi
-          for file in "${expected[@]}"; do
-            if [[ ! -f "$release_dir/$file" ]]; then
-              echo "Missing release target: $release_dir/$file" >&2
-              exit 1
-            fi
-          done
           # 白名單的第二段分隔符是 [_-]，所以 1.5_rc1 也是合法版本；只認 `-` 會把它標成正式版
           # 並搶走 latest（同一支腳本對 1.5-rc1 的處理是正確的，兩者只差一個字元）。
           prerelease=false
@@ -134,28 +98,30 @@ jobs:
             echo "tag=v$version"
             echo "release_dir=$release_dir"
             echo "prerelease=$prerelease"
-            echo "target_count=${#expected[@]}"
+            echo "dry_run=$dry_run"
+            echo "skip=false"
           } >> "$GITHUB_OUTPUT"
 
-      # 下面四個資產步驟原本只看 `skip`（= downloads/<version> 在不在），從來沒看「這次 push 動了
-      # 什麼」：只補寫或修訂 CHANGELOG 區段的 push（發布流程第 3 步）位元組一個都沒變，卻會重解
-      # 48 顆 JAR、重建 fabric-all.jar，再用 `--clobber` 把 31 個資產逐一「先刪後傳」——那段窗口裡
-      # 該檔案的 Release 下載連結是 404，中途 API 失敗還會留下「少數已刪、新的還沒上」的 Release。
-      # 判斷失敗（payload 解析錯、commits 被截斷成 20 筆）一律退回全量行為；workflow_dispatch 一律
-      # 視為有變更，所以手動重建永遠走完整路徑。
-      - name: 判斷這次 push 有沒有改到發布資產
-        id: diff
+      # 發布模式只有兩種：assets＝從 prepared artifact 取回原始 JAR、驗證、縮減後上架；
+      # notes＝只更新既有 Release 說明。二進位產物已不在 git 裡，push 事件不再重新上傳已發布版本：
+      # 新版本第一次合併時 Release 尚不存在 → assets；已存在的 Release（含 #229 之前發布的
+      # 1.4.1-beta4）→ notes。要重建目前版本請 workflow_dispatch（一律走 assets，乾跑則只驗證）。
+      - name: 決定發布模式
+        id: mode
         if: steps.version.outputs.skip != 'true'
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           COMMITS_JSON: ${{ toJSON(github.event.commits) }}
+          TAG: ${{ steps.version.outputs.tag }}
+          DRY_RUN: ${{ steps.version.outputs.dry_run }}
         run: |
           set -euo pipefail
-          assets_changed=true
+          mode=assets
           if [[ "$EVENT_NAME" == "push" ]]; then
             # push 事件的 payload 只保留前 20 筆 commit，截斷時看不到較早的變更，只能保守回 true。
-            assets_changed="$(printf '%s' "${COMMITS_JSON:-null}" | python3 -c '
+            changed="$(printf '%s' "${COMMITS_JSON:-null}" | python3 -c '
           import json, sys
 
           commits = json.load(sys.stdin)
@@ -166,17 +132,23 @@ jobs:
           for commit in commits:
               for key in ("added", "modified", "removed"):
                   paths.update(commit.get(key) or [])
-          # 空集合不是「只改了 CHANGELOG.md」，而是 payload 根本沒帶檔案清單。
-          # squash merge 由服務端合成的 commit 就是這樣：2026-11-14 發布 1.4.1-beta1 時，
-          # 177 個檔案的 squash commit 讓 paths 為空，於是整個發布被跳過、Release 沒建立，
-          # run 卻回報 success。這種情況必須與「解析失敗」一樣保守回 true。
+          # 空集合不是「只改了 CHANGELOG.md」，而是 payload 根本沒帶檔案清單（squash merge）。
+          # 拿不到資訊一律保守當成有變更，再由下面「Release 是否已存在」決定要不要上架。
           print("true" if (not paths) or (paths - {"CHANGELOG.md"}) else "false")
-          ')" || assets_changed=true
+          ')" || changed=true
+            if [[ "$changed" != "true" ]]; then
+              mode=notes
+              echo "::notice::這次 push 只改到 CHANGELOG.md，只更新 Release 說明"
+            elif gh release view "$TAG" >/dev/null 2>&1; then
+              # 已存在的 Release 視為已上架；push 不覆寫它的二進位資產。舊流程發布的 beta4 也走這條，
+              # 所以移除入庫分片的那次合併只會更新說明，不會找不到舊 artifact 而紅燈。
+              mode=notes
+              echo "::notice::$TAG 已存在：push 只更新 Release 說明；要重建資產請 workflow_dispatch"
+            fi
           fi
-          echo "assets_changed=$assets_changed" >> "$GITHUB_OUTPUT"
-          if [[ "$assets_changed" != "true" ]]; then
-            echo "::notice::這次 push 只改到 CHANGELOG.md，跳過資產驗證與重傳，只更新 Release 說明"
-          fi
+          # workflow_dispatch 一律走 assets（重建）；dry_run 在後面的步驟只驗證、不寫入 Release。
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "發布模式：$mode（dry_run=$DRY_RUN）"
 
       # 釋出說明只有一份實作：資產路徑（gh release create/edit）與「只改 notes」路徑都讀這個檔案。
       # 前段的下載導引從 downloads/<version>/release-assets.txt（可安裝 JAR 的權威清單）動態產生，
@@ -267,7 +239,7 @@ jobs:
               ">",
               "> 1. **先確認載入器與遊戲版本**：你的實例用的是 Fabric、Forge 還是 NeoForge？Minecraft 版本號是幾號？（啟動器的版本名稱或模組頁面可看到。）",
               "> 2. **點下方對應的「下載 JAR」連結**，把那一顆 `.jar` 放進遊戲實例的 `mods` 資料夾（更新前先刪掉舊的 `MCAutoTranslationTool-*.jar`）。**不用捲到頁面最底部從一整排檔案裡自己找。**",
-              "> 3. **這些都不用下載**：`Source code (zip / tar.gz)`（原始碼，不是模組）、`SHA256SUMS.txt`（校驗碼）；倉庫 `downloads/` 目錄裡 `.part-aa` 等結尾的檔案是分片暫存檔，**不能放進 `mods`**。",
+              "> 3. **這些都不用下載**：`Source code (zip / tar.gz)`（原始碼，不是模組）與 `SHA256SUMS.txt`（校驗碼）；倉庫 `downloads/` 目錄只放可安裝清單，二進位產物在 GitHub Releases。",
               "",
               f"💡 **找不到版本？** 在本頁按 `Ctrl+F`（Mac：`Cmd+F`）搜尋遊戲版本號（例如 `1.20.1`）。Loader 與 Java 版本需求詳見 [下載與版本選擇說明]({repo_url}#下载与版本选择)。",
               "",
@@ -305,30 +277,59 @@ jobs:
           notes="$RUNNER_TEMP/release-notes.md"
           cat "$RUNNER_TEMP/download-guide.md" "$section" > "$notes"
 
-      - name: 驗證發布 JAR 與 checksum
-        if: steps.version.outputs.skip != 'true' && steps.diff.outputs.assets_changed == 'true'
+      - name: 從 prepared-release artifact 取回原始 JAR
+        if: steps.version.outputs.skip != 'true' && steps.mode.outputs.mode == 'assets'
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
           RELEASE_DIR: ${{ steps.version.outputs.release_dir }}
+          PREP_DIR: ${{ runner.temp }}/prepared-release
+          CURRENT_BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          mapfile -t jars < <(find "$RELEASE_DIR" -maxdepth 1 -type f -name '*.jar' -print | sort)
+          artifact="prepared-release-$VERSION"
+          # 正式重建只接受在 main 上執行的 prepare-release 產物；分支乾跑才額外接受目前分支。
+          branch_args=(--branch main --branch "$CURRENT_BRANCH")
+          run_id="$(python3 scripts/ci/find_prepared_release.py --repo "$GITHUB_REPOSITORY" --name "$artifact" "${branch_args[@]}")"
+          echo "使用 prepare-release run $run_id 的 $artifact"
+          rm -rf "$PREP_DIR"
+          mkdir -p "$PREP_DIR"
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name "$artifact" --dir "$PREP_DIR"
+          find "$PREP_DIR" -maxdepth 1 -type f -printf '%10s  %f\n' | sort -k2
+          # 版控裡的清單是 PR 審查過的權威；artifact 內同一份清單必須逐位元組相同。
+          cmp "$PREP_DIR/release-assets.txt" "$RELEASE_DIR/release-assets.txt"
+          echo "artifact 與 downloads/$VERSION/release-assets.txt 清單一致"
+
+      - name: 驗證發布 JAR 與 checksum
+        if: steps.version.outputs.skip != 'true' && steps.mode.outputs.mode == 'assets'
+        shell: bash
+        env:
+          PREP_DIR: ${{ runner.temp }}/prepared-release
+        run: |
+          set -euo pipefail
+          mapfile -t jars < <(find "$PREP_DIR" -maxdepth 1 -type f -name '*.jar' -print | sort)
+          if [[ "${#jars[@]}" -eq 0 ]]; then
+            echo "::error::$PREP_DIR 沒有任何原始 JAR；prepared-release artifact 不完整" >&2
+            exit 1
+          fi
           python3 scripts/verify_release_jars.py \
-            --checksum-file "$RELEASE_DIR/SHA256SUMS.txt" \
+            --checksum-file "$PREP_DIR/SHA256SUMS.txt" \
             --require-complete-checksums \
             "${jars[@]}"
 
       - name: 產生並驗證可直接安裝的 JAR
-        if: steps.version.outputs.skip != 'true' && steps.diff.outputs.assets_changed == 'true'
+        if: steps.version.outputs.skip != 'true' && steps.mode.outputs.mode == 'assets'
         shell: bash
         env:
+          PREP_DIR: ${{ runner.temp }}/prepared-release
           RELEASE_DIR: ${{ steps.version.outputs.release_dir }}
           VERSION: ${{ steps.version.outputs.version }}
           ASSET_DIR: ${{ runner.temp }}/release-assets
         run: |
           set -euo pipefail
           python3 scripts/prepare_release_assets.py \
-            --release-dir "$RELEASE_DIR" \
+            --release-dir "$PREP_DIR" \
             --output-dir "$ASSET_DIR" \
             --version "$VERSION"
           mapfile -t jars < <(find "$ASSET_DIR" -maxdepth 1 -type f -name '*.jar' -print | sort)
@@ -336,9 +337,12 @@ jobs:
             --checksum-file "$ASSET_DIR/SHA256SUMS.txt" \
             --require-complete-checksums \
             "${jars[@]}"
+          # 真正從原始 JAR 推導出的可安裝清單必須等於 PR 合併的清單。
+          cmp "$ASSET_DIR/release-assets.txt" "$RELEASE_DIR/release-assets.txt"
+          echo "實際組裝出的可安裝清單與版控清單一致"
 
       - name: 比對四份 README 的檔名與真實可安裝資產
-        if: steps.version.outputs.skip != 'true' && steps.diff.outputs.assets_changed == 'true'
+        if: steps.version.outputs.skip != 'true' && steps.mode.outputs.mode == 'assets'
         shell: bash
         env:
           ASSET_DIR: ${{ runner.temp }}/release-assets
@@ -372,7 +376,7 @@ jobs:
           echo "四份 README 的 $(grep -c . "$RUNNER_TEMP/asset-names.txt") 個檔名與可安裝資產一致"
 
       - name: 建立或更新 GitHub Release
-        if: steps.version.outputs.skip != 'true' && steps.diff.outputs.assets_changed == 'true'
+        if: steps.version.outputs.skip != 'true' && steps.mode.outputs.mode == 'assets' && steps.version.outputs.dry_run != 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -444,10 +448,15 @@ jobs:
             gh release edit "$TAG" --latest
           fi
 
-      # 只改 CHANGELOG.md 的 push 唯一需要做的事：把說明寫回既有 Release。上面四步全部略過，
-      # 因為那批資產的位元組一個都沒變（見「判斷這次 push 有沒有改到發布資產」）。
+      - name: 乾跑完成（不寫入 Release）
+        if: steps.version.outputs.skip != 'true' && steps.mode.outputs.mode == 'assets' && steps.version.outputs.dry_run == 'true'
+        run: |
+          echo "::notice::dry_run=true：已下載 prepared-release artifact、完成原始 JAR 與可安裝 JAR 驗證及清單比對；未建立、修改或上傳任何 GitHub Release 資產。"
+
+      # notes 模式：只改 CHANGELOG.md 的 push，或 Release 已存在時的 push。把說明寫回既有 Release，
+      # 不下載、不重建、不覆寫二進位資產（見「決定發布模式」）。
       - name: 只更新 Release 說明
-        if: steps.version.outputs.skip != 'true' && steps.diff.outputs.assets_changed != 'true'
+        if: steps.version.outputs.skip != 'true' && steps.mode.outputs.mode == 'notes'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
