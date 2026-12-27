@@ -10,6 +10,7 @@
 | --- | --- |
 | 修改 CI、workflow、建置目標、分支保護、驗證流程、推送與產物下載 | [`docs/agent/CI.md`](docs/agent/CI.md) |
 | 發版、prepare-release、publish-release、CHANGELOG 版本區段、downloads 與 Release | [`docs/agent/RELEASE.md`](docs/agent/RELEASE.md) |
+| `CHANGELOG.md`、三語版本日誌、GitHub Release 說明的寫法 | [`docs/agent/CHANGELOG.md`](docs/agent/CHANGELOG.md) |
 | 平台共用層、Fabric／Forge／NeoForge、translator-core、設定、測試、JAR 回歸比對 | [`docs/agent/CONVENTIONS.md`](docs/agent/CONVENTIONS.md) |
 
 碰到上述工作先讀指定細則；不要憑印象套用舊流程。
@@ -94,6 +95,7 @@
 
 - 文件為三語：`docs/Zh-cn`（主）、`docs/Zh-tw`、`docs/en`；改一份時要考慮同步其餘兩份。
 - **`CHANGELOG.md` 待發布區塊**：日常功能、修復、重構、CI／文件等值得記錄的變更，完成時要寫進 `CHANGELOG.md` 最上方（最新已發布版本之前）的 `## 待發布` 區塊；沒有這個區塊就新增，不要直接改已發布版本的區段。真正發版時才把待發布條目整理成 `## <mod_version> - <日期>` 區段並依發布流程更新版本號。
+- **版本日誌三語**：每個發布版本都要有 `docs/releases/source/<mod_version>.md`，簡中、繁中、英文內容必須對齊，並用 `scripts/ci/release_notes.py --write` 產生三份獨立語言文件一起提交；寫法見 [`docs/agent/CHANGELOG.md`](docs/agent/CHANGELOG.md)。
 - 不要提交 `build/` 產物或 `hs_err_pid*.log`；也不要為了方便而修改 `.gitignore` 讓產物進版控。
 - 回報時附上對應的 GitHub Actions run 連結。尚未推送、尚未經 CI 驗證的變更，必須明確說明
   「尚未經 CI 驗證」，不得描述成「已通過」。

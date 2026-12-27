@@ -31,6 +31,7 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
 
    **注意：GitHub Actions 目前無權建立 PR**（2026-11-14 實測）。倉庫的 `can_approve_pull_request_reviews` 是 `false`，`GITHUB_TOKEN` 走到 `gh pr create` 會被 GraphQL 拒絕。此時 54 個目標其實都已建置成功、artifact 已上傳、分支也已推上去，只有 PR 沒開成；不要因此重跑（重跑要再等 10～20 分鐘且會換 artifact）。補救：用有權限的帳號 `gh pr create --base main --head release/prepare-<version>-<run_id>`，再 `gh workflow run build.yml --ref release/prepare-<version>-<run_id>`。要恢復自動開 PR，把 `can_approve_pull_request_reviews` 改成 `true`。
 3. 在 `CHANGELOG.md` 加上 `## <mod_version> - <日期>` 區段（可放在 prepare-release 的 PR 裡一起合併）；`publish-release` 會把它當成 release notes，缺少會失敗。
+   - 同時寫好 `docs/releases/source/<mod_version>.md` 的三語版本日誌，等 `release-assets.txt` 進到 PR 分支後執行 `release_notes.py --write`，把產生的三份語言文件一起提交。缺少、過期或三語不對齊都會失敗。寫法、欄位與橫幅見 [`CHANGELOG.md`](CHANGELOG.md)。
 4. 合併到 `main`。`publish-release.yml` 只在這些路徑變動時觸發：`.github/workflows/publish-release.yml`、`downloads/**`、`gradle.properties`、`CHANGELOG.md`。只改發布腳本不再觸發重傳；需要重建目前版本時用 `workflow_dispatch`。
    - `downloads/<mod_version>/release-assets.txt` 不存在（版本剛 bump、還沒準備）→ 印 notice 並跳過，不建立 tag。
    - push 只改 `CHANGELOG.md` → 只更新既有 Release 說明。
