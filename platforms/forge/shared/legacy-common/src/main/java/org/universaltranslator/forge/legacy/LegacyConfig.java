@@ -25,8 +25,11 @@ final class LegacyConfig {
 
     private final ConfigSnapshot snapshot;
 
+
+
     private LegacyConfig(ConfigSnapshot snapshot) {
         this.snapshot = snapshot;
+
     }
 
     private LegacyConfig(Properties properties, Path configFile, Path ignoredCacheFile,
@@ -135,7 +138,7 @@ final class LegacyConfig {
         return wrap(snapshot.withDebugLog(debugEnabled));
     }
 
-    Path configFile() { return snapshot.configFile; }
+    final Path configFile;
 
     void save() throws IOException { snapshot.save(); }
 
@@ -150,49 +153,6 @@ final class LegacyConfig {
     boolean allows(org.universaltranslator.core.TextKind kind) { return snapshot.allows(kind); }
     org.universaltranslator.core.TranslationProvider createProvider() { return snapshot.createProvider(); }
 
-    // Fields used directly by platform callers.
-    final boolean enabled = snapshot.enabled;
-    final boolean translateChat = snapshot.translateChat;
-    final boolean translateOther = snapshot.translateOther;
-    final boolean translateVanilla = snapshot.translateVanilla;
-    final boolean translateOutgoing = snapshot.translateOutgoing;
-    final boolean streamOutgoing = snapshot.streamOutgoing;
-    final boolean translatePlayerNames = snapshot.translatePlayerNames;
-    final boolean animatedUi = snapshot.animatedUi;
-    final boolean hudIndicator = snapshot.hudIndicator;
-    final org.universaltranslator.core.HudIndicatorCorner hudIndicatorCorner = snapshot.hudIndicatorCorner;
-    final int hudIndicatorSize = snapshot.hudIndicatorSize;
-    final int hudIndicatorMargin = snapshot.hudIndicatorMargin;
-    final org.universaltranslator.core.HudIndicatorColor hudIndicatorColor = snapshot.hudIndicatorColor;
-    final org.universaltranslator.core.HudIndicatorContent hudIndicatorContent = snapshot.hudIndicatorContent;
-    final org.universaltranslator.core.HudIndicatorVisibility hudIndicatorVisibility = snapshot.hudIndicatorVisibility;
-    final int hudIndicatorOffsetX = snapshot.hudIndicatorOffsetX;
-    final int hudIndicatorOffsetY = snapshot.hudIndicatorOffsetY;
-    final String blockedKeywords = snapshot.blockedKeywords;
-    final org.universaltranslator.core.TranslationKindPolicy disabledKinds = snapshot.disabledKinds;
-    final String targetLanguage = snapshot.targetLanguage;
-    final String outgoingTargetLanguage = snapshot.outgoingTargetLanguage;
-    final TranslationDisplayMode displayMode = snapshot.displayMode;
-    final boolean translateEnglishOnly = snapshot.translateEnglishOnly;
-    final TranslationTextColor translatedTextColor = snapshot.translatedTextColor;
-    final String provider = snapshot.provider;
-    final String endpoint = snapshot.endpoint;
-    final String apiKey = snapshot.apiKey;
-    final String tencentSecretId = snapshot.tencentSecretId;
-    final String tencentSecretKey = snapshot.tencentSecretKey;
-    final String tencentModel = snapshot.tencentModel;
-    final String llmEndpoint = snapshot.llmEndpoint;
-    final String llmApiKey = snapshot.llmApiKey;
-    final String llmModel = snapshot.llmModel;
-    final boolean offlineAutoDownload = snapshot.offlineAutoDownload;
-    final OfflineModel offlineModel = snapshot.offlineModel;
-    final boolean apiFallback = snapshot.apiFallback;
-    final String apiFallbackProvider = snapshot.apiFallbackProvider;
-    final String settingsKey = snapshot.settingsKey;
-    final String toggleKey = snapshot.toggleKey;
-    final File offlineDirectory = snapshot.offlineDirectory == null ? null : snapshot.offlineDirectory.toFile();
-    final boolean diskCache = snapshot.diskCache;
-    final File cacheFile = snapshot.cacheFile == null ? null : snapshot.cacheFile.toFile();
 
     HudIndicatorSettings hudIndicatorSettings() { return snapshot.hudIndicatorSettings(); }
 }

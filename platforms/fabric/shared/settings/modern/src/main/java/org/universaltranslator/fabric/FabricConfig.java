@@ -25,8 +25,93 @@ final class FabricConfig {
 
     private final ConfigSnapshot snapshot;
 
+    final boolean enabled;
+    final boolean translateChat;
+    final boolean translateOther;
+    final boolean translateVanilla;
+    final boolean translateOutgoing;
+    final boolean streamOutgoing;
+    final boolean translatePlayerNames;
+    final boolean animatedUi;
+    final boolean hudIndicator;
+    final org.universaltranslator.core.HudIndicatorCorner hudIndicatorCorner;
+    final int hudIndicatorSize;
+    final int hudIndicatorMargin;
+    final org.universaltranslator.core.HudIndicatorColor hudIndicatorColor;
+    final org.universaltranslator.core.HudIndicatorContent hudIndicatorContent;
+    final org.universaltranslator.core.HudIndicatorVisibility hudIndicatorVisibility;
+    final int hudIndicatorOffsetX;
+    final int hudIndicatorOffsetY;
+    final String blockedKeywords;
+    final org.universaltranslator.core.TranslationKindPolicy disabledKinds;
+    final String targetLanguage;
+    final String outgoingTargetLanguage;
+    final TranslationDisplayMode displayMode;
+    final boolean translateEnglishOnly;
+    final TranslationTextColor translatedTextColor;
+    final String provider;
+    final String endpoint;
+    final String apiKey;
+    final String tencentSecretId;
+    final String tencentSecretKey;
+    final String tencentModel;
+    final String llmEndpoint;
+    final String llmApiKey;
+    final String llmModel;
+    final boolean offlineAutoDownload;
+    final OfflineModel offlineModel;
+    final boolean apiFallback;
+    final String apiFallbackProvider;
+    final String settingsKey;
+    final String toggleKey;
+    final Path offlineDirectory;
+    final boolean diskCache;
+    final Path cacheFile;
+
     private FabricConfig(ConfigSnapshot snapshot) {
         this.snapshot = snapshot;
+        this.enabled = snapshot.enabled;
+        this.translateChat = snapshot.translateChat;
+        this.translateOther = snapshot.translateOther;
+        this.translateVanilla = snapshot.translateVanilla;
+        this.translateOutgoing = snapshot.translateOutgoing;
+        this.streamOutgoing = snapshot.streamOutgoing;
+        this.translatePlayerNames = snapshot.translatePlayerNames;
+        this.animatedUi = snapshot.animatedUi;
+        this.hudIndicator = snapshot.hudIndicator;
+        this.hudIndicatorCorner = snapshot.hudIndicatorCorner;
+        this.hudIndicatorSize = snapshot.hudIndicatorSize;
+        this.hudIndicatorMargin = snapshot.hudIndicatorMargin;
+        this.hudIndicatorColor = snapshot.hudIndicatorColor;
+        this.hudIndicatorContent = snapshot.hudIndicatorContent;
+        this.hudIndicatorVisibility = snapshot.hudIndicatorVisibility;
+        this.hudIndicatorOffsetX = snapshot.hudIndicatorOffsetX;
+        this.hudIndicatorOffsetY = snapshot.hudIndicatorOffsetY;
+        this.blockedKeywords = snapshot.blockedKeywords;
+        this.disabledKinds = snapshot.disabledKinds;
+        this.targetLanguage = snapshot.targetLanguage;
+        this.outgoingTargetLanguage = snapshot.outgoingTargetLanguage;
+        this.displayMode = snapshot.displayMode;
+        this.translateEnglishOnly = snapshot.translateEnglishOnly;
+        this.translatedTextColor = snapshot.translatedTextColor;
+        this.provider = snapshot.provider;
+        this.endpoint = snapshot.endpoint;
+        this.apiKey = snapshot.apiKey;
+        this.tencentSecretId = snapshot.tencentSecretId;
+        this.tencentSecretKey = snapshot.tencentSecretKey;
+        this.tencentModel = snapshot.tencentModel;
+        this.llmEndpoint = snapshot.llmEndpoint;
+        this.llmApiKey = snapshot.llmApiKey;
+        this.llmModel = snapshot.llmModel;
+        this.offlineAutoDownload = snapshot.offlineAutoDownload;
+        this.offlineModel = snapshot.offlineModel;
+        this.apiFallback = snapshot.apiFallback;
+        this.apiFallbackProvider = snapshot.apiFallbackProvider;
+        this.settingsKey = snapshot.settingsKey;
+        this.toggleKey = snapshot.toggleKey;
+        this.offlineDirectory = snapshot.offlineDirectory;
+        this.diskCache = snapshot.diskCache;
+        this.cacheFile = snapshot.cacheFile;
     }
 
     private FabricConfig(Properties properties, Path configFile, Path cacheFile,
@@ -147,7 +232,7 @@ final class FabricConfig {
         return wrap(snapshot.withDebugLog(debugEnabled));
     }
 
-    Path configFile() { return snapshot.configFile; }
+    final Path configFile;
 
     void save() throws IOException { snapshot.save(); }
 
@@ -162,49 +247,6 @@ final class FabricConfig {
     boolean allows(org.universaltranslator.core.TextKind kind) { return snapshot.allows(kind); }
     org.universaltranslator.core.TranslationProvider createProvider() { return snapshot.createProvider(); }
 
-    // Fields used directly by platform callers.
-    final boolean enabled = snapshot.enabled;
-    final boolean translateChat = snapshot.translateChat;
-    final boolean translateOther = snapshot.translateOther;
-    final boolean translateVanilla = snapshot.translateVanilla;
-    final boolean translateOutgoing = snapshot.translateOutgoing;
-    final boolean streamOutgoing = snapshot.streamOutgoing;
-    final boolean translatePlayerNames = snapshot.translatePlayerNames;
-    final boolean animatedUi = snapshot.animatedUi;
-    final boolean hudIndicator = snapshot.hudIndicator;
-    final org.universaltranslator.core.HudIndicatorCorner hudIndicatorCorner = snapshot.hudIndicatorCorner;
-    final int hudIndicatorSize = snapshot.hudIndicatorSize;
-    final int hudIndicatorMargin = snapshot.hudIndicatorMargin;
-    final org.universaltranslator.core.HudIndicatorColor hudIndicatorColor = snapshot.hudIndicatorColor;
-    final org.universaltranslator.core.HudIndicatorContent hudIndicatorContent = snapshot.hudIndicatorContent;
-    final org.universaltranslator.core.HudIndicatorVisibility hudIndicatorVisibility = snapshot.hudIndicatorVisibility;
-    final int hudIndicatorOffsetX = snapshot.hudIndicatorOffsetX;
-    final int hudIndicatorOffsetY = snapshot.hudIndicatorOffsetY;
-    final String blockedKeywords = snapshot.blockedKeywords;
-    final org.universaltranslator.core.TranslationKindPolicy disabledKinds = snapshot.disabledKinds;
-    final String targetLanguage = snapshot.targetLanguage;
-    final String outgoingTargetLanguage = snapshot.outgoingTargetLanguage;
-    final TranslationDisplayMode displayMode = snapshot.displayMode;
-    final boolean translateEnglishOnly = snapshot.translateEnglishOnly;
-    final TranslationTextColor translatedTextColor = snapshot.translatedTextColor;
-    final String provider = snapshot.provider;
-    final String endpoint = snapshot.endpoint;
-    final String apiKey = snapshot.apiKey;
-    final String tencentSecretId = snapshot.tencentSecretId;
-    final String tencentSecretKey = snapshot.tencentSecretKey;
-    final String tencentModel = snapshot.tencentModel;
-    final String llmEndpoint = snapshot.llmEndpoint;
-    final String llmApiKey = snapshot.llmApiKey;
-    final String llmModel = snapshot.llmModel;
-    final boolean offlineAutoDownload = snapshot.offlineAutoDownload;
-    final OfflineModel offlineModel = snapshot.offlineModel;
-    final boolean apiFallback = snapshot.apiFallback;
-    final String apiFallbackProvider = snapshot.apiFallbackProvider;
-    final String settingsKey = snapshot.settingsKey;
-    final String toggleKey = snapshot.toggleKey;
-    final Path offlineDirectory = snapshot.offlineDirectory;
-    final boolean diskCache = snapshot.diskCache;
-    final Path cacheFile = snapshot.cacheFile;
 
     HudIndicatorSettings hudIndicatorSettings() { return snapshot.hudIndicatorSettings(); }
 }
