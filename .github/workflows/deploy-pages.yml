@@ -57,24 +57,17 @@ jobs:
           pnpm test
 
       - name: 對齊 Pages 靜態資產路徑
-        # vinext 把 HTML 與 public/／_next/static 都寫在 <basePath>/ 子目錄下，
-        # 但 HTML 裡的 href/src 卻是 /<basePath>/...；GitHub Pages 會依實體目錄
-        # 提供檔案，所以在這裡補上 index.html 並把路徑改指向實際子目錄。
+        # vinext 在 basePath 下把 _next/static 與 public/ 寫進 <basePath>/ 子目錄，
+        # 但 HTML 與執行期 dynamic import 都要求 /<basePath>/...；GitHub Pages 以
+        # dist/client 為專案頁根，因此把子目錄內容再鋪一份到根，並補 index.html。
         working-directory: website/dist/client
         run: |
           cp mc-auto-translation-tool.html index.html
-          python3 - <<'PY'
-          from pathlib import Path
-          base = "mc-auto-translation-tool"
-          for html in Path(".").glob("*.html"):
-              text = html.read_text(encoding="utf-8")
-              text = text.replace('"/' + base + '/', '"/' + base + '/' + base + '/')
-              text = text.replace('https://twjohnjohn20116.github.io/' + base + '/',
-                                  'https://twjohnjohn20116.github.io/' + base + '/' + base + '/')
-              html.write_text(text, encoding="utf-8")
-          PY
+          cp -R mc-auto-translation-tool/. .
           test -s index.html
-          test -s mc-auto-translation-tool/favicon.svg
+          test -s _next/static/css
+          test -s favicon.svg
+          test -s og-card.png
 
       - name: 封裝靜態產物
         uses: actions/upload-pages-artifact@v4

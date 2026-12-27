@@ -70,9 +70,9 @@ NeoForge 建置目标与版本目录的交叉比对），`CHANGELOG.md` 的第�
    与 `assetPrefix: basePath`，`vinext build` 把首页与 `public/` 输出到 `website/dist/client/`，
    首页文件为 `dist/client/mc-auto-translation-tool.html`，`public/` 与 `_next/static` 也落在
    `dist/client/mc-auto-translation-tool/`；部署 workflow 会补一份
-   `dist/client/index.html`（Pages 只认 `index.html` 作为目录首页），并把 HTML 里的
-   `/mc-auto-translation-tool/...` 资产路径改成 `/mc-auto-translation-tool/mc-auto-translation-tool/...`，
-   指向 Pages 实际提供的目录。
+   `dist/client/index.html`（Pages 只认 `index.html` 作为目录首页），并把子目录内容再铺一份
+   到 `dist/client/` 根，让 HTML 与 JS 执行期动态 import 的 `/mc-auto-translation-tool/...`
+   路径都能在 Pages 上命中。
 3. **自动部署**：`.github/workflows/deploy-pages.yml` 在 push `main` 且 `website/` 或该 workflow
    有变动时（也可手动 `workflow_dispatch`）用官方 `actions/configure-pages`、
    `actions/upload-pages-artifact`、`actions/deploy-pages` 部署 `website/dist/client`；
