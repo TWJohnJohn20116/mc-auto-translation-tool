@@ -2,7 +2,6 @@ package org.universaltranslator.forge;
 
 import org.universaltranslator.core.ConfigSnapshot;
 import org.universaltranslator.core.ConfigStore;
-import org.universaltranslator.core.DebugLog;
 import org.universaltranslator.core.HudIndicatorSettings;
 import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.SettingsDraft;
@@ -15,26 +14,101 @@ import java.nio.file.Path;
 import java.util.Properties;
 import java.util.Set;
 
-/**
- * Forge configuration: the shared snapshot plus the live/rescue ladder used by settings entry points.
- */
+/** Thin platform wiring around the shared {@link ConfigSnapshot} and {@link ConfigStore}. */
 final class ForgeConfig {
     private static final ConfigStore STORE = new ConfigStore(
             ConfigStore.Quarantine.MILLIS, ConfigStore.BoundedIntPolicy.FALLBACK, true);
-    private static volatile ForgeConfig lastLoaded;
 
     private final ConfigSnapshot snapshot;
-
+    final boolean enabled;
+    final boolean translateChat;
+    final boolean translateOther;
+    final boolean translateVanilla;
+    final boolean translateOutgoing;
+    final boolean streamOutgoing;
+    final boolean translatePlayerNames;
+    final boolean animatedUi;
+    final boolean hudIndicator;
+    final org.universaltranslator.core.HudIndicatorCorner hudIndicatorCorner;
+    final int hudIndicatorSize;
+    final int hudIndicatorMargin;
+    final org.universaltranslator.core.HudIndicatorColor hudIndicatorColor;
+    final org.universaltranslator.core.HudIndicatorContent hudIndicatorContent;
+    final org.universaltranslator.core.HudIndicatorVisibility hudIndicatorVisibility;
+    final int hudIndicatorOffsetX;
+    final int hudIndicatorOffsetY;
+    final String blockedKeywords;
+    final org.universaltranslator.core.TranslationKindPolicy disabledKinds;
+    final String targetLanguage;
+    final String outgoingTargetLanguage;
+    final TranslationDisplayMode displayMode;
+    final boolean translateEnglishOnly;
+    final TranslationTextColor translatedTextColor;
+    final String provider;
+    final String endpoint;
+    final String apiKey;
+    final String tencentSecretId;
+    final String tencentSecretKey;
+    final String tencentModel;
+    final String llmEndpoint;
+    final String llmApiKey;
+    final String llmModel;
+    final boolean offlineAutoDownload;
+    final OfflineModel offlineModel;
+    final boolean apiFallback;
+    final String apiFallbackProvider;
+    final String settingsKey;
+    final String toggleKey;
+    final Path offlineDirectory;
+    final boolean diskCache;
+    final Path cacheFile;
+    private static volatile ForgeConfig lastLoaded;
 
 
     private ForgeConfig(ConfigSnapshot snapshot) {
         this.snapshot = snapshot;
-
-    }
-
-    private ForgeConfig(Properties properties, Path configFile, Path cacheFile,
-            Set<String> ownedPromptKeys) {
-        this(ConfigSnapshot.of(properties, configFile, cacheFile, ownedPromptKeys, STORE));
+        this.enabled = snapshot.enabled;
+        this.translateChat = snapshot.translateChat;
+        this.translateOther = snapshot.translateOther;
+        this.translateVanilla = snapshot.translateVanilla;
+        this.translateOutgoing = snapshot.translateOutgoing;
+        this.streamOutgoing = snapshot.streamOutgoing;
+        this.translatePlayerNames = snapshot.translatePlayerNames;
+        this.animatedUi = snapshot.animatedUi;
+        this.hudIndicator = snapshot.hudIndicator;
+        this.hudIndicatorCorner = snapshot.hudIndicatorCorner;
+        this.hudIndicatorSize = snapshot.hudIndicatorSize;
+        this.hudIndicatorMargin = snapshot.hudIndicatorMargin;
+        this.hudIndicatorColor = snapshot.hudIndicatorColor;
+        this.hudIndicatorContent = snapshot.hudIndicatorContent;
+        this.hudIndicatorVisibility = snapshot.hudIndicatorVisibility;
+        this.hudIndicatorOffsetX = snapshot.hudIndicatorOffsetX;
+        this.hudIndicatorOffsetY = snapshot.hudIndicatorOffsetY;
+        this.blockedKeywords = snapshot.blockedKeywords;
+        this.disabledKinds = snapshot.disabledKinds;
+        this.targetLanguage = snapshot.targetLanguage;
+        this.outgoingTargetLanguage = snapshot.outgoingTargetLanguage;
+        this.displayMode = snapshot.displayMode;
+        this.translateEnglishOnly = snapshot.translateEnglishOnly;
+        this.translatedTextColor = snapshot.translatedTextColor;
+        this.provider = snapshot.provider;
+        this.endpoint = snapshot.endpoint;
+        this.apiKey = snapshot.apiKey;
+        this.tencentSecretId = snapshot.tencentSecretId;
+        this.tencentSecretKey = snapshot.tencentSecretKey;
+        this.tencentModel = snapshot.tencentModel;
+        this.llmEndpoint = snapshot.llmEndpoint;
+        this.llmApiKey = snapshot.llmApiKey;
+        this.llmModel = snapshot.llmModel;
+        this.offlineAutoDownload = snapshot.offlineAutoDownload;
+        this.offlineModel = snapshot.offlineModel;
+        this.apiFallback = snapshot.apiFallback;
+        this.apiFallbackProvider = snapshot.apiFallbackProvider;
+        this.settingsKey = snapshot.settingsKey;
+        this.toggleKey = snapshot.toggleKey;
+        this.offlineDirectory = snapshot.offlineDirectory;
+        this.diskCache = snapshot.diskCache;
+        this.cacheFile = snapshot.cacheFile;
     }
 
     static ForgeConfig load(Path configDirectory) throws IOException {
@@ -109,6 +183,43 @@ final class ForgeConfig {
                 offlineModel, apiFallback, diskCache, animatedUi, hudIndicator));
     }
 
+    ForgeConfig withAllSettings(
+            boolean enabled,
+            boolean translateChat,
+            boolean translateOther,
+            boolean translateVanilla,
+            boolean translateOutgoing,
+            boolean translatePlayerNames,
+            String blockedKeywords,
+            String disabledKinds,
+            String targetLanguage,
+            String outgoingTargetLanguage,
+            TranslationDisplayMode displayMode,
+            boolean translateEnglishOnly,
+            TranslationTextColor translatedTextColor,
+            String provider,
+            String endpoint,
+            String llmEndpoint,
+            String llmApiKey,
+            String llmModel,
+            boolean offlineAutoDownload,
+            OfflineModel offlineModel,
+            boolean apiFallback,
+            boolean diskCache,
+            boolean animatedUi,
+            HudIndicatorSettings hudIndicator,
+            TranslationQuality quality,
+            String customSystemPrompt,
+            int workers,
+            int batchSize) {
+        return wrap(snapshot.withAllSettings(enabled, translateChat, translateOther, translateVanilla,
+                translateOutgoing, translatePlayerNames, blockedKeywords, disabledKinds, targetLanguage,
+                outgoingTargetLanguage, displayMode, translateEnglishOnly, translatedTextColor,
+                provider, endpoint, llmEndpoint, llmApiKey, llmModel, offlineAutoDownload,
+                offlineModel, apiFallback, diskCache, animatedUi, hudIndicator,
+                quality, customSystemPrompt, workers, batchSize));
+    }
+
     SettingsDraft toDraft() { return snapshot.toDraft(); }
 
     ForgeConfig withDraft(SettingsDraft draft) { return wrap(snapshot.withDraft(draft)); }
@@ -140,7 +251,7 @@ final class ForgeConfig {
         return wrap(snapshot.withDebugLog(debugEnabled));
     }
 
-    final Path configFile;
+    Path configFile() { return snapshot.configFile; }
 
     void save() throws IOException { snapshot.save(); }
 
@@ -154,7 +265,6 @@ final class ForgeConfig {
     String editorApiVersion(String selectedProvider) { return snapshot.editorApiVersion(selectedProvider); }
     boolean allows(org.universaltranslator.core.TextKind kind) { return snapshot.allows(kind); }
     org.universaltranslator.core.TranslationProvider createProvider() { return snapshot.createProvider(); }
-
-
     HudIndicatorSettings hudIndicatorSettings() { return snapshot.hudIndicatorSettings(); }
+
 }

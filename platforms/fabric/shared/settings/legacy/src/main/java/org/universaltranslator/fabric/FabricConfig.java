@@ -3,31 +3,24 @@ package org.universaltranslator.fabric;
 import org.universaltranslator.core.ConfigSnapshot;
 import org.universaltranslator.core.ConfigStore;
 import org.universaltranslator.core.HudIndicatorSettings;
-import org.universaltranslator.core.HotkeyKeys;
 import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.SettingsDraft;
 import org.universaltranslator.core.TranslationDisplayMode;
 import org.universaltranslator.core.TranslationQuality;
 import org.universaltranslator.core.TranslationTextColor;
-import org.universaltranslator.core.provider.OnlineProviderConfig;
+import org.universaltranslator.core.HotkeyKeys;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Properties;
+import java.util.Set;
 
-/**
- * Fabric 1.0-1.13.2 configuration: the shared snapshot plus the legacy hotkey seam.
- *
- * <p>These versions have no key-binding API, so {@code settings-key} and {@code toggle-key} live in
- * the properties file and are published to {@link HotkeyKeys} once per {@link #load(Path)}. Out-of-range
- * HUD integers are clamped rather than discarded, preserving the historical behavior of this tree.
- */
+/** Thin platform wiring around the shared {@link ConfigSnapshot} and {@link ConfigStore}. */
 final class FabricConfig {
     private static final ConfigStore STORE = new ConfigStore(
             ConfigStore.Quarantine.TIMESTAMPED, ConfigStore.BoundedIntPolicy.CLAMP, false);
 
     private final ConfigSnapshot snapshot;
-
     final boolean enabled;
     final boolean translateChat;
     final boolean translateOther;
@@ -70,6 +63,7 @@ final class FabricConfig {
     final Path offlineDirectory;
     final boolean diskCache;
     final Path cacheFile;
+
 
     private FabricConfig(ConfigSnapshot snapshot) {
         this.snapshot = snapshot;
@@ -115,11 +109,6 @@ final class FabricConfig {
         this.offlineDirectory = snapshot.offlineDirectory;
         this.diskCache = snapshot.diskCache;
         this.cacheFile = snapshot.cacheFile;
-    }
-
-    private FabricConfig(Properties properties, Path configFile, Path cacheFile,
-            java.util.Set<String> ownedPromptKeys) {
-        this(ConfigSnapshot.of(properties, configFile, cacheFile, ownedPromptKeys, STORE));
     }
 
     static FabricConfig load(Path configDirectory) throws IOException {
@@ -240,7 +229,7 @@ final class FabricConfig {
         return wrap(snapshot.withDebugLog(debugEnabled));
     }
 
-    final Path configFile;
+    Path configFile() { return snapshot.configFile; }
 
     void save() throws IOException { snapshot.save(); }
 
@@ -254,7 +243,6 @@ final class FabricConfig {
     String editorApiVersion(String selectedProvider) { return snapshot.editorApiVersion(selectedProvider); }
     boolean allows(org.universaltranslator.core.TextKind kind) { return snapshot.allows(kind); }
     org.universaltranslator.core.TranslationProvider createProvider() { return snapshot.createProvider(); }
-
-
     HudIndicatorSettings hudIndicatorSettings() { return snapshot.hudIndicatorSettings(); }
+
 }
