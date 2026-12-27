@@ -68,8 +68,11 @@ NeoForge 建置目标与版本目录的交叉比对），`CHANGELOG.md` 的第�
    GitHub Actions（只需人工操作一次）。
 2. **静态导出**：`next.config.ts` 设定 `output: "export"`、`basePath: "/mc-auto-translation-tool"`
    与 `assetPrefix: basePath`，`vinext build` 把首页与 `public/` 输出到 `website/dist/client/`，
-   首页文件为 `dist/client/mc-auto-translation-tool.html`，部署 workflow 会再复制一份为
-   `dist/client/index.html`（GitHub Pages 只认 `index.html` 作为目录首页）。
+   首页文件为 `dist/client/mc-auto-translation-tool.html`，`public/` 与 `_next/static` 也落在
+   `dist/client/mc-auto-translation-tool/`；部署 workflow 会补一份
+   `dist/client/index.html`（Pages 只认 `index.html` 作为目录首页），并把 HTML 里的
+   `/mc-auto-translation-tool/...` 资产路径改成 `/mc-auto-translation-tool/mc-auto-translation-tool/...`，
+   指向 Pages 实际提供的目录。
 3. **自动部署**：`.github/workflows/deploy-pages.yml` 在 push `main` 且 `website/` 或该 workflow
    有变动时（也可手动 `workflow_dispatch`）用官方 `actions/configure-pages`、
    `actions/upload-pages-artifact`、`actions/deploy-pages` 部署 `website/dist/client`；
