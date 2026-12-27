@@ -37,6 +37,7 @@ import java.util.zip.ZipOutputStream;
 /** Dependency-free checks that can also run on legacy Java-compatible builds. */
 public final class CoreSelfTest {
     public static void main(String[] args) throws Exception {
+        org.universaltranslator.core.ui.UiPanelSelfTest.run();
         protectsDynamicScoreboardValues();
         skipsAlreadyChineseAndNonTextValues();
         skipsModOwnMessagesInEveryLocale();

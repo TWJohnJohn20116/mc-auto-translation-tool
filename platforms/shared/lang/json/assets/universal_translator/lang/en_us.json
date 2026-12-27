@@ -226,4 +226,6 @@
   ,"provider.universal_translator.gemini": "Google Gemini"
   ,"provider.universal_translator.claude": "Anthropic Claude"
   ,"provider.universal_translator.custom_http_json": "Custom HTTP JSON"
+  ,"screen.universal_translator.ui.animation": "Interface animation"
+  ,"screen.universal_translator.ui.unsaved": "%s unsaved changes"
 }

@@ -39,6 +39,11 @@
   清單只能把面關掉，不能把粗開關關掉的面打開。認不得的名稱直接忽略（`Parsed.unknown()`），不要因此報錯或
   讓整份設定失效。新增 `TextKind` 時要同時更新 `TranslationKindPolicy` 的分組與
   `CoreSelfTest.narrowsSurfacesWithExplicitExclusions`。
+- **自繪設定介面的共用核心是 `translator-core` 的 `core.ui`**：`UiPanel` 負責版面、點擊、捲動、下拉選單與
+  鍵盤焦點，`SettingsPages` 定義每個分頁有哪些列並對應到 `SettingsDraft`，配色只寫在 `UiTheme`。平台只提供
+  `UiCanvas`（填矩形、畫文字）、`UiMetrics`（量字寬）、文字框與執行環境動作；目前只有 Fabric 26.4／26.4.1
+  （`SelfDrawnScreen`）接上，其餘平台仍用按鈕畫面。新增或調整設定項時，兩邊都要改，直到按鈕畫面移除為止。
+  可點區域一律在繪製時登記，不要另外算一份座標；行為改動要補 `UiPanelSelfTest`。
 - **`TargetLanguage.displayName()` 保持各語言的自稱**（简体中文／繁體中文／日本語）：`TranslationPrompt`
   用它組提示詞，`CoreSelfTest` 也把它當契約測，不要改成語言鍵。
 - **改到非 PR 路徑的程式碼要手動觸發 `legacy-targets.yml` 驗證**：`platforms/forge/shared/legacy-common`

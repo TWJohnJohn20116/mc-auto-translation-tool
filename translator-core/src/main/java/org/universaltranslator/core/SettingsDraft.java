@@ -217,6 +217,34 @@ public final class SettingsDraft {
         hudIndicatorVisibility = nextEnum(HudIndicatorVisibility.values(), hudIndicatorVisibility);
     }
 
+    /** The worker counts the Engine tab offers, for screens that show all of them at once. */
+    public static int[] workerChoices() { return WORKER_CHOICES.clone(); }
+    /** The batch sizes the Engine tab offers, for screens that show all of them at once. */
+    public static int[] batchChoices() { return BATCH_CHOICES.clone(); }
+
+    // Direct setters for screens that let the player pick a value instead of cycling to it. The same
+    // bounds as the cycling methods apply, so neither path can store what the other would refuse.
+    public void setDisplayMode(TranslationDisplayMode value) { displayMode = value; }
+    public void setTranslatedTextColor(TranslationTextColor value) { translatedTextColor = value; }
+    public void setOfflineModel(OfflineModel value) { offlineModel = value; }
+    public void setQuality(TranslationQuality value) { quality = value; }
+    public void setWorkers(int value) { workers = value; }
+    public void setBatchSize(int value) { batchSize = value; }
+    public void setHudIndicatorCorner(HudIndicatorCorner value) { hudIndicatorCorner = value; }
+    public void setHudIndicatorColor(HudIndicatorColor value) { hudIndicatorColor = value; }
+    public void setHudIndicatorContent(HudIndicatorContent value) { hudIndicatorContent = value; }
+    public void setHudIndicatorVisibility(HudIndicatorVisibility value) { hudIndicatorVisibility = value; }
+
+    public void setHudIndicatorSize(int value) {
+        hudIndicatorSize = Math.max(HudIndicatorSettings.MIN_SIZE,
+                Math.min(HudIndicatorSettings.MAX_SIZE, value));
+    }
+
+    public void setHudIndicatorMargin(int value) {
+        hudIndicatorMargin = Math.max(HudIndicatorSettings.MIN_MARGIN,
+                Math.min(HudIndicatorSettings.MAX_MARGIN, value));
+    }
+
     /**
      * Returns the value after {@code current}, or the first choice when the current value is not
      * one of the offered choices (for example a hand-edited or legacy value).

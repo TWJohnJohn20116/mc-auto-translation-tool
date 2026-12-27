@@ -1,0 +1,16 @@
+package org.universaltranslator.core.ui;
+
+/**
+ * The two drawing calls every supported Minecraft generation offers.
+ *
+ * <p>The self-drawn screens are built from nothing else, so one implementation can serve every
+ * platform: an adapter maps these to {@code drawRect}/{@code drawString} on the oldest clients and to
+ * {@code GuiGraphicsExtractor} on the newest.
+ */
+public interface UiCanvas {
+    /** Fills {@code left..right} x {@code top..bottom}, both ends exclusive, with an ARGB colour. */
+    void fill(int left, int top, int right, int bottom, int argb);
+
+    /** Draws one line of plain text without a shadow; {@code y} is the top of the glyphs. */
+    void text(String value, int x, int y, int argb);
+}

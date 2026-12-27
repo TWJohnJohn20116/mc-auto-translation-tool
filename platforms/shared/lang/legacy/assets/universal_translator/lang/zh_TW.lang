@@ -225,3 +225,5 @@ provider.universal_translator.deepl=DeepL
 provider.universal_translator.gemini=Google Gemini
 provider.universal_translator.claude=Anthropic Claude
 provider.universal_translator.custom_http_json=自訂 HTTP JSON
+screen.universal_translator.ui.animation=介面動畫
+screen.universal_translator.ui.unsaved=%s 項變更尚未儲存

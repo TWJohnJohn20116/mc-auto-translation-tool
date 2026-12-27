@@ -1,0 +1,1071 @@
+package org.universaltranslator.core.ui;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntConsumer;
+
+/**
+ * The self-drawn settings panel: sidebar, scrolling rows, drop-down lists and footer buttons.
+ *
+ * <p>Drawing records the clickable areas as it goes and a click is matched against the areas of the
+ * last frame. What the player sees is therefore what the player can hit; there is no second set of
+ * coordinates that could disagree with the first. The class knows nothing about Minecraft, so all of
+ * it runs in the core self-test. Everything here belongs to the render thread.
+ */
+public final class UiPanel {
+    private static final int PADDING = 8;
+    private static final int GLYPH_HEIGHT = 8;
+    private static final int LINE_HEIGHT = 10;
+    private static final int CONTROL_HEIGHT = 14;
+    private static final int TOGGLE_WIDTH = 22;
+    private static final int TOGGLE_HEIGHT = 10;
+    private static final int STEP_BUTTON = 14;
+    private static final int STEP_VALUE = 24;
+    private static final int SCROLLBAR = 3;
+    private static final int BUTTON_HEIGHT = 16;
+    private static final int LIST_ROW = 13;
+    private static final int LIST_MAX_ROWS = 14;
+    private static final int OUTSIDE = -10_000;
+    private static final long SLIDE_NANOS = 140_000_000L;
+
+    private enum Zone { NONE, TABS, ROW, CANCEL, PRIMARY }
+
+    private interface ClickHandler {
+        void click(double x, double y);
+    }
+
+    private interface Drag {
+        void to(double x, double y);
+
+        void end();
+    }
+
+    private static final class Hit {
+        private final UiRect area;
+        private final ClickHandler handler;
+
+        private Hit(UiRect area, ClickHandler handler) {
+            this.area = area;
+            this.handler = handler;
+        }
+    }
+
+    /** An open drop-down; it is modal until something is chosen or it is dismissed. */
+    private static final class OpenList {
+        private String anchorRow;
+        private String[] options;
+        private IntConsumer choose;
+        private int selected;
+        private int cursor;
+        private int first;
+        private int shown = 1;
+        /** Set until the first frame has scrolled the selected entry into view. */
+        private boolean reveal = true;
+    }
+
+    private final UiMetrics metrics;
+    private final String title;
+    private final List<UiPage> pages;
+    private final String cancelLabel;
+    private final Runnable cancel;
+    private final String primaryLabel;
+    private final Runnable primary;
+
+    private final List<Hit> hits = new ArrayList<Hit>();
+    private final List<Hit> listHits = new ArrayList<Hit>();
+    private final Map<String, UiRect> rowBounds = new HashMap<String, UiRect>();
+    private final Map<String, UiRect> fieldBounds = new HashMap<String, UiRect>();
+    private final Map<String, Long> toggledAt = new HashMap<String, Long>();
+    private final int[] scroll;
+    private int pageIndex;
+    private int previousPage;
+    private long pageChangedAt;
+    private Zone zone = Zone.NONE;
+    private String focusedRow = "";
+    private OpenList list;
+    private Drag drag;
+    private UiPanelLayout layout;
+    private BooleanSupplier animated = () -> true;
+    private String status = "";
+    private int statusColor = UiTheme.TEXT_MUTED;
+    private String message = "";
+    private int messageColor = UiTheme.TEXT_MUTED;
+    private long now;
+
+    /**
+     * @param primaryLabel caption of the accented button, or null for a screen that only goes back
+     */
+    public UiPanel(UiMetrics metrics, String title, List<UiPage> pages, String cancelLabel,
+            Runnable cancel, String primaryLabel, Runnable primary) {
+        if (pages.isEmpty()) {
+            throw new IllegalArgumentException("A panel needs at least one page");
+        }
+        this.metrics = metrics;
+        this.title = title;
+        this.pages = new ArrayList<UiPage>(pages);
+        this.cancelLabel = cancelLabel;
+        this.cancel = cancel;
+        this.primaryLabel = primaryLabel;
+        this.primary = primary;
+        this.scroll = new int[pages.size()];
+    }
+
+    public UiPanel animatedWhen(BooleanSupplier condition) {
+        animated = condition;
+        return this;
+    }
+
+    /** Running state shown at the right end of the header. */
+    public void setStatus(String text, int color) {
+        status = text == null ? "" : text;
+        statusColor = color;
+    }
+
+    /** Result of the last action, or what is still unsaved, shown beside the footer buttons. */
+    public void setMessage(String text, int color) {
+        message = text == null ? "" : text;
+        messageColor = color;
+    }
+
+    public String activePage() {
+        return pages.get(pageIndex).id;
+    }
+
+    // ------------------------------------------------------------------ drawing
+
+    /** Draws everything except an open list, which has to go above the platform's text boxes. */
+    public void draw(UiCanvas canvas, int screenWidth, int screenHeight, int mouseX, int mouseY,
+            long nowNanos) {
+        now = nowNanos;
+        hits.clear();
+        rowBounds.clear();
+        fieldBounds.clear();
+        // Nothing under a modal list, or beside a drag in progress, may light up as if it could be
+        // clicked.
+        boolean blocked = list != null || drag != null;
+        int hoverX = blocked ? OUTSIDE : mouseX;
+        int hoverY = blocked ? OUTSIDE : mouseY;
+
+        UiPage page = pages.get(pageIndex);
+        List<UiRow> rows = visibleRows();
+        layout = UiPanelLayout.calculate(screenWidth, screenHeight, wantedSidebarWidth(), hasNote(page, rows));
+        canvas.fill(0, 0, screenWidth, screenHeight, UiTheme.BACKDROP);
+        UiRect panel = layout.panel;
+        canvas.fill(panel.left - 1, panel.top - 1, panel.right + 1, panel.bottom + 1, UiTheme.BORDER);
+        canvas.fill(panel.left, panel.top, panel.right, panel.bottom, UiTheme.PANEL);
+        drawHeader(canvas);
+        if (layout.sidebar.width() > 0) {
+            drawSidebar(canvas, hoverX, hoverY);
+        }
+        UiRow hovered = drawRows(canvas, rows, hoverX, hoverY);
+        drawNote(canvas, page, hovered);
+        drawFooter(canvas, hoverX, hoverY);
+    }
+
+    private void drawHeader(UiCanvas canvas) {
+        UiRect panel = layout.panel;
+        canvas.fill(panel.left, panel.top, panel.right, layout.headerBottom, UiTheme.CHROME);
+        canvas.fill(panel.left, layout.headerBottom - 1, panel.right, layout.headerBottom, UiTheme.BORDER);
+        int textY = panel.top + (UiPanelLayout.HEADER_HEIGHT - GLYPH_HEIGHT) / 2;
+        int inner = panel.width() - PADDING * 2;
+        String shownTitle = UiText.ellipsize(metrics, title, inner);
+        canvas.text(shownTitle, panel.left + PADDING, textY, UiTheme.ACCENT);
+        int room = inner - metrics.width(shownTitle) - 16;
+        String shownStatus = UiText.ellipsize(metrics, status, room);
+        if (!shownStatus.isEmpty()) {
+            canvas.text(shownStatus, panel.right - PADDING - metrics.width(shownStatus), textY, statusColor);
+        }
+    }
+
+    private int wantedSidebarWidth() {
+        if (pages.size() < 2) {
+            return 0;
+        }
+        int widest = 0;
+        for (UiPage page : pages) {
+            widest = Math.max(widest, metrics.width(page.title));
+        }
+        return Math.max(64, widest + 22);
+    }
+
+    private int tabHeight() {
+        return Math.max(LINE_HEIGHT, Math.min(20, (layout.sidebar.height() - 4) / pages.size()));
+    }
+
+    private void drawSidebar(UiCanvas canvas, int mouseX, int mouseY) {
+        UiRect bar = layout.sidebar;
+        canvas.fill(bar.left, bar.top, bar.right, bar.bottom, UiTheme.CHROME);
+        canvas.fill(bar.right - 1, bar.top, bar.right, bar.bottom, UiTheme.BORDER);
+        int height = tabHeight();
+        for (int index = 0; index < pages.size(); index++) {
+            final int target = index;
+            int top = bar.top + 4 + index * height;
+            UiRect tab = new UiRect(bar.left, top, bar.right - 1, top + height);
+            boolean active = index == pageIndex;
+            boolean hovered = tab.contains(mouseX, mouseY);
+            if (active || hovered) {
+                canvas.fill(tab.left, tab.top, tab.right, tab.bottom,
+                        active ? UiTheme.TAB_ACTIVE : UiTheme.ROW_HOVER);
+            }
+            canvas.text(UiText.ellipsize(metrics, pages.get(index).title, tab.width() - 14),
+                    tab.left + 10, tab.top + (height - GLYPH_HEIGHT) / 2,
+                    active || hovered ? UiTheme.TEXT : UiTheme.TEXT_MUTED);
+            hit(tab, (x, y) -> {
+                zone = Zone.NONE;
+                selectPage(target);
+            });
+        }
+        // The marker glides to the new tab; at rest it always sits exactly on the active one.
+        float slide = slide(pageChangedAt);
+        int from = bar.top + 4 + previousPage * height;
+        int to = bar.top + 4 + pageIndex * height;
+        int markerTop = from + Math.round((to - from) * slide);
+        canvas.fill(bar.left, markerTop, bar.left + 3, markerTop + height, UiTheme.ACCENT);
+        if (zone == Zone.TABS) {
+            outline(canvas, new UiRect(bar.left, to, bar.right - 1, to + height));
+        }
+    }
+
+    /** @return the row under the pointer, or null */
+    private UiRow drawRows(UiCanvas canvas, List<UiRow> rows, int mouseX, int mouseY) {
+        UiRect content = layout.content;
+        int maximum = maxScroll(rows);
+        scroll[pageIndex] = clamp(scroll[pageIndex], 0, maximum);
+        int right = content.right - (maximum > 0 ? SCROLLBAR + 1 : 0);
+        int y = content.top;
+        UiRow hovered = null;
+        for (int index = scroll[pageIndex]; index < rows.size(); index++) {
+            UiRow row = rows.get(index);
+            int height = rowHeight(row);
+            if (y + height > content.bottom) {
+                // Whole rows only: the oldest clients have no clipping, and a half-drawn control
+                // would be clickable outside the area it is shown in.
+                break;
+            }
+            UiRect area = new UiRect(content.left, y, right, y + height);
+            rowBounds.put(row.id, area);
+            boolean over = area.contains(mouseX, mouseY);
+            if (over) {
+                hovered = row;
+            }
+            drawRow(canvas, row, area, over, mouseX, mouseY);
+            y += height;
+        }
+        if (maximum > 0) {
+            drawScrollbar(canvas, maximum);
+        }
+        return hovered;
+    }
+
+    private void drawScrollbar(UiCanvas canvas, final int maximum) {
+        final UiRect track = new UiRect(layout.content.right - SCROLLBAR, layout.content.top,
+                layout.content.right, layout.content.bottom);
+        canvas.fill(track.left, track.top, track.right, track.bottom, UiTheme.ROW_LINE);
+        final int thumb = Math.max(12, track.height() * 2 / (maximum + 3));
+        final int travel = Math.max(1, track.height() - thumb);
+        int top = track.top + travel * scroll[pageIndex] / maximum;
+        canvas.fill(track.left, top, track.right, top + thumb, UiTheme.TEXT_DISABLED);
+        // Wider than it looks: three pixels are hard to hit.
+        hit(new UiRect(track.left - 2, track.top, track.right, track.bottom), (x, y) -> startDrag(new Drag() {
+            @Override
+            public void to(double dragX, double dragY) {
+                scroll[pageIndex] = clamp((int) Math.round(
+                        (dragY - track.top - thumb / 2.0D) * maximum / travel), 0, maximum);
+            }
+
+            @Override
+            public void end() {
+            }
+        }, x, y));
+    }
+
+    private void drawRow(UiCanvas canvas, UiRow row, UiRect area, boolean hovered, int mouseX, int mouseY) {
+        boolean enabled = row.enabled.getAsBoolean();
+        if (row.kind == UiRow.Kind.INFO) {
+            int y = area.top + 3;
+            for (String line : infoLines(row)) {
+                canvas.text(line, area.left + PADDING, y, UiTheme.TEXT_MUTED);
+                y += LINE_HEIGHT;
+            }
+            return;
+        }
+        if (hovered && enabled) {
+            canvas.fill(area.left, area.top, area.right, area.bottom, UiTheme.ROW_HOVER);
+        }
+        canvas.fill(area.left, area.bottom - 1, area.right, area.bottom, UiTheme.ROW_LINE);
+
+        int controlLeft = drawControl(canvas, row, area, enabled, hovered, mouseX, mouseY);
+        canvas.text(UiText.ellipsize(metrics, row.label, controlLeft - PADDING - area.left - PADDING),
+                area.left + PADDING, area.top + (area.height() - GLYPH_HEIGHT) / 2,
+                enabled ? UiTheme.TEXT : UiTheme.TEXT_DISABLED);
+        if (zone == Zone.ROW && row.id.equals(focusedRow) && row.kind != UiRow.Kind.TEXT) {
+            outline(canvas, area);
+        }
+    }
+
+    /** Draws the control and registers its click areas. @return the control's left edge */
+    private int drawControl(UiCanvas canvas, final UiRow row, UiRect area, boolean enabled,
+            boolean hovered, int mouseX, int mouseY) {
+        int right = area.right - PADDING;
+        int inner = right - area.left - PADDING;
+        int controlTop = area.top + (area.height() - CONTROL_HEIGHT) / 2;
+        switch (row.kind) {
+            case TOGGLE: {
+                int left = right - TOGGLE_WIDTH;
+                int top = area.top + (area.height() - TOGGLE_HEIGHT) / 2;
+                drawToggle(canvas, row, left, top, enabled);
+                if (enabled) {
+                    hit(area, (x, y) -> activate(row));
+                }
+                return left;
+            }
+            case CHOICE:
+                return usesSegments(row, inner)
+                        ? drawSegments(canvas, row, right, controlTop, enabled, mouseX, mouseY)
+                        : drawDropDown(canvas, row, area, right, controlTop, inner, enabled, hovered);
+            case STEPPER:
+                return drawStepper(canvas, row, right, controlTop, enabled, mouseX, mouseY);
+            case ACTION: {
+                int chevron = right - 4;
+                int color = enabled ? (hovered ? UiTheme.ACCENT_HOVER : UiTheme.ACCENT) : UiTheme.TEXT_DISABLED;
+                int middle = area.top + area.height() / 2;
+                for (int step = 0; step < 3; step++) {
+                    canvas.fill(chevron + step, middle - 3 + step, chevron + step + 1, middle - 2 + step, color);
+                    canvas.fill(chevron + step, middle + 1 - step, chevron + step + 1, middle + 2 - step, color);
+                }
+                if (enabled) {
+                    hit(area, (x, y) -> activate(row));
+                }
+                String value = UiText.ellipsize(metrics, row.value.get(), inner * 3 / 5);
+                int left = chevron - 6 - metrics.width(value);
+                if (!value.isEmpty()) {
+                    canvas.text(value, left, area.top + (area.height() - GLYPH_HEIGHT) / 2,
+                            enabled ? UiTheme.TEXT_MUTED : UiTheme.TEXT_DISABLED);
+                }
+                return left;
+            }
+            case TEXT:
+                return drawField(canvas, row, right, controlTop, inner);
+            case CUSTOM: {
+                final int left = right - row.custom.width();
+                final int top = area.top + (area.height() - row.custom.height()) / 2;
+                row.custom.draw(canvas, left, top, enabled);
+                if (enabled) {
+                    hit(area, (x, y) -> {
+                        if (row.custom.press(x, y, left, top)) {
+                            drag = new Drag() {
+                                @Override
+                                public void to(double dragX, double dragY) {
+                                    row.custom.drag(dragX, dragY);
+                                }
+
+                                @Override
+                                public void end() {
+                                    row.custom.release();
+                                }
+                            };
+                        }
+                    });
+                }
+                return left;
+            }
+            default:
+                return right;
+        }
+    }
+
+    private void drawToggle(UiCanvas canvas, UiRow row, int left, int top, boolean enabled) {
+        boolean on = row.checked.getAsBoolean();
+        int track = !enabled ? UiTheme.DISABLED_FILL : on ? UiTheme.ACCENT : UiTheme.TRACK_OFF;
+        canvas.fill(left, top, left + TOGGLE_WIDTH, top + TOGGLE_HEIGHT, track);
+        int knob = TOGGLE_HEIGHT - 4;
+        int travel = TOGGLE_WIDTH - 4 - knob;
+        Long since = toggledAt.get(row.id);
+        float moved = since == null ? 1.0F : slide(since);
+        int offset = Math.round(travel * (on ? moved : 1.0F - moved));
+        int color = !enabled ? UiTheme.TEXT_DISABLED : on ? UiTheme.TEXT_ON_ACCENT : UiTheme.KNOB_OFF;
+        canvas.fill(left + 2 + offset, top + 2, left + 2 + offset + knob, top + 2 + knob, color);
+    }
+
+    /** Few and short options are laid out side by side; anything else opens as a list. */
+    private boolean usesSegments(UiRow row, int inner) {
+        int selected = row.number.getAsInt();
+        if (selected < 0 || selected >= row.options.length) {
+            return false;
+        }
+        return segmentsWidth(row) + PADDING + metrics.width(row.label) <= inner;
+    }
+
+    private int segmentsWidth(UiRow row) {
+        int total = 0;
+        for (String option : row.options) {
+            total += metrics.width(option) + 10;
+        }
+        return total;
+    }
+
+    private int drawSegments(UiCanvas canvas, final UiRow row, int right, int top, boolean enabled,
+            int mouseX, int mouseY) {
+        int left = right - segmentsWidth(row);
+        int selected = row.number.getAsInt();
+        int x = left;
+        for (int index = 0; index < row.options.length; index++) {
+            final int option = index;
+            int width = metrics.width(row.options[index]) + 10;
+            UiRect segment = new UiRect(x, top, x + width, top + CONTROL_HEIGHT);
+            boolean chosen = index == selected;
+            boolean over = enabled && segment.contains(mouseX, mouseY);
+            int fill = !enabled ? (chosen ? UiTheme.TRACK_OFF : UiTheme.DISABLED_FILL)
+                    : chosen ? UiTheme.ACCENT : over ? UiTheme.CONTROL_HOVER : UiTheme.CONTROL;
+            canvas.fill(segment.left, segment.top, segment.right, segment.bottom, fill);
+            canvas.text(row.options[index], x + 5, top + 3, !enabled ? UiTheme.TEXT_DISABLED
+                    : chosen ? UiTheme.TEXT_ON_ACCENT : over ? UiTheme.TEXT : UiTheme.TEXT_MUTED);
+            if (enabled) {
+                hit(segment, (clickX, clickY) -> row.change.accept(option));
+            }
+            x += width;
+        }
+        return left;
+    }
+
+    private int drawDropDown(UiCanvas canvas, final UiRow row, UiRect area, int right, int top, int inner,
+            boolean enabled, boolean hovered) {
+        String caption = UiText.ellipsize(metrics, row.spokenValue(), inner * 3 / 5 - 20);
+        int left = right - Math.max(48, metrics.width(caption) + 20);
+        canvas.fill(left, top, right, top + CONTROL_HEIGHT, !enabled ? UiTheme.DISABLED_FILL
+                : hovered ? UiTheme.CONTROL_HOVER : UiTheme.CONTROL);
+        int color = enabled ? UiTheme.TEXT : UiTheme.TEXT_DISABLED;
+        canvas.text(caption, left + 5, top + 3, color);
+        for (int step = 0; step < 3; step++) {
+            canvas.fill(right - 10 + step, top + 6 + step, right - 5 - step, top + 7 + step, color);
+        }
+        if (enabled) {
+            hit(area, (x, y) -> activate(row));
+        }
+        return left;
+    }
+
+    private int drawStepper(UiCanvas canvas, final UiRow row, int right, int top, boolean enabled,
+            int mouseX, int mouseY) {
+        int left = right - STEP_BUTTON * 2 - STEP_VALUE;
+        final int current = row.number.getAsInt();
+        String value = Integer.toString(current);
+        canvas.text(value, left + STEP_BUTTON + (STEP_VALUE - metrics.width(value)) / 2, top + 3,
+                enabled ? UiTheme.TEXT : UiTheme.TEXT_DISABLED);
+        drawStepButton(canvas, row, new UiRect(left, top, left + STEP_BUTTON, top + CONTROL_HEIGHT),
+                -1, enabled && current > row.minimum, mouseX, mouseY);
+        drawStepButton(canvas, row, new UiRect(right - STEP_BUTTON, top, right, top + CONTROL_HEIGHT),
+                1, enabled && current < row.maximum, mouseX, mouseY);
+        return left;
+    }
+
+    private void drawStepButton(UiCanvas canvas, final UiRow row, UiRect area, final int delta,
+            boolean enabled, int mouseX, int mouseY) {
+        canvas.fill(area.left, area.top, area.right, area.bottom, !enabled ? UiTheme.DISABLED_FILL
+                : area.contains(mouseX, mouseY) ? UiTheme.CONTROL_HOVER : UiTheme.CONTROL);
+        int color = enabled ? UiTheme.TEXT : UiTheme.TEXT_DISABLED;
+        canvas.fill(area.left + 4, area.top + 6, area.right - 5, area.top + 7, color);
+        if (delta > 0) {
+            canvas.fill(area.left + 6, area.top + 4, area.left + 7, area.top + 9, color);
+        }
+        if (enabled) {
+            hit(area, (x, y) -> step(row, delta));
+        }
+    }
+
+    private int drawField(UiCanvas canvas, final UiRow row, int right, int top, int inner) {
+        int left = right - Math.max(60, inner * 11 / 20);
+        UiRect frame = new UiRect(left, top, right, top + CONTROL_HEIGHT);
+        boolean focused = row.id.equals(focusedField());
+        canvas.fill(left - 1, top - 1, right + 1, frame.bottom + 1, focused ? UiTheme.ACCENT : UiTheme.BORDER);
+        canvas.fill(left, top, right, frame.bottom, UiTheme.CONTROL);
+        UiRect inside = new UiRect(left + 4, top + 3, right - 4, frame.bottom - 2);
+        fieldBounds.put(row.id, inside);
+        String current = row.value.get();
+        if (!focused && (current == null || current.isEmpty())) {
+            canvas.text(UiText.ellipsize(metrics, row.hint, inside.width()), inside.left, inside.top,
+                    UiTheme.TEXT_DISABLED);
+        }
+        hit(frame, (x, y) -> focusRow(row.id));
+        return left;
+    }
+
+    private void drawNote(UiCanvas canvas, UiPage page, UiRow hovered) {
+        UiRect note = layout.note;
+        if (note.height() <= 0) {
+            return;
+        }
+        String text = page.noteText();
+        if (!page.pinnedNote) {
+            UiRow explained = hovered != null && !hovered.hint.isEmpty() ? hovered : focusedRowModel();
+            if (explained != null && !explained.hint.isEmpty()) {
+                text = explained.hint;
+            }
+        }
+        canvas.fill(note.left, note.top, note.right, note.top + 1, UiTheme.BORDER);
+        List<String> lines = UiText.wrap(metrics, text, note.width() - PADDING * 2, 2);
+        drawLines(canvas, lines, note.left + PADDING, note.top + 1, note.height() - 1,
+                page.pinnedNote ? UiTheme.WARNING : UiTheme.TEXT_MUTED);
+    }
+
+    private void drawFooter(UiCanvas canvas, int mouseX, int mouseY) {
+        UiRect panel = layout.panel;
+        canvas.fill(panel.left, layout.footerTop, panel.right, panel.bottom, UiTheme.CHROME);
+        canvas.fill(panel.left, layout.footerTop, panel.right, layout.footerTop + 1, UiTheme.BORDER);
+        int right = panel.right - PADDING;
+        if (primaryLabel != null) {
+            right = drawButton(canvas, primaryLabel, right, true, zone == Zone.PRIMARY, primary, mouseX, mouseY) - 6;
+        }
+        right = drawButton(canvas, cancelLabel, right, false, zone == Zone.CANCEL, cancel, mouseX, mouseY) - 8;
+        List<String> lines = UiText.wrap(metrics, message, right - panel.left - PADDING, 2);
+        drawLines(canvas, lines, panel.left + PADDING, layout.footerTop + 1,
+                UiPanelLayout.FOOTER_HEIGHT - 1, messageColor);
+    }
+
+    /** @return the button's left edge */
+    private int drawButton(UiCanvas canvas, String label, int right, boolean accented, boolean focused,
+            final Runnable action, int mouseX, int mouseY) {
+        // Two buttons share the footer on a narrow screen, so neither may take more than its half.
+        int width = Math.min(Math.max(44, metrics.width(label) + 16), layout.panel.width() / 2 - PADDING);
+        int top = layout.footerTop + (UiPanelLayout.FOOTER_HEIGHT - BUTTON_HEIGHT) / 2 + 1;
+        UiRect area = new UiRect(right - width, top, right, top + BUTTON_HEIGHT);
+        boolean hovered = area.contains(mouseX, mouseY);
+        canvas.fill(area.left, area.top, area.right, area.bottom, accented
+                ? (hovered ? UiTheme.ACCENT_HOVER : UiTheme.ACCENT)
+                : (hovered ? UiTheme.CONTROL_HOVER : UiTheme.CONTROL));
+        String shown = UiText.ellipsize(metrics, label, width - 6);
+        canvas.text(shown, area.left + (width - metrics.width(shown)) / 2, top + 4,
+                accented ? UiTheme.TEXT_ON_ACCENT : UiTheme.TEXT);
+        if (focused) {
+            outline(canvas, new UiRect(area.left - 2, area.top - 2, area.right + 2, area.bottom + 2));
+        }
+        hit(area, (x, y) -> action.run());
+        return area.left;
+    }
+
+    private static void drawLines(UiCanvas canvas, List<String> lines, int left, int top, int height, int color) {
+        int y = top + (height - (lines.size() * LINE_HEIGHT - 2)) / 2;
+        for (String line : lines) {
+            canvas.text(line, left, y, color);
+            y += LINE_HEIGHT;
+        }
+    }
+
+    private static void outline(UiCanvas canvas, UiRect area) {
+        canvas.fill(area.left, area.top, area.right, area.top + 1, UiTheme.TEXT);
+        canvas.fill(area.left, area.bottom - 1, area.right, area.bottom, UiTheme.TEXT);
+        canvas.fill(area.left, area.top + 1, area.left + 1, area.bottom - 1, UiTheme.TEXT);
+        canvas.fill(area.right - 1, area.top + 1, area.right, area.bottom - 1, UiTheme.TEXT);
+    }
+
+    /** Draws the open list, if any; call it after the platform has drawn its text boxes. */
+    public void drawOverlay(UiCanvas canvas, int mouseX, int mouseY) {
+        listHits.clear();
+        if (list == null || layout == null) {
+            return;
+        }
+        final OpenList open = list;
+        UiRect panel = layout.panel;
+        UiRect anchor = rowBounds.get(open.anchorRow);
+        if (anchor == null) {
+            // The row scrolled away or the screen shrank; the list still has to be dismissable.
+            anchor = new UiRect(layout.content.left, layout.content.top, layout.content.right, layout.content.top);
+        }
+        int room = panel.height() - 8;
+        open.shown = Math.max(1, Math.min(Math.min(open.options.length, LIST_MAX_ROWS), (room - 2) / LIST_ROW));
+        int maximum = open.options.length - open.shown;
+        if (open.reveal) {
+            open.first = open.cursor - open.shown / 2;
+            open.reveal = false;
+        }
+        open.first = clamp(open.first, 0, maximum);
+
+        int widest = 0;
+        for (String option : open.options) {
+            widest = Math.max(widest, metrics.width(option));
+        }
+        int width = Math.min(Math.max(80, widest + 20 + (maximum > 0 ? SCROLLBAR + 1 : 0)), panel.width() - 16);
+        int height = open.shown * LIST_ROW + 2;
+        int right = anchor.right - PADDING;
+        int left = Math.max(panel.left + 4, right - width);
+        int top;
+        if (anchor.bottom + height <= panel.bottom - 4) {
+            top = anchor.bottom;
+        } else if (anchor.top - height >= panel.top + 4) {
+            top = anchor.top - height;
+        } else {
+            top = Math.max(panel.top + 4, panel.bottom - 4 - height);
+        }
+        UiRect frame = new UiRect(left, top, left + width, top + height);
+        canvas.fill(frame.left - 1, frame.top - 1, frame.right + 1, frame.bottom + 1, UiTheme.ACCENT);
+        canvas.fill(frame.left, frame.top, frame.right, frame.bottom, UiTheme.CHROME);
+
+        int rowRight = frame.right - (maximum > 0 ? SCROLLBAR + 1 : 0);
+        for (int index = open.first; index < open.first + open.shown; index++) {
+            final int option = index;
+            int y = frame.top + 1 + (index - open.first) * LIST_ROW;
+            UiRect area = new UiRect(frame.left, y, rowRight, y + LIST_ROW);
+            boolean over = drag == null && area.contains(mouseX, mouseY);
+            if (over || index == open.cursor) {
+                canvas.fill(area.left, area.top, area.right, area.bottom,
+                        over ? UiTheme.CONTROL_HOVER : UiTheme.CONTROL);
+            }
+            if (index == open.selected) {
+                canvas.fill(area.left, area.top, area.left + 2, area.bottom, UiTheme.ACCENT);
+            }
+            canvas.text(UiText.ellipsize(metrics, open.options[index], area.width() - 14),
+                    area.left + 8, y + 3, index == open.selected ? UiTheme.ACCENT : UiTheme.TEXT);
+            listHits.add(new Hit(area, (x, clickY) -> chooseFromList(option)));
+        }
+        if (maximum > 0) {
+            drawListScrollbar(canvas, open, frame, maximum);
+        }
+    }
+
+    private void drawListScrollbar(UiCanvas canvas, final OpenList open, final UiRect frame, final int maximum) {
+        UiRect track = new UiRect(frame.right - SCROLLBAR, frame.top, frame.right, frame.bottom);
+        final int thumb = Math.max(12, track.height() * open.shown / open.options.length);
+        final int travel = Math.max(1, track.height() - thumb);
+        int top = track.top + travel * open.first / maximum;
+        canvas.fill(track.left, track.top, track.right, track.bottom, UiTheme.ROW_LINE);
+        canvas.fill(track.left, top, track.right, top + thumb, UiTheme.TEXT_DISABLED);
+        listHits.add(new Hit(new UiRect(track.left - 1, track.top, track.right, track.bottom),
+                (x, y) -> startDrag(new Drag() {
+                    @Override
+                    public void to(double dragX, double dragY) {
+                        open.first = clamp((int) Math.round(
+                                (dragY - frame.top - thumb / 2.0D) * maximum / travel), 0, maximum);
+                    }
+
+                    @Override
+                    public void end() {
+                    }
+                }, x, y)));
+    }
+
+    // ------------------------------------------------------------------ pointer input
+
+    /** Handles a left click. @return true when it landed on a control */
+    public boolean click(double x, double y) {
+        if (list != null) {
+            Hit hit = find(listHits, x, y);
+            if (hit == null) {
+                // Dismissing the list uses up the click; whatever lies underneath must not react.
+                closeList();
+                return false;
+            }
+            hit.handler.click(x, y);
+            return true;
+        }
+        Hit hit = find(hits, x, y);
+        zone = Zone.NONE;
+        focusedRow = "";
+        if (hit == null) {
+            return false;
+        }
+        // The action may have moved the controls, so the old areas are void until the next frame.
+        hits.clear();
+        hit.handler.click(x, y);
+        return true;
+    }
+
+    public boolean drag(double x, double y) {
+        if (drag == null) {
+            return false;
+        }
+        drag.to(x, y);
+        return true;
+    }
+
+    public boolean release() {
+        if (drag == null) {
+            return false;
+        }
+        Drag finished = drag;
+        drag = null;
+        finished.end();
+        return true;
+    }
+
+    /** @param amount positive when the wheel turns away from the player, which scrolls up */
+    public boolean wheel(double amount) {
+        if (amount == 0.0D || layout == null) {
+            return false;
+        }
+        int delta = amount > 0.0D ? -1 : 1;
+        if (list != null) {
+            list.first = clamp(list.first + delta * 2, 0, Math.max(0, list.options.length - list.shown));
+            return true;
+        }
+        scroll[pageIndex] = clamp(scroll[pageIndex] + delta, 0, maxScroll(visibleRows()));
+        return true;
+    }
+
+    private void startDrag(Drag started, double x, double y) {
+        drag = started;
+        started.to(x, y);
+    }
+
+    private void hit(UiRect area, ClickHandler handler) {
+        hits.add(new Hit(area, handler));
+    }
+
+    /** The control drawn last is on top, so it is asked first. */
+    private static Hit find(List<Hit> candidates, double x, double y) {
+        for (int index = candidates.size() - 1; index >= 0; index--) {
+            if (candidates.get(index).area.contains(x, y)) {
+                return candidates.get(index);
+            }
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ keyboard input
+
+    /** @return true when the panel used the key; a focused text box gets everything else */
+    public boolean key(UiKey key) {
+        if (list != null) {
+            listKey(key);
+            return true;
+        }
+        if (focusedField() != null
+                && (key == UiKey.LEFT || key == UiKey.RIGHT || key == UiKey.ACTIVATE)) {
+            return false;
+        }
+        switch (key) {
+            case UP:
+            case DOWN:
+                if (zone == Zone.TABS) {
+                    int count = pages.size();
+                    selectPage((pageIndex + (key == UiKey.DOWN ? 1 : count - 1)) % count);
+                } else {
+                    moveFocus(key == UiKey.DOWN ? 1 : -1);
+                }
+                return true;
+            case NEXT:
+                moveFocus(1);
+                return true;
+            case PREVIOUS:
+                moveFocus(-1);
+                return true;
+            case LEFT:
+            case RIGHT:
+                if (zone == Zone.TABS) {
+                    if (key == UiKey.RIGHT) {
+                        moveFocus(1);
+                    }
+                    return true;
+                }
+                UiRow adjusted = focusedRowModel();
+                if (adjusted == null) {
+                    return false;
+                }
+                adjust(adjusted, key == UiKey.RIGHT ? 1 : -1);
+                return true;
+            case ACTIVATE:
+                return activateFocus();
+            default:
+                return false;
+        }
+    }
+
+    private boolean activateFocus() {
+        if (zone == Zone.PRIMARY) {
+            primary.run();
+            return true;
+        }
+        if (zone == Zone.CANCEL) {
+            cancel.run();
+            return true;
+        }
+        UiRow row = focusedRowModel();
+        if (row == null) {
+            return zone == Zone.TABS;
+        }
+        activate(row);
+        return true;
+    }
+
+    private void listKey(UiKey key) {
+        int last = list.options.length - 1;
+        if (key == UiKey.ACTIVATE) {
+            if (list.cursor >= 0) {
+                chooseFromList(list.cursor);
+            }
+        } else if (key == UiKey.UP || key == UiKey.PREVIOUS) {
+            list.cursor = list.cursor <= 0 ? last : list.cursor - 1;
+        } else if (key == UiKey.DOWN || key == UiKey.NEXT) {
+            list.cursor = list.cursor >= last ? 0 : list.cursor + 1;
+        }
+        if (list != null) {
+            if (list.cursor < list.first) {
+                list.first = Math.max(0, list.cursor);
+            } else if (list.cursor >= list.first + list.shown) {
+                list.first = list.cursor - list.shown + 1;
+            }
+        }
+    }
+
+    /** Walks the stops in reading order: sidebar, usable rows, Cancel, Save. */
+    private void moveFocus(int direction) {
+        List<UiRow> rows = visibleRows();
+        List<Zone> zones = new ArrayList<Zone>();
+        List<String> ids = new ArrayList<String>();
+        if (pages.size() > 1) {
+            zones.add(Zone.TABS);
+            ids.add("");
+        }
+        for (UiRow row : rows) {
+            if (row.focusable()) {
+                zones.add(Zone.ROW);
+                ids.add(row.id);
+            }
+        }
+        zones.add(Zone.CANCEL);
+        ids.add("");
+        if (primaryLabel != null) {
+            zones.add(Zone.PRIMARY);
+            ids.add("");
+        }
+        int current = -1;
+        for (int index = 0; index < zones.size(); index++) {
+            if (zones.get(index) == zone && (zone != Zone.ROW || ids.get(index).equals(focusedRow))) {
+                current = index;
+                break;
+            }
+        }
+        int next = current < 0 ? (direction > 0 ? 0 : zones.size() - 1)
+                : (current + direction + zones.size()) % zones.size();
+        zone = zones.get(next);
+        focusedRow = ids.get(next);
+        if (zone == Zone.ROW) {
+            reveal(rows, focusedRow);
+        }
+    }
+
+    private void reveal(List<UiRow> rows, String id) {
+        if (layout == null) {
+            return;
+        }
+        int target = 0;
+        while (target < rows.size() && !rows.get(target).id.equals(id)) {
+            target++;
+        }
+        if (target < scroll[pageIndex]) {
+            scroll[pageIndex] = target;
+            return;
+        }
+        int used = 0;
+        for (int index = Math.min(target, rows.size() - 1); index >= scroll[pageIndex]; index--) {
+            used += rowHeight(rows.get(index));
+            if (used > layout.content.height()) {
+                scroll[pageIndex] = Math.min(target, index + 1);
+                return;
+            }
+        }
+    }
+
+    private void adjust(UiRow row, int direction) {
+        if (!row.enabled.getAsBoolean()) {
+            return;
+        }
+        if (row.kind == UiRow.Kind.TOGGLE) {
+            // Right means on and left means off, like the knob; pressing it again changes nothing.
+            if (row.checked.getAsBoolean() != (direction > 0)) {
+                activate(row);
+            }
+        } else if (row.kind == UiRow.Kind.STEPPER) {
+            step(row, direction);
+        } else if (row.kind == UiRow.Kind.CHOICE) {
+            int count = row.options.length;
+            int selected = row.number.getAsInt();
+            row.change.accept(selected < 0 ? 0 : (selected + direction + count) % count);
+        }
+    }
+
+    private void step(UiRow row, int delta) {
+        row.change.accept(clamp(row.number.getAsInt() + delta, row.minimum, row.maximum));
+    }
+
+    private void activate(final UiRow row) {
+        if (!row.enabled.getAsBoolean()) {
+            return;
+        }
+        if (row.kind == UiRow.Kind.TOGGLE) {
+            toggledAt.put(row.id, Long.valueOf(now));
+            row.action.run();
+        } else if (row.kind == UiRow.Kind.ACTION) {
+            row.action.run();
+        } else if (row.kind == UiRow.Kind.CHOICE) {
+            openList(row.id, row.options, row.number.getAsInt(), row.change);
+        }
+    }
+
+    // ------------------------------------------------------------------ state
+
+    /** Opens a list hanging from {@code anchorRow}; {@code selected} may be -1. */
+    public void openList(String anchorRow, String[] options, int selected, IntConsumer choose) {
+        if (options.length == 0) {
+            return;
+        }
+        release();
+        OpenList opened = new OpenList();
+        opened.anchorRow = anchorRow;
+        opened.options = options.clone();
+        opened.selected = selected;
+        opened.cursor = clamp(selected, 0, options.length - 1);
+        opened.choose = choose;
+        list = opened;
+    }
+
+    public boolean listOpen() {
+        return list != null;
+    }
+
+    /** @return true when a list was open, so ESC closes that instead of the screen */
+    public boolean closeList() {
+        if (list == null) {
+            return false;
+        }
+        list = null;
+        listHits.clear();
+        return true;
+    }
+
+    private void chooseFromList(int option) {
+        IntConsumer choose = list.choose;
+        closeList();
+        choose.accept(option);
+    }
+
+    private void selectPage(int index) {
+        if (index == pageIndex) {
+            return;
+        }
+        previousPage = pageIndex;
+        pageIndex = index;
+        pageChangedAt = now;
+    }
+
+    private void focusRow(String id) {
+        zone = Zone.ROW;
+        focusedRow = id;
+    }
+
+    /** Id of the text row that owns the keyboard, or null when none does. */
+    public String focusedField() {
+        if (list != null) {
+            return null;
+        }
+        UiRow row = focusedRowModel();
+        return row != null && row.kind == UiRow.Kind.TEXT ? row.id : null;
+    }
+
+    /** Where the platform's text box belongs, or null while its row is not on screen. */
+    public UiRect fieldBounds(String id) {
+        return fieldBounds.get(id);
+    }
+
+    /** What a screen reader should say about the current keyboard position; empty without one. */
+    public String narration() {
+        if (list != null) {
+            return list.cursor >= 0 ? list.options[list.cursor] : "";
+        }
+        switch (zone) {
+            case TABS:
+                return pages.get(pageIndex).title;
+            case CANCEL:
+                return cancelLabel;
+            case PRIMARY:
+                return primaryLabel;
+            case ROW:
+                UiRow row = focusedRowModel();
+                if (row == null) {
+                    return "";
+                }
+                String value = row.spokenValue();
+                return value.isEmpty() ? row.label : row.label + ": " + value;
+            default:
+                return "";
+        }
+    }
+
+    private UiRow focusedRowModel() {
+        if (zone != Zone.ROW) {
+            return null;
+        }
+        for (UiRow row : visibleRows()) {
+            if (row.id.equals(focusedRow)) {
+                return row;
+            }
+        }
+        return null;
+    }
+
+    private List<UiRow> visibleRows() {
+        List<UiRow> visible = new ArrayList<UiRow>();
+        for (UiRow row : pages.get(pageIndex).rows.get()) {
+            if (row.visible.getAsBoolean()) {
+                visible.add(row);
+            }
+        }
+        return visible;
+    }
+
+    private static boolean hasNote(UiPage page, List<UiRow> rows) {
+        if (!page.noteText().isEmpty()) {
+            return true;
+        }
+        for (UiRow row : rows) {
+            if (!row.hint.isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int rowHeight(UiRow row) {
+        if (row.kind == UiRow.Kind.INFO) {
+            return Math.max(1, infoLines(row).size()) * LINE_HEIGHT + 4;
+        }
+        if (row.kind == UiRow.Kind.CUSTOM) {
+            return row.custom.height() + 8;
+        }
+        return UiPanelLayout.ROW_HEIGHT;
+    }
+
+    private List<String> infoLines(UiRow row) {
+        if (layout == null) {
+            return Collections.emptyList();
+        }
+        return UiText.wrap(metrics, row.value.get(), layout.content.width() - PADDING * 2 - SCROLLBAR - 1, 2);
+    }
+
+    /** First row that has to be on top for the last one to be completely visible. */
+    private int maxScroll(List<UiRow> rows) {
+        int used = 0;
+        for (int index = rows.size() - 1; index >= 0; index--) {
+            used += rowHeight(rows.get(index));
+            if (used > layout.content.height()) {
+                return Math.min(rows.size() - 1, index + 1);
+            }
+        }
+        return 0;
+    }
+
+    private float slide(long since) {
+        if (!animated.getAsBoolean() || now - since >= SLIDE_NANOS || now < since) {
+            return 1.0F;
+        }
+        float linear = (now - since) / (float) SLIDE_NANOS;
+        return linear * linear * (3.0F - 2.0F * linear);
+    }
+
+    private static int clamp(int value, int minimum, int maximum) {
+        return Math.max(minimum, Math.min(maximum, value));
+    }
+}

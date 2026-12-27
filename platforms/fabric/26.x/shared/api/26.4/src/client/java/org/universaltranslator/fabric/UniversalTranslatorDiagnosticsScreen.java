@@ -1,13 +1,5 @@
 package org.universaltranslator.fabric;
 
-// Minecraft 26.4 copy of the api/26.1-26.3 screen: AbstractWidget.visible became protected
-// (setVisible/isVisible accessors) and Screen.extractRenderState dropped its
-// mouseX/mouseY/delta parameters (GuiGraphicsExtractor carries them now). Fabric's
-// shared.gradle excludes the 26.1-26.3 copy when building 26.4.
-
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.universaltranslator.core.DebugLog;
@@ -15,48 +7,37 @@ import org.universaltranslator.core.DiagnosticsBundleExporter;
 import org.universaltranslator.core.TranslationDiagnosticsSnapshot;
 import org.universaltranslator.core.TranslationStats;
 import org.universaltranslator.core.UiTextKeys;
+import org.universaltranslator.core.ui.UiPage;
+import org.universaltranslator.core.ui.UiPanel;
+import org.universaltranslator.core.ui.UiRow;
+import org.universaltranslator.core.ui.UiText;
+import org.universaltranslator.core.ui.UiTheme;
 
 import java.nio.file.Path;
-import java.util.List;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
+import java.util.function.Supplier;
 
-/** Secret-free runtime diagnostics that update while the screen is open. */
-final class UniversalTranslatorDiagnosticsScreen extends Screen {
-    /** Vertical distance between two text lines. */
-    private static final int LINE_STEP = 17;
-    /** First line's y, just under the title. */
-    private static final int LINE_START = 43;
+/** Secret-free runtime diagnostics and translation counters that update while the screen is open. */
+final class UniversalTranslatorDiagnosticsScreen extends SelfDrawnScreen {
     /**
-     * How long the rendered page stays cached.
+     * How long the rendered lines stay cached.
      *
-     * <p>{@code displayLines()} resolves fifteen or more localized strings: each one builds a
-     * {@code TranslatableContents}, walks the language table and allocates a string. It used to run
-     * on every frame, which is 900–2000 lookups per second on a screen that is usually standing
-     * still. A quarter of a second keeps the counters visibly live and costs four rebuilds a second.
+     * <p>Building them resolves fifteen or more localized strings. A quarter of a second keeps the
+     * counters visibly live and costs four rebuilds a second instead of one per frame.
      */
     private static final long LINES_CACHE_MILLIS = 250L;
 
-    private final Screen parent;
-    private Button debugButton;
-    private Button pageButton;
-    private Button resetButton;
-    private Button bundleButton;
-    private Button exportButton;
-    /** Whether the counters page is shown instead of the engine diagnostics page. */
-    private boolean statisticsPage;
     private boolean debugEnabled;
     private String exportStatus = "";
     private boolean exportFailed;
-    /** True while an export is running on its worker; the export buttons are flat meanwhile. */
+    /** True while an export is running on its worker; the export rows are flat meanwhile. */
     private boolean exporting;
-    private List<String> cachedLines = Collections.emptyList();
-    private long cachedLinesAt;
-    private boolean cachedLinesAreStatistics;
-    private boolean cachedLinesValid;
 
     UniversalTranslatorDiagnosticsScreen(Screen parent) {
-        super(Component.translatable("screen.universal_translator.diagnostics.title"));
-        this.parent = parent;
+        super(parent, Component.translatable("screen.universal_translator.diagnostics.title"));
     }
 
     @Override
@@ -67,75 +48,65 @@ final class UniversalTranslatorDiagnosticsScreen extends Screen {
             // made by another screen, is reflected instead of showing a stale value.
             debugEnabled = config.debugLog();
         }
-        int totalWidth = Math.max(180, Math.min(320, this.width - 24));
-        int gap = 8;
-        int buttonWidth = (totalWidth - gap) / 2;
-        // The right column takes the odd pixel, so an odd width leaves no asymmetric gap.
-        int rightWidth = Math.max(1, totalWidth - buttonWidth - gap);
-        int left = (this.width - totalWidth) / 2;
-
-        this.debugButton = addRenderableWidget(Button.builder(Component.empty(), button -> {
-            debugEnabled = !debugEnabled;
-            applyDebugMode();
-        }).bounds(left, this.height - 76, buttonWidth, 20).build());
-        this.bundleButton = addRenderableWidget(Button.builder(
-                Component.translatable("screen.universal_translator.debug.bundle"),
-                button -> exportBundle())
-                .bounds(left + buttonWidth + gap, this.height - 76, rightWidth, 20).build());
-
-        this.pageButton = addRenderableWidget(Button.builder(Component.empty(), button -> {
-            statisticsPage = !statisticsPage;
-            invalidateLines();
-            refreshPageLabels();
-        }).bounds(left, this.height - 52, buttonWidth, 20).build());
-        this.resetButton = addRenderableWidget(Button.builder(
-                Component.translatable("screen.universal_translator.stats.reset"),
-                button -> resetStatistics())
-                .bounds(left + buttonWidth + gap, this.height - 52, rightWidth, 20).build());
-
-        addRenderableWidget(Button.builder(
-                Component.translatable("screen.universal_translator.diagnostics.back"), button -> onClose())
-                .bounds(left, this.height - 28, buttonWidth, 20).build());
-        this.exportButton = addRenderableWidget(Button.builder(
-                Component.translatable("screen.universal_translator.diagnostics.export"), button -> exportLog())
-                .bounds(left + buttonWidth + gap, this.height - 28, rightWidth, 20).build());
-        invalidateLines();
-        refreshDebugLabel();
-        refreshPageLabels();
-        refreshExportButtons();
+        super.init();
     }
 
-    private void refreshExportButtons() {
-        if (bundleButton != null) {
-            bundleButton.active = !exporting;
-        }
-        if (exportButton != null) {
-            exportButton.active = !exporting;
-        }
+    @Override
+    protected UiPanel createPanel() {
+        final String on = tr(UiTextKeys.VALUE_ON);
+        final String off = tr(UiTextKeys.VALUE_OFF);
+        LiveRows diagnostics = new LiveRows(this::diagnosticsLines, Arrays.asList(
+                UiRow.toggle("debug", UiText.label(tr("screen.universal_translator.debug.mode", "")),
+                        () -> debugEnabled, () -> {
+                            debugEnabled = !debugEnabled;
+                            applyDebugMode();
+                        }).value(() -> debugEnabled ? on : off),
+                UiRow.action("export", tr("screen.universal_translator.diagnostics.export"), this::exportLog)
+                        .enabledWhen(() -> !exporting),
+                UiRow.action("bundle", tr("screen.universal_translator.debug.bundle"), this::exportBundle)
+                        .enabledWhen(() -> !exporting)));
+        LiveRows statistics = new LiveRows(UniversalTranslatorDiagnosticsScreen::statisticsLines,
+                Collections.singletonList(UiRow.action("reset",
+                        tr("screen.universal_translator.stats.reset"), this::resetStatistics)));
+        final String diagnosticsNote = tr("screen.universal_translator.diagnostics.note");
+        final String statisticsNote = tr("screen.universal_translator.stats.note");
+        String title = this.title.getString();
+        return new UiPanel(metrics(), title, Arrays.asList(
+                new UiPage("diagnostics", title, diagnostics::rows).note(() -> diagnosticsNote),
+                new UiPage("statistics", tr("screen.universal_translator.stats.title"), statistics::rows)
+                        .note(() -> statisticsNote)),
+                tr("screen.universal_translator.diagnostics.back"), this::onClose, null, null);
     }
 
-    /** Drops the cached page so the next draw rebuilds it. */
-    private void invalidateLines() {
-        cachedLinesValid = false;
+    @Override
+    protected void beforeFrame() {
+        panel().setMessage(exportStatus, exportFailed ? UiTheme.ERROR : UiTheme.SUCCESS);
     }
 
-    private void refreshDebugLabel() {
-        if (debugButton == null) {
-            return;
-        }
-        debugButton.setMessage(Component.translatable("screen.universal_translator.debug.mode",
-                tr(UiTextKeys.onOff(debugEnabled))));
-    }
+    /** Text lines that refresh themselves, followed by the page's fixed controls. */
+    private static final class LiveRows {
+        private final Supplier<List<String>> lines;
+        private final List<UiRow> controls;
+        private List<UiRow> cached;
+        private long cachedAt;
 
-    private void refreshPageLabels() {
-        if (pageButton != null) {
-            pageButton.setMessage(Component.translatable(statisticsPage
-                    ? "screen.universal_translator.stats.show_diagnostics"
-                    : "screen.universal_translator.stats.show"));
+        private LiveRows(Supplier<List<String>> lines, List<UiRow> controls) {
+            this.lines = lines;
+            this.controls = controls;
         }
-        if (resetButton != null) {
-            // Only the counters page can be cleared, so the button says so by going flat.
-            resetButton.active = statisticsPage;
+
+        private List<UiRow> rows() {
+            long now = System.currentTimeMillis();
+            if (cached == null || now - cachedAt >= LINES_CACHE_MILLIS) {
+                List<UiRow> rows = new ArrayList<UiRow>();
+                for (String line : lines.get()) {
+                    rows.add(UiRow.info("line-" + rows.size(), () -> line));
+                }
+                rows.addAll(controls);
+                cached = rows;
+                cachedAt = now;
+            }
+            return cached;
         }
     }
 
@@ -146,8 +117,6 @@ final class UniversalTranslatorDiagnosticsScreen extends Screen {
      * configuration write only makes it survive the next launch.
      */
     private void applyDebugMode() {
-        refreshDebugLabel();
-        invalidateLines();
         FabricConfig config = FabricTranslationRuntime.diagnosticsConfig();
         if (config == null) {
             exportStatus = tr("screen.universal_translator.diagnostics.settings_unavailable");
@@ -185,71 +154,16 @@ final class UniversalTranslatorDiagnosticsScreen extends Screen {
     /** Clears the process-wide counters and writes the cleared values out. */
     private void resetStatistics() {
         TranslationStats.global().reset();
-        invalidateLines();
         exportStatus = tr("screen.universal_translator.stats.reset_done");
         exportFailed = false;
     }
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        int mouseX = graphics.mouseX();
-        int mouseY = graphics.mouseY();
-        float delta = graphics.partialTicks();
-        graphics.fill(0, 0, width, height, 0xE510151C);
-        graphics.fill(Math.max(5, width / 2 - 190), 8,
-                Math.min(width - 5, width / 2 + 190), height - 34, 0xD51A232E);
-        graphics.centeredText(this.font,
-                statisticsPage ? Component.translatable("screen.universal_translator.stats.title") : this.title,
-                this.width / 2, 18, 0xFFFFFFFF);
-        List<String> lines = displayLines();
-        int left = Math.max(10, (this.width - Math.min(360, this.width - 20)) / 2);
-        // Stop before the status line and the button rows. A short window shows fewer lines instead
-        // of drawing text on top of a button, and the last visible line says that it was cut.
-        int limit = Math.max(1, (this.height - 96 - LINE_START) / LINE_STEP + 1);
-        int shown = Math.min(lines.size(), limit);
-        int y = LINE_START;
-        for (int index = 0; index < shown; index++) {
-            String line = lines.get(index);
-            if (index == shown - 1 && shown < lines.size()) {
-                line = line + " ...";
-            }
-            graphics.text(this.font, Component.literal(line), left, y, 0xFFD0D0D0);
-            y += LINE_STEP;
-        }
-        graphics.centeredText(this.font,
-                Component.translatable(statisticsPage
-                        ? "screen.universal_translator.stats.note"
-                        : "screen.universal_translator.diagnostics.note"),
-                this.width / 2, Math.min(y + 7, this.height - 88), 0xFF909090);
-        if (!exportStatus.isEmpty()) {
-            graphics.centeredText(this.font, Component.literal(exportStatus),
-                    this.width / 2, this.height - 82, exportFailed ? 0xFFFF5555 : 0xFF55FF88);
-        }
-        super.extractRenderState(graphics);
-    }
-
-    /** The lines the current page shows, rebuilt at most four times a second. */
-    private List<String> displayLines() {
-        long now = System.currentTimeMillis();
-        if (cachedLinesValid && cachedLinesAreStatistics == statisticsPage
-                && now - cachedLinesAt < LINES_CACHE_MILLIS) {
-            return cachedLines;
-        }
-        List<String> lines;
+    private static List<String> statisticsLines() {
         try {
-            lines = statisticsPage
-                    ? TranslationStats.global().localizedLines(
-                            UniversalTranslatorDiagnosticsScreen::tr)
-                    : diagnosticsLines();
+            return TranslationStats.global().localizedLines(UniversalTranslatorDiagnosticsScreen::tr);
         } catch (RuntimeException ignored) {
-            lines = Collections.singletonList(
-                    tr("screen.universal_translator.diagnostics.unavailable"));
+            return Collections.singletonList(tr("screen.universal_translator.diagnostics.unavailable"));
         }
-        cachedLines = lines;
-        cachedLinesAt = now;
-        cachedLinesAreStatistics = statisticsPage;
-        cachedLinesValid = true;
-        return lines;
     }
 
     /** The engine diagnostics lines, which are also what the exported report contains. */
@@ -324,7 +238,6 @@ final class UniversalTranslatorDiagnosticsScreen extends Screen {
             return;
         }
         exporting = true;
-        refreshExportButtons();
         ScreenWorkerPool.export(() -> {
             String message;
             boolean failed;
@@ -339,33 +252,11 @@ final class UniversalTranslatorDiagnosticsScreen extends Screen {
             }
             final String publishedMessage = message;
             final boolean publishedFailed = failed;
-            Runnable publish = () -> {
+            onRenderThread(() -> {
                 exporting = false;
                 exportStatus = publishedMessage;
                 exportFailed = publishedFailed;
-                refreshExportButtons();
-            };
-            if (this.minecraft != null) {
-                this.minecraft.execute(publish);
-            } else {
-                publish.run();
-            }
+            });
         });
-    }
-
-    @Override
-    public void onClose() {
-        if (this.minecraft != null) {
-            FabricScreenOpener.open(this.minecraft, parent);
-        }
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    private static String tr(String key, Object... arguments) {
-        return Component.translatable(key, arguments).getString();
     }
 }
