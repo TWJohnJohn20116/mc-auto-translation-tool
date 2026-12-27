@@ -76,9 +76,11 @@ The newly redesigned interface features a clean, tabbed layout organized into fo
 > Fabric 26.4 and 26.4.1 use a new self-drawn screen: the tabs sit on the left with a separate HUD
 > tab, every setting has its own row, longer choices open as a drop-down list, and the footer shows
 > how many changes are unsaved. “Animated / Classic” is now an animation switch. The arrow keys, Tab,
-> and Enter work throughout, and Esc closes an open list first. The two buttons at the bottom left
-> switch between dark and light and pick the accent color; both apply and are remembered at once. Other versions keep the screen
-> described above.
+> and Enter work throughout, and Esc closes an open list first. The HUD tab shows a
+> miniature of the game screen: drag the square or click a corner to place it, and set its colour,
+> size, margin, text, and when it is shown beside and below; a small window gets a plain list instead.
+> The two buttons at the bottom left switch between dark and light and pick the accent color; both
+> apply and are remembered at once. Other versions keep the screen described above.
 
 “Outgoing translation” is disabled by default. Enable it separately to translate messages you send
 into the server's language, and choose the outgoing target from the in-place list. Commands are never

@@ -10,6 +10,8 @@ public final class UiPage {
     final Supplier<List<UiRow>> rows;
     private Supplier<String> note = () -> "";
     boolean pinnedNote;
+    /** Null for a page that is only a list of rows. */
+    UiPageLayout layout;
 
     public UiPage(String id, String title, Supplier<List<UiRow>> rows) {
         this.id = id;
@@ -27,6 +29,12 @@ public final class UiPage {
     public UiPage warning(Supplier<String> value) {
         note = value;
         pinnedNote = true;
+        return this;
+    }
+
+    /** Draws the rows with {@code arrangement} whenever the window is large enough for it. */
+    UiPage arrangedBy(UiPageLayout arrangement) {
+        layout = arrangement;
         return this;
     }
 

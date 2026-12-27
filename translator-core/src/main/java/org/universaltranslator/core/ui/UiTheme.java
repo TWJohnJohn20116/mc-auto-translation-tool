@@ -26,6 +26,12 @@ public final class UiTheme {
     public final int success;
     public final int warning;
     public final int error;
+    /** The miniature game screen. The game looks the same in either theme, so these do not change. */
+    public final int scene;
+    public final int sceneLine;
+    public final int sceneDash;
+    public final int sceneText;
+    public final int sceneAccent;
 
     private UiTheme(boolean light, UiAccent colour) {
         backdrop = light ? 0x70303A44 : 0x90070B10;
@@ -49,6 +55,11 @@ public final class UiTheme {
         success = light ? 0xFF1B6E36 : 0xFF6BE38A;
         warning = light ? 0xFF7F4C00 : 0xFFFFC46B;
         error = light ? 0xFFAE241D : 0xFFFF7B7B;
+        scene = 0xFF22313D;
+        sceneLine = 0xFF4A5C6D;
+        sceneDash = 0xFF7F92A4;
+        sceneText = 0xFFFFFFFF;
+        sceneAccent = colour.color(false);
     }
 
     /** Built once per combination, so reading the theme on every frame costs nothing. */

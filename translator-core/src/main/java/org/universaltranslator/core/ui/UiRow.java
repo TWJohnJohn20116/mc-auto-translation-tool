@@ -86,7 +86,7 @@ public final class UiRow {
         return row;
     }
 
-    public static UiRow custom(String id, String label, UiCustomControl control) {
+    static UiRow custom(String id, String label, UiCustomControl control) {
         UiRow row = new UiRow(Kind.CUSTOM, id, label);
         row.custom = control;
         return row;

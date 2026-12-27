@@ -12,7 +12,7 @@ public interface UiCanvas {
     void fill(int left, int top, int right, int bottom, int argb);
 
     /**
-     * Fills a rectangle with rounded corners. An adapter may override this to round at the resolution
+     * Fills a rectangle with rounded corners in an opaque colour. An adapter may override this to round at the resolution
      * of the display instead of whole interface pixels.
      */
     default void roundFill(int left, int top, int right, int bottom, int radius, int argb) {

@@ -39,8 +39,9 @@ public final class UiPanelLayout {
      */
     public static UiPanelLayout calculate(int screenWidth, int screenHeight, int wantedSidebar,
             boolean hasNote) {
-        int marginX = screenWidth >= 300 ? 8 : 2;
-        int marginY = screenHeight >= 220 ? 4 : 2;
+        // Some of the game stays visible around the panel, unless the window has no room to spare.
+        int marginX = screenWidth >= 300 ? screenWidth / 24 : 2;
+        int marginY = screenHeight >= 220 ? screenHeight / 20 : 2;
         int width = Math.max(40, Math.min(MAX_WIDTH, screenWidth - marginX * 2));
         int height = Math.max(HEADER_HEIGHT + FOOTER_HEIGHT + ROW_HEIGHT,
                 Math.min(MAX_HEIGHT, screenHeight - marginY * 2));

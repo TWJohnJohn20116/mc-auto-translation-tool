@@ -19,6 +19,14 @@ public final class UiShapes {
             "..###..",
             ".......",
             "#..#..#"};
+    static final String[] POWER = {
+            "...#...",
+            ".#.#.#.",
+            "#..#..#",
+            "#..#..#",
+            "#.....#",
+            ".#...#.",
+            "..###.."};
     static final String[] SPEECH = {
             ".#######.",
             "#########",
@@ -32,8 +40,12 @@ public final class UiShapes {
     }
 
     /**
-     * Fills a rectangle with quarter-circle corners. Rows of equal width are merged, and no pixel is
-     * covered twice, so translucent colours stay even.
+     * Fills a rectangle with quarter-circle corners, for opaque colours only: the parts overlap.
+     *
+     * <p>Every part spans the full height between its two corner rows instead of being a thin strip.
+     * Minecraft 26.x orders drawing by bounds rounded to whole interface pixels, and a strip thinner
+     * than one of those could be sorted underneath the shape it belongs on top of, which showed as
+     * hairlines along rounded edges.
      */
     public static void roundFill(UiCanvas canvas, int left, int top, int right, int bottom, int radius,
             int argb) {
@@ -50,8 +62,7 @@ public final class UiShapes {
             while (end < corner && inset(corner, end) == inset) {
                 end++;
             }
-            canvas.fill(left + inset, top + row, right - inset, top + end, argb);
-            canvas.fill(left + inset, bottom - end, right - inset, bottom - row, argb);
+            canvas.fill(left + inset, top + row, right - inset, bottom - row, argb);
             row = end;
         }
         if (top + corner < bottom - corner) {
@@ -63,6 +74,26 @@ public final class UiShapes {
     private static int inset(int radius, int row) {
         double distance = radius - row - 0.5D;
         return radius - (int) Math.round(Math.sqrt(radius * (double) radius - distance * distance));
+    }
+
+    static void frame(UiCanvas canvas, UiRect area, int argb) {
+        canvas.fill(area.left, area.top, area.right, area.top + 1, argb);
+        canvas.fill(area.left, area.bottom - 1, area.right, area.bottom, argb);
+        canvas.fill(area.left, area.top + 1, area.left + 1, area.bottom - 1, argb);
+        canvas.fill(area.right - 1, area.top + 1, area.right, area.bottom - 1, argb);
+    }
+
+    static void dashedFrame(UiCanvas canvas, UiRect area, int argb) {
+        for (int x = area.left; x < area.right; x += 4) {
+            int end = Math.min(x + 2, area.right);
+            canvas.fill(x, area.top, end, area.top + 1, argb);
+            canvas.fill(x, area.bottom - 1, end, area.bottom, argb);
+        }
+        for (int y = area.top; y < area.bottom; y += 4) {
+            int end = Math.min(y + 2, area.bottom);
+            canvas.fill(area.left, y, area.left + 1, end, argb);
+            canvas.fill(area.right - 1, y, area.right, end, argb);
+        }
     }
 
     static void icon(UiCanvas canvas, String[] rows, int left, int top, int argb) {

@@ -3,6 +3,7 @@ package org.universaltranslator.core.ui;
 import org.universaltranslator.core.HudIndicatorColor;
 import org.universaltranslator.core.HudIndicatorContent;
 import org.universaltranslator.core.HudIndicatorCorner;
+import org.universaltranslator.core.HudIndicatorSettings;
 import org.universaltranslator.core.HudIndicatorVisibility;
 import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.SettingsDraft;
@@ -47,6 +48,10 @@ public final class UiPanelSelfTest {
         showsOnlyTheSelectedProvidersRows();
         countsUnsavedChanges();
         dragsTheHudPreview();
+        setsTheHudFromThePicture();
+        reachesThePictureByKeyboard();
+        fallsBackToPlainHudRows();
+        leavesRoomAroundThePanel();
         keepsDirectChoicesInRange();
         roundsCornersWithoutGaps();
         keepsEveryThemeReadable();
@@ -290,6 +295,107 @@ public final class UiPanelSelfTest {
         equal(1, fixture.pages.changes());
     }
 
+    private static void setsTheHudFromThePicture() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.hud");
+        fixture.draw();
+        check(!fixture.canvas.has("option.hud_corner"), "the picture replaces the plain rows");
+        fixture.clickUnder("hud.moments", 92);
+        equal(HudIndicatorVisibility.WHEN_DISABLED, fixture.draft.hudIndicatorVisibility());
+        fixture.clickUnder("hud.moments", 8);
+        equal(HudIndicatorVisibility.ALWAYS, fixture.draft.hudIndicatorVisibility());
+        fixture.clickUnder("hud.text", 55);
+        equal(HudIndicatorContent.LANGUAGE, fixture.draft.hudIndicatorContent());
+
+        fixture.draw();
+        Fill purple = fixture.canvas.findFill(HudIndicatorColor.LIGHT_PURPLE.argb());
+        fixture.panel.click(purple.left + 1, purple.top + 1);
+        equal(HudIndicatorColor.LIGHT_PURPLE, fixture.draft.hudIndicatorColor());
+
+        // A slider follows the pointer past its ends without leaving the range.
+        fixture.draw();
+        Text size = fixture.canvas.find("hud.size");
+        check(fixture.panel.click(size.x + 1, size.y + 14), "press the slider");
+        equal(HudIndicatorSettings.MIN_SIZE, fixture.draft.hudIndicatorSize());
+        fixture.panel.drag(WIDTH, 0);
+        equal(HudIndicatorSettings.MAX_SIZE, fixture.draft.hudIndicatorSize());
+        check(fixture.panel.release(), "slider released");
+
+        // Dragging to the far side changes the corner, and a corner target removes the offset again.
+        fixture.draw();
+        Fill scene = fixture.canvas.findFill(fixture.appearance.theme().scene);
+        Fill handle = fixture.canvas.findFill(HudIndicatorColor.LIGHT_PURPLE.argb());
+        fixture.panel.click(handle.left + 2, handle.top + 2);
+        equal(HudIndicatorCorner.TOP_LEFT, fixture.draft.hudIndicatorCorner());
+        equal(0, fixture.draft.hudIndicatorOffsetX());
+        fixture.panel.drag(handle.left + 122, handle.top + 22);
+        equal(HudIndicatorCorner.TOP_RIGHT, fixture.draft.hudIndicatorCorner());
+        fixture.panel.drag(WIDTH * 2, HEIGHT * 2);
+        fixture.panel.release();
+        equal(HudIndicatorCorner.BOTTOM_RIGHT, fixture.draft.hudIndicatorCorner());
+        equal(WIDTH - fixture.draft.hudIndicatorSize(), fixture.draft.hudLeft(WIDTH));
+        equal(HEIGHT - fixture.draft.hudIndicatorSize(), fixture.draft.hudTop(HEIGHT));
+        fixture.draw();
+        // The first part of a rounded shape spans its full height but not its full width.
+        fixture.panel.click(scene.left + 4, scene.top + 4);
+        equal(HudIndicatorCorner.TOP_LEFT, fixture.draft.hudIndicatorCorner());
+        equal(0, fixture.draft.hudIndicatorOffsetX());
+        equal(0, fixture.draft.hudIndicatorOffsetY());
+
+        // With the indicator off, only its switch reacts.
+        fixture.click("hud_indicator");
+        check(!fixture.draft.hudIndicator(), "switched off");
+        fixture.clickUnder("hud.moments", 92);
+        equal(HudIndicatorVisibility.ALWAYS, fixture.draft.hudIndicatorVisibility());
+    }
+
+    private static void reachesThePictureByKeyboard() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.hud");
+        Set<String> spoken = new HashSet<String>();
+        for (int step = 0; step < 14; step++) {
+            fixture.panel.key(UiKey.NEXT);
+            fixture.draw();
+            fixture.canvas.checkInside(WIDTH, HEIGHT, "focused picture");
+            fixture.canvas.checkNoOverlap("focused picture");
+            String narration = fixture.panel.narration();
+            int separator = narration.indexOf(": ");
+            spoken.add(separator < 0 ? narration : narration.substring(0, separator));
+            if (narration.startsWith("option.hud_margin")) {
+                fixture.panel.key(UiKey.RIGHT);
+                equal(5, fixture.draft.hudIndicatorMargin());
+                break;
+            }
+        }
+        for (String expected : new String[] {"option.hud_indicator", "option.hud_corner", "option.hud_color",
+                "option.hud_size", "option.hud_margin"}) {
+            check(spoken.contains(expected), expected + " in " + spoken);
+        }
+    }
+
+    private static void fallsBackToPlainHudRows() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.hud");
+        fixture.draw(320, 200, 0, 0);
+        check(!fixture.canvas.has("hud.moments"), "too small for the picture");
+        fixture.canvas.find("option.hud_corner");
+        Fill handle = fixture.canvas.findFill(HudIndicatorColor.GOLD.argb());
+        fixture.panel.click(handle.left + 2, handle.top + 2);
+        fixture.panel.drag(handle.left + 8, handle.top + 2);
+        fixture.panel.release();
+        check(fixture.draft.hudIndicatorOffsetX() > 0, "the small preview can be dragged too");
+    }
+
+    private static void leavesRoomAroundThePanel() {
+        for (int[] window : new int[][] {{WIDTH, HEIGHT}, {427, 240}, {640, 360}, {960, 540}}) {
+            UiRect panel = UiPanelLayout.calculate(window[0], window[1], 64, true).panel;
+            check(panel.left * 26 >= window[0] && (window[0] - panel.right) * 26 >= window[0],
+                    "side margin at " + window[0]);
+            check(panel.top * 21 >= window[1] && (window[1] - panel.bottom) * 21 >= window[1],
+                    "top margin at " + window[1]);
+        }
+    }
+
     private static void keepsDirectChoicesInRange() {
         Fixture fixture = new Fixture("deepseek", false);
         fixture.draft.setHudIndicatorSize(999);
@@ -315,7 +421,7 @@ public final class UiPanelSelfTest {
                     public void fill(int left, int top, int right, int bottom, int argb) {
                         for (int y = top; y < bottom; y++) {
                             for (int x = left; x < right; x++) {
-                                covered[y][x]++;
+                                covered[y][x] = 1;
                             }
                         }
                     }
@@ -328,7 +434,6 @@ public final class UiPanelSelfTest {
                 for (int y = 0; y < size; y++) {
                     int width = 0;
                     for (int x = 0; x < size + 3; x++) {
-                        check(covered[y][x] <= 1, "a pixel is painted twice");
                         equal(covered[y][x], covered[size - 1 - y][x]);
                         equal(covered[y][x], covered[y][size + 2 - x]);
                         width += covered[y][x];
@@ -364,6 +469,8 @@ public final class UiPanelSelfTest {
                 readable(theme.onAccent, theme.accent, at + "accented button");
                 readable(theme.onAccent, theme.accentHover, at + "accented button, hovered");
                 readable(theme.text, theme.controlHover, at + "hovered control");
+                readable(theme.text, theme.tabActive, at + "chosen card");
+                readable(theme.sceneText, theme.scene, at + "preview label");
             }
         }
         equal(UiAccent.CYAN, UiAccent.fromConfig("no such colour"));
@@ -499,6 +606,13 @@ public final class UiPanelSelfTest {
             draw();
             Text target = canvas.find(text);
             panel.click(target.x + 1, target.y + 1);
+        }
+
+        /** Clicks the card {@code offset} pixels right of its group's caption; card names may be cut. */
+        private void clickUnder(String caption, int offset) {
+            draw();
+            Text group = canvas.find(caption);
+            panel.click(group.x + offset, group.y + 20);
         }
 
         private void nextPage() {

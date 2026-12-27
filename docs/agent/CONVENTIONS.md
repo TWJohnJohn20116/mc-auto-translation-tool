@@ -46,6 +46,9 @@
   （`SelfDrawnScreen`）接上，其餘平台仍用按鈕畫面。新增或調整設定項時，兩邊都要改，直到按鈕畫面移除為止。
   滑鼠左鍵要跟 `InputConstants.MOUSE_BUTTON_LEFT` 比對：26.3 起它是 `1`，寫死 `0` 會讓所有點擊失效，而
   自測只測共用層，抓不到這種錯。
+  分頁可用 `UiPageLayout` 自訂排版（目前是 HUD 的 `HudPageLayout`），但設定仍要是 `UiRow`，鍵盤、朗讀與
+  未儲存計數才會一致；`fits` 回傳 false 時退回一般列表。`UiShapes.roundFill` 的矩形互相重疊，只能用不透明色，
+  不要改回細橫條：26.x 用取整後的外框決定疊放順序，不足一個介面像素的橫條會被畫到底層。
   可點區域一律在繪製時登記，不要另外算一份座標；行為改動要補 `UiPanelSelfTest`。
 - **`TargetLanguage.displayName()` 保持各語言的自稱**（简体中文／繁體中文／日本語）：`TranslationPrompt`
   用它組提示詞，`CoreSelfTest` 也把它當契約測，不要改成語言鍵。

@@ -5,6 +5,7 @@ import org.universaltranslator.core.HudIndicatorContent;
 import org.universaltranslator.core.HudIndicatorCorner;
 import org.universaltranslator.core.HudIndicatorSettings;
 import org.universaltranslator.core.HudIndicatorVisibility;
+import org.universaltranslator.core.HudLabelCache;
 import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.SettingsDraft;
 import org.universaltranslator.core.SettingsSelectionList;
@@ -42,6 +43,7 @@ public final class SettingsPages {
     private static final String QUALITY = "quality";
     private static final String SCREEN = "screen.universal_translator.";
     private static final String OPTION = SCREEN + "option.";
+    private static final String HUD = SCREEN + "hud.";
     private static final String VALUE = "value.universal_translator.";
 
     /** What the pages need from the platform screen that owns them. */
@@ -242,26 +244,18 @@ public final class SettingsPages {
 
     private UiPage hud() {
         BooleanSupplier details = draft::hudDetailsEnabled;
+        HudPreviewControl preview = new HudPreviewControl(draft, tr(HudLabelCache.ACTIVITY_KEY));
         List<UiRow> rows = new ArrayList<UiRow>();
         rows.add(toggle("hud", OPTION + "hud_indicator", draft::hudIndicator, draft::toggleHudIndicator));
-        rows.add(UiRow.custom("hud-preview", tr(OPTION + "hud_drag_hint"), new HudPreviewControl(draft))
-                .enabledWhen(details));
+        rows.add(UiRow.custom("hud-preview", tr(OPTION + "hud_drag_hint"), preview).enabledWhen(details));
         final HudIndicatorCorner[] corners = HudIndicatorCorner.values();
         String[] cornerNames = new String[corners.length];
         for (int index = 0; index < corners.length; index++) {
             cornerNames[index] = named("hud_corner.", corners[index].configName());
         }
-        rows.add(choice("hud-corner", OPTION + "hud_corner", cornerNames,
+        rows.add(choice(HudPreviewControl.CORNER_ROW, OPTION + "hud_corner", cornerNames,
                 () -> indexOf(corners, draft.hudIndicatorCorner()),
-                index -> draft.setHudIndicatorCorner(corners[index]), draft::hudIndicatorCorner)
-                .enabledWhen(details));
-        rows.add(track("hud-size", UiRow.stepper("hud-size", label(OPTION + "hud_size"),
-                HudIndicatorSettings.MIN_SIZE, HudIndicatorSettings.MAX_SIZE,
-                draft::hudIndicatorSize, draft::setHudIndicatorSize), draft::hudIndicatorSize)
-                .enabledWhen(details));
-        rows.add(track("hud-margin", UiRow.stepper("hud-margin", label(OPTION + "hud_margin"),
-                HudIndicatorSettings.MIN_MARGIN, HudIndicatorSettings.MAX_MARGIN,
-                draft::hudIndicatorMargin, draft::setHudIndicatorMargin), draft::hudIndicatorMargin)
+                index -> draft.snapHudToCorner(corners[index]), draft::hudIndicatorCorner)
                 .enabledWhen(details));
         final HudIndicatorColor[] colors = HudIndicatorColor.values();
         String[] colorNames = new String[colors.length];
@@ -272,10 +266,20 @@ public final class SettingsPages {
                 () -> indexOf(colors, draft.hudIndicatorColor()),
                 index -> draft.setHudIndicatorColor(colors[index]), draft::hudIndicatorColor)
                 .enabledWhen(details));
+        rows.add(track("hud-size", UiRow.stepper("hud-size", label(OPTION + "hud_size"),
+                HudIndicatorSettings.MIN_SIZE, HudIndicatorSettings.MAX_SIZE,
+                draft::hudIndicatorSize, draft::setHudIndicatorSize), draft::hudIndicatorSize)
+                .enabledWhen(details));
+        rows.add(track("hud-margin", UiRow.stepper("hud-margin", label(OPTION + "hud_margin"),
+                HudIndicatorSettings.MIN_MARGIN, HudIndicatorSettings.MAX_MARGIN,
+                draft::hudIndicatorMargin, draft::setHudIndicatorMargin), draft::hudIndicatorMargin)
+                .enabledWhen(details));
         final HudIndicatorContent[] contents = HudIndicatorContent.values();
         String[] contentNames = new String[contents.length];
         for (int index = 0; index < contents.length; index++) {
-            contentNames[index] = named("hud_content.", contents[index].configName());
+            // The game draws a square and no text here, which the older name "dot" does not say.
+            contentNames[index] = contents[index] == HudIndicatorContent.DOT ? tr(HUD + "no_text")
+                    : named("hud_content.", contents[index].configName());
         }
         rows.add(choice("hud-content", OPTION + "hud_content", contentNames,
                 () -> indexOf(contents, draft.hudIndicatorContent()),
@@ -290,7 +294,19 @@ public final class SettingsPages {
                 () -> indexOf(moments, draft.hudIndicatorVisibility()),
                 index -> draft.setHudIndicatorVisibility(moments[index]), draft::hudIndicatorVisibility)
                 .enabledWhen(details));
-        return page("hud", rows);
+
+        HudPageLayout.Captions captions = new HudPageLayout.Captions();
+        captions.color = tr(HUD + "color");
+        captions.size = tr(HUD + "size");
+        captions.margin = tr(HUD + "margin");
+        captions.text = tr(HUD + "text");
+        captions.moments = tr(HUD + "moments");
+        captions.contentCards = contentNames.clone();
+        captions.contentCards[HudIndicatorContent.ACTIVITY.ordinal()] = tr(HUD + "card_status");
+        captions.momentCards = momentNames.clone();
+        captions.momentCards[HudIndicatorVisibility.WHILE_TRANSLATING.ordinal()] = tr(HUD + "card_active");
+        captions.momentCards[HudIndicatorVisibility.WHEN_DISABLED.ordinal()] = tr(HUD + "card_off");
+        return page("hud", rows).arrangedBy(new HudPageLayout(preview, captions));
     }
 
     // ------------------------------------------------------------------ row helpers

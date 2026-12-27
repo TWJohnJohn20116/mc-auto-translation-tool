@@ -370,6 +370,48 @@ public final class SettingsDraft {
                 : hudIndicatorMargin;
     }
 
+    /** Left edge of the indicator in a window of the given width, kept on screen like the game does. */
+    public int hudLeft(int screenWidth) {
+        return Math.max(0, Math.min(screenWidth - hudIndicatorSize,
+                hudAnchorX(screenWidth) + hudIndicatorOffsetX));
+    }
+
+    /** Top edge of the indicator. See {@link #hudLeft(int)}. */
+    public int hudTop(int screenHeight) {
+        return Math.max(0, Math.min(screenHeight - hudIndicatorSize,
+                hudAnchorY(screenHeight) + hudIndicatorOffsetY));
+    }
+
+    /** Moves the indicator into a corner and drops whatever a drag had added to its position. */
+    public void snapHudToCorner(HudIndicatorCorner corner) {
+        hudIndicatorCorner = corner;
+        hudIndicatorOffsetX = 0;
+        hudIndicatorOffsetY = 0;
+    }
+
+    /**
+     * Places the indicator's top left pixel in a window of the given size.
+     *
+     * <p>It hugs whichever corner is nearest. An offset is limited, so with a fixed corner the far
+     * side of a wide window could not be reached, and the indicator would drift when the window is
+     * resized.
+     */
+    public void placeHud(int left, int top, int screenWidth, int screenHeight) {
+        int x = Math.max(0, Math.min(screenWidth - hudIndicatorSize, left));
+        int y = Math.max(0, Math.min(screenHeight - hudIndicatorSize, top));
+        boolean right = x * 2 + hudIndicatorSize > screenWidth;
+        boolean bottom = y * 2 + hudIndicatorSize > screenHeight;
+        hudIndicatorCorner = bottom
+                ? (right ? HudIndicatorCorner.BOTTOM_RIGHT : HudIndicatorCorner.BOTTOM_LEFT)
+                : (right ? HudIndicatorCorner.TOP_RIGHT : HudIndicatorCorner.TOP_LEFT);
+        hudIndicatorOffsetX = boundedOffset(x - hudAnchorX(screenWidth));
+        hudIndicatorOffsetY = boundedOffset(y - hudAnchorY(screenHeight));
+    }
+
+    private static int boundedOffset(int value) {
+        return Math.max(HudIndicatorSettings.MIN_OFFSET, Math.min(HudIndicatorSettings.MAX_OFFSET, value));
+    }
+
     public void beginHudDrag(double mouseX, double mouseY) {
         hudDragging = true;
         hudDragLastX = mouseX;

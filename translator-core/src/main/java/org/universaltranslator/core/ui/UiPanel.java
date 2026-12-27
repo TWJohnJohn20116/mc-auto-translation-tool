@@ -50,7 +50,8 @@ public final class UiPanel {
         void click(double x, double y);
     }
 
-    private interface Drag {
+    /** Follows the pointer from the press, which is its first call, until the button is released. */
+    interface Drag {
         void to(double x, double y);
 
         void end();
@@ -63,6 +64,60 @@ public final class UiPanel {
         private Hit(UiRect area, ClickHandler handler) {
             this.area = area;
             this.handler = handler;
+        }
+    }
+
+    /** What a page layout or a custom control may use while it draws one frame. */
+    final class Stage {
+        final UiCanvas canvas;
+        final UiMetrics metrics = UiPanel.this.metrics;
+        final UiTheme theme = UiPanel.this.theme;
+        final int screenWidth;
+        final int screenHeight;
+        private final int mouseX;
+        private final int mouseY;
+
+        private Stage(UiCanvas canvas, int screenWidth, int screenHeight, int mouseX, int mouseY) {
+            this.canvas = canvas;
+            this.screenWidth = Math.max(1, screenWidth);
+            this.screenHeight = Math.max(1, screenHeight);
+            this.mouseX = mouseX;
+            this.mouseY = mouseY;
+        }
+
+        UiRow row(String id) {
+            for (UiRow row : pages.get(pageIndex).rows.get()) {
+                if (row.id.equals(id)) {
+                    return row;
+                }
+            }
+            throw new IllegalArgumentException("No such row: " + id);
+        }
+
+        boolean focused(String id) {
+            return zone == Zone.ROW && id.equals(focusedRow);
+        }
+
+        boolean over(UiRect area) {
+            return area.contains(mouseX, mouseY);
+        }
+
+        /** Remembers where a row is, so that a list opened from the keyboard hangs from it. */
+        void place(UiRow row, UiRect area) {
+            rowBounds.put(row.id, area);
+        }
+
+        void plainRow(UiRow row, UiRect area) {
+            place(row, area);
+            drawRow(canvas, row, area, over(area), mouseX, mouseY);
+        }
+
+        void click(UiRect area, Runnable action) {
+            hit(area, (x, y) -> action.run());
+        }
+
+        void follow(UiRect area, Drag started) {
+            hit(area, (x, y) -> startDrag(started, x, y));
         }
     }
 
@@ -103,6 +158,10 @@ public final class UiPanel {
     private OpenList list;
     private Drag drag;
     private UiPanelLayout layout;
+    /** The frame being drawn. */
+    private Stage stage;
+    /** True while the page draws its own arrangement, which never scrolls. */
+    private boolean arranged;
     private BooleanSupplier animated = () -> true;
     private Supplier<UiAppearance> appearance = () -> UiAppearance.DEFAULT;
     /** Null while the screen only follows the appearance and does not offer to change it. */
@@ -213,7 +272,15 @@ public final class UiPanel {
         if (layout.sidebar.width() > 0) {
             drawSidebar(canvas, hoverX, hoverY);
         }
-        UiRow hovered = drawRows(canvas, rows, hoverX, hoverY);
+        stage = new Stage(canvas, screenWidth, screenHeight, hoverX, hoverY);
+        arranged = page.layout != null && page.layout.fits(layout.content.width(), layout.content.height());
+        UiRow hovered = null;
+        if (arranged) {
+            scroll[pageIndex] = 0;
+            page.layout.draw(stage, layout.content);
+        } else {
+            hovered = drawRows(canvas, rows, hoverX, hoverY);
+        }
         drawNote(canvas, page, hovered);
         drawFooter(canvas, hoverX, hoverY);
     }
@@ -409,26 +476,9 @@ public final class UiPanel {
             case TEXT:
                 return drawField(canvas, row, right, controlTop, inner);
             case CUSTOM: {
-                final int left = right - row.custom.width();
-                final int top = area.top + (area.height() - row.custom.height()) / 2;
-                row.custom.draw(canvas, theme, left, top, enabled);
-                if (enabled) {
-                    hit(area, (x, y) -> {
-                        if (row.custom.press(x, y, left, top)) {
-                            drag = new Drag() {
-                                @Override
-                                public void to(double dragX, double dragY) {
-                                    row.custom.drag(dragX, dragY);
-                                }
-
-                                @Override
-                                public void end() {
-                                    row.custom.release();
-                                }
-                            };
-                        }
-                    });
-                }
+                int left = right - row.custom.width();
+                int top = area.top + (area.height() - row.custom.height()) / 2;
+                row.custom.draw(stage, new UiRect(left, top, right, top + row.custom.height()), enabled);
                 return left;
             }
             default:
@@ -977,7 +1027,7 @@ public final class UiPanel {
     }
 
     private void reveal(List<UiRow> rows, String id) {
-        if (layout == null) {
+        if (layout == null || arranged) {
             return;
         }
         int target = 0;
@@ -1077,6 +1127,7 @@ public final class UiPanel {
         }
         previousPage = pageIndex;
         pageIndex = index;
+        arranged = false;
         pageChangedAt = now;
     }
 
@@ -1180,6 +1231,9 @@ public final class UiPanel {
 
     /** First row that has to be on top for the last one to be completely visible. */
     private int maxScroll(List<UiRow> rows) {
+        if (arranged) {
+            return 0;
+        }
         int used = 0;
         for (int index = rows.size() - 1; index >= 0; index--) {
             used += rowHeight(rows.get(index));
