@@ -85,6 +85,7 @@ public final class CoreSelfTest {
         animatesSettingsUiDeterministically();
         laysOutInPlaceSettingsLists();
         keepsSettingsActionsReachable();
+        keepsSettingsDraftRulesInCore();
         roundTripsHotkeyNames();
         exportsSecretFreeDiagnostics();
         reportsOfflineStartupDiagnostics();
@@ -1283,6 +1284,241 @@ public final class CoreSelfTest {
      * back as a decimal number that the old parser could not read; the hotkey then silently reverted to
      * its default on the next start. A value an older build already wrote that way still has to load.
      */
+    /**
+     * The settings screens share one draft and one set of event rules. These assertions pin the
+     * defaults-to-save round trip, every toggle and cycle, provider-dependent decisions and HUD drag
+     * clamping so a platform screen cannot quietly drift from the others again.
+     */
+    private static void keepsSettingsDraftRulesInCore() {
+        SettingsDraft draft = SettingsDraft.builder()
+                .enabled(true)
+                .translateChat(false)
+                .translateOther(true)
+                .translateVanilla(false)
+                .translateOutgoing(true)
+                .translatePlayerNames(false)
+                .animatedUi(true)
+                .hudIndicator(true)
+                .diskCache(false)
+                .offlineAutoDownload(true)
+                .offlineModel(OfflineModel.QUALITY)
+                .apiFallback(false)
+                .displayMode(TranslationDisplayMode.ORIGINAL_AND_TRANSLATED)
+                .translateEnglishOnly(true)
+                .translatedTextColor(TranslationTextColor.GOLD)
+                .hudIndicatorCorner(HudIndicatorCorner.TOP_RIGHT)
+                .hudIndicatorSize(10)
+                .hudIndicatorMargin(7)
+                .hudIndicatorColor(HudIndicatorColor.GOLD)
+                .hudIndicatorContent(HudIndicatorContent.LANGUAGE)
+                .hudIndicatorVisibility(HudIndicatorVisibility.WHEN_DISABLED)
+                .hudIndicatorOffsetX(12)
+                .hudIndicatorOffsetY(-9)
+                .provider("deepseek")
+                .llmEndpoint("https://api.example.test/v1")
+                .llmApiKey("test-key")
+                .llmModel("test-model")
+                .targetLanguage("zh_tw")
+                .outgoingTargetLanguage("EN-us")
+                .quality(TranslationQuality.HIGH)
+                .workers(8)
+                .batchSize(4)
+                .endpointText("http://127.0.0.1:5000/translate")
+                .blockedKeywords("alpha,beta")
+                .disabledKinds("chat,world")
+                .customPromptText("Keep names")
+                .build();
+        assertTrue(draft.enabled());
+        assertFalse(draft.translateChat());
+        assertTrue(draft.translateOther());
+        assertFalse(draft.translateVanilla());
+        assertTrue(draft.translateOutgoing());
+        assertFalse(draft.translatePlayerNames());
+        assertTrue(draft.animatedUi());
+        assertTrue(draft.hudIndicator());
+        assertFalse(draft.diskCache());
+        assertTrue(draft.offlineAutoDownload());
+        assertEquals(OfflineModel.QUALITY, draft.offlineModel());
+        assertFalse(draft.apiFallback());
+        assertEquals(TranslationDisplayMode.ORIGINAL_AND_TRANSLATED, draft.displayMode());
+        assertTrue(draft.translateEnglishOnly());
+        assertEquals(TranslationTextColor.GOLD, draft.translatedTextColor());
+        assertEquals(HudIndicatorCorner.TOP_RIGHT, draft.hudIndicatorCorner());
+        assertEquals(10, draft.hudIndicatorSize());
+        assertEquals(7, draft.hudIndicatorMargin());
+        assertEquals(HudIndicatorColor.GOLD, draft.hudIndicatorColor());
+        assertEquals(HudIndicatorContent.LANGUAGE, draft.hudIndicatorContent());
+        assertEquals(HudIndicatorVisibility.WHEN_DISABLED, draft.hudIndicatorVisibility());
+        assertEquals(12, draft.hudIndicatorOffsetX());
+        assertEquals(-9, draft.hudIndicatorOffsetY());
+        assertEquals("deepseek", draft.provider());
+        assertEquals("https://api.example.test/v1", draft.llmEndpoint());
+        assertEquals("test-key", draft.llmApiKey());
+        assertEquals("test-model", draft.llmModel());
+        assertEquals(TargetLanguage.TRADITIONAL_CHINESE, draft.targetLanguage());
+        assertEquals(TargetLanguage.ENGLISH, draft.outgoingTargetLanguage());
+        assertEquals(TranslationQuality.HIGH, draft.quality());
+        assertEquals(8, draft.workers());
+        assertEquals(4, draft.batchSize());
+        assertEquals("http://127.0.0.1:5000/translate", draft.endpointText());
+        assertEquals("alpha,beta", draft.blockedKeywords());
+        assertEquals("chat,world", draft.disabledKinds());
+        assertEquals("Keep names", draft.customPromptText());
+        assertEquals("Keep names", draft.customPromptForSave());
+        assertTrue(draft.usesLlmProvider());
+        assertFalse(draft.isOfflineProvider());
+        assertFalse(draft.isLibreTranslateProvider());
+        assertTrue(draft.hudDetailsEnabled());
+        assertTrue(draft.outgoingTargetEnabled());
+        HudIndicatorSettings snapshot = draft.hudIndicatorSettings();
+        assertTrue(snapshot.isIndicator());
+        assertEquals(HudIndicatorCorner.TOP_RIGHT, snapshot.getCorner());
+        assertEquals(12, snapshot.getOffsetX());
+        assertEquals(-9, snapshot.getOffsetY());
+
+        draft.toggleEnabled(); draft.toggleTranslateChat(); draft.toggleTranslateOther();
+        draft.toggleTranslateVanilla(); draft.toggleTranslateOutgoing(); draft.toggleTranslatePlayerNames();
+        draft.toggleAnimatedUi(); draft.toggleHudIndicator(); draft.toggleDiskCache();
+        draft.toggleOfflineAutoDownload(); draft.toggleApiFallback(); draft.toggleTranslateEnglishOnly();
+        assertFalse(draft.enabled());
+        assertTrue(draft.translateChat());
+        assertFalse(draft.translateOther());
+        assertTrue(draft.translateVanilla());
+        assertFalse(draft.translateOutgoing());
+        assertTrue(draft.translatePlayerNames());
+        assertFalse(draft.animatedUi());
+        assertFalse(draft.hudIndicator());
+        assertTrue(draft.diskCache());
+        assertFalse(draft.offlineAutoDownload());
+        assertTrue(draft.apiFallback());
+        assertFalse(draft.translateEnglishOnly());
+        assertFalse(draft.hudDetailsEnabled());
+        assertFalse(draft.outgoingTargetEnabled());
+
+        draft.nextDisplayMode();
+        assertEquals(TranslationDisplayMode.TRANSLATED_ONLY, draft.displayMode());
+        draft.nextDisplayMode();
+        assertEquals(TranslationDisplayMode.ORIGINAL_AND_TRANSLATED, draft.displayMode());
+        draft.nextTranslatedTextColor();
+        assertEquals(TranslationTextColor.LIGHT_PURPLE, draft.translatedTextColor());
+        draft.nextOfflineModel();
+        assertEquals(OfflineModel.LITE, draft.offlineModel());
+        draft.nextQuality();
+        assertEquals(TranslationQuality.FAST, draft.quality());
+
+        int[] workers = new int[] {12, 16, 1, 2, 4, 6, 8};
+        for (int expected : workers) {
+            draft.nextWorkers();
+            assertEquals(expected, draft.workers());
+        }
+        int[] batches = new int[] {8, 12, 16, 1, 2, 4};
+        for (int expected : batches) {
+            draft.nextBatchSize();
+            assertEquals(expected, draft.batchSize());
+        }
+        assertEquals(1, SettingsDraft.cycleChoice(99, new int[] {1, 4, 16}));
+        assertEquals(99, SettingsDraft.cycleChoice(99, new int[0]));
+
+        draft.nextHudIndicatorCorner();
+        assertEquals(HudIndicatorCorner.BOTTOM_LEFT, draft.hudIndicatorCorner());
+        draft.nextHudIndicatorSize();
+        assertEquals(11, draft.hudIndicatorSize());
+        draft.nextHudIndicatorMargin();
+        assertEquals(8, draft.hudIndicatorMargin());
+        draft.nextHudIndicatorColor();
+        assertEquals(HudIndicatorColor.YELLOW, draft.hudIndicatorColor());
+        draft.nextHudIndicatorContent();
+        assertEquals(HudIndicatorContent.PROVIDER, draft.hudIndicatorContent());
+        draft.nextHudIndicatorVisibility();
+        assertEquals(HudIndicatorVisibility.ALWAYS, draft.hudIndicatorVisibility());
+
+        SettingsDraft bounds = SettingsDraft.builder()
+                .hudIndicatorSize(HudIndicatorSettings.MAX_SIZE)
+                .hudIndicatorMargin(HudIndicatorSettings.MAX_MARGIN)
+                .build();
+        bounds.nextHudIndicatorSize();
+        bounds.nextHudIndicatorMargin();
+        assertEquals(HudIndicatorSettings.MIN_SIZE, bounds.hudIndicatorSize());
+        assertEquals(HudIndicatorSettings.MIN_MARGIN, bounds.hudIndicatorMargin());
+
+        draft.selectProvider("libretranslate");
+        assertTrue(draft.isLibreTranslateProvider());
+        assertFalse(draft.usesLlmProvider());
+        draft.selectProvider("offline");
+        assertTrue(draft.isOfflineProvider());
+        assertFalse(draft.isLibreTranslateProvider());
+        draft.selectProvider(null);
+        assertFalse(draft.usesLlmProvider());
+        assertFalse(draft.isOfflineProvider());
+        draft.applyLlmSettings("https://changed.test/v1", "model-b", "key-b");
+        assertEquals("https://changed.test/v1", draft.llmEndpoint());
+        assertEquals("model-b", draft.llmModel());
+        assertEquals("key-b", draft.llmApiKey());
+        draft.setTargetLanguage("ja");
+        draft.setOutgoingTargetLanguage("ko");
+        assertEquals(TargetLanguage.JAPANESE, draft.targetLanguage());
+        assertEquals(TargetLanguage.KOREAN, draft.outgoingTargetLanguage());
+        draft.syncTextFields("http://localhost:5000", "new keywords", "world", "new prompt");
+        assertEquals("http://localhost:5000", draft.endpointText());
+        assertEquals("new keywords", draft.blockedKeywords());
+        assertEquals("world", draft.disabledKinds());
+        assertEquals("new prompt", draft.customPromptForSave());
+        StringBuilder longPrompt = new StringBuilder();
+        for (int index = 0; index < UiLimits.PROMPT_EDITOR_MAX_CHARS + 40; index++) {
+            longPrompt.append('a');
+        }
+        draft.setCustomPromptText(longPrompt.toString());
+        assertEquals(UiLimits.PROMPT_MAX_CHARS, draft.customPromptForSave().length());
+
+        SettingsDraft hud = SettingsDraft.builder()
+                .hudIndicatorCorner(HudIndicatorCorner.TOP_LEFT)
+                .hudIndicatorSize(6)
+                .hudIndicatorMargin(4)
+                .build();
+        assertEquals(4, hud.hudAnchorX(HudPreviewGeometry.SCREEN_WIDTH));
+        assertEquals(4, hud.hudAnchorY(HudPreviewGeometry.SCREEN_HEIGHT));
+        hud.beginHudDrag(100.0D, 100.0D);
+        assertTrue(hud.hudDragging());
+        assertTrue(hud.dragHudTo(110.0D, 104.0D, 0.2D, 4, 4,
+                HudPreviewGeometry.SCREEN_WIDTH, HudPreviewGeometry.SCREEN_HEIGHT));
+        assertEquals(50, hud.hudIndicatorOffsetX());
+        assertEquals(20, hud.hudIndicatorOffsetY());
+        hud.dragHudTo(10000.0D, 10000.0D, 0.2D, 4, 4,
+                HudPreviewGeometry.SCREEN_WIDTH, HudPreviewGeometry.SCREEN_HEIGHT);
+        assertEquals(HudIndicatorSettings.MAX_OFFSET, hud.hudIndicatorOffsetX());
+        assertEquals(230, hud.hudIndicatorOffsetY());
+        hud.dragHudTo(-10000.0D, -10000.0D, 0.2D, 4, 4,
+                HudPreviewGeometry.SCREEN_WIDTH, HudPreviewGeometry.SCREEN_HEIGHT);
+        assertEquals(-4, hud.hudIndicatorOffsetX());
+        assertEquals(-4, hud.hudIndicatorOffsetY());
+        assertFalse(hud.dragHudTo(0.0D, 0.0D, 0.0D, 4, 4, 320, 240));
+        assertTrue(hud.endHudDrag());
+        assertFalse(hud.hudDragging());
+        assertFalse(hud.endHudDrag());
+        assertFalse(hud.dragHudTo(1.0D, 1.0D, 1.0D, 4, 4, 320, 240));
+        hud.beginHudDrag(5.0D, 6.0D);
+        int savedX = hud.hudIndicatorOffsetX();
+        hud.cancelHudDrag();
+        assertFalse(hud.hudDragging());
+        assertEquals(savedX, hud.hudIndicatorOffsetX());
+        SettingsDraft bottomRight = SettingsDraft.builder()
+                .hudIndicatorCorner(HudIndicatorCorner.BOTTOM_RIGHT)
+                .hudIndicatorSize(6)
+                .hudIndicatorMargin(4)
+                .build();
+        assertEquals(310, bottomRight.hudAnchorX(320));
+        assertEquals(230, bottomRight.hudAnchorY(240));
+
+        assertEquals(48, HudPreviewGeometry.height(100, 180));
+        assertEquals(0, HudPreviewGeometry.height(200, 180));
+        assertTrue(Math.abs(HudPreviewGeometry.scale(320, 48) - 0.2D) < 0.0001D);
+        assertTrue(HudPreviewGeometry.scale(0, 48) == 0.0D);
+        int handleX = HudPreviewGeometry.handleX(0, 320, 0, 4, -999, 0.2D);
+        assertEquals(0, handleX);
+        assertTrue(HudPreviewGeometry.insideHandle(handleX + 1, 1, handleX, 0));
+        assertFalse(HudPreviewGeometry.insideHandle(handleX + 9, 1, handleX, 0));
+    }
+
     private static void roundTripsHotkeyNames() {
         String[] names = new String[] {
                 "A", "Z", "0", "9", "F1", "F12", "F24",
