@@ -144,6 +144,10 @@ final class LegacyConfig {
         return lastLoaded;
     }
 
+    static void clearCaches() {
+        ConfigStore.clearCaches();
+    }
+
     private LegacyConfig wrap(ConfigSnapshot next) {
         return new LegacyConfig(next);
     }
