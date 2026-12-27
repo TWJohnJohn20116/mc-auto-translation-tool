@@ -288,9 +288,9 @@ final class EngineBlocks {
             int left = card.left + 5;
             if (!logo.isEmpty()) {
                 int size = details.isEmpty() ? 14 : 24;
-                int inset = (card.height() - size) / 2;
-                UiControls.logo(stage, logo, card.left + inset, card.top + inset, size);
-                left = card.left + inset + size + (details.isEmpty() ? 4 : 7);
+                int margin = (card.height() - size) / 2;
+                UiControls.logo(stage, logo, card.left + margin, card.top + margin, size);
+                left = card.left + margin + size + (details.isEmpty() ? 4 : 7);
             }
             int room = card.right - 4 - left;
             stage.canvas.text(UiText.ellipsize(stage.metrics, row.label, room), left,
