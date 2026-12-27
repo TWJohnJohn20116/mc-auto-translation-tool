@@ -2,32 +2,17 @@ import assert from "node:assert/strict";
 import { readFile, readdir, stat } from "node:fs/promises";
 import test from "node:test";
 
+// GitHub Pages 部署的是 `output: "export"` 的靜態產物，不是 Worker SSR 回應。
+// `basePath` 讓首頁 HTML 落在 dist/client/<basePath>.html。
+const BASE_PATH = "/mc-auto-translation-tool";
+const EXPORT_HTML = new URL(`../dist/client${BASE_PATH}.html`, import.meta.url);
+
 async function render() {
-  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
-  workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
-  const { default: worker } = await import(workerUrl.href);
-
-  return worker.fetch(
-    new Request("http://localhost/", { headers: { accept: "text/html" } }),
-    { ASSETS: assetStore(), DB: undefined },
-    { waitUntil() {}, passThroughOnException() {} },
-  );
-}
-
-// Serves `public/` from disk instead of answering 404 to everything, so a missing
-// or renamed asset fails the suite rather than being hidden by the stub.
-function assetStore() {
-  return {
-    async fetch(request) {
-      const { pathname } = new URL(request.url);
-      try {
-        const body = await readFile(new URL(`../public${pathname}`, import.meta.url));
-        return new Response(body, { status: 200 });
-      } catch {
-        return new Response("Not found", { status: 404 });
-      }
-    },
-  };
+  const html = await readFile(EXPORT_HTML, "utf8");
+  return new Response(html, {
+    status: 200,
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
 }
 
 const escapeRe = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -141,16 +126,13 @@ test("server-renders the public-benefit project home page", async () => {
   assert.match(html, /summary_large_image/);
   assert.doesNotMatch(html, /Your site is taking shape|Building your site/);
 
-  // Link previews must not point at an unrelated origin. `metadataBase` only
-  // comes from `NEXT_PUBLIC_SITE_URL`; a repository-shaped fallback would resolve
-  // `/og-card.png` to `<host>/og-card.png` (the base path is discarded), which is
-  // an image no server hosts.
+  // 社群預覽圖不能指向無關網域。`metadataBase` 只取自 `NEXT_PUBLIC_SITE_URL`，
+  // 刻意不設備用 origin；以 `/` 開頭的路徑會在解析時丟掉 base path，因此
+  // layout.tsx 把 `${BASE_PATH}/og-card.png` 寫進 og:image／twitter:image。
   //
-  // 這條斷言必須雙向明確。只驗「結尾是 /og-card.png」時，正確的絕對 URL 與指向錯誤網域的
-  // URL 都通過，測試卻分不出來。所以：有設 `NEXT_PUBLIC_SITE_URL` 就要求同來源的絕對 URL；
-  // 沒設時 Next 會拿請求來源（本測試是 http://localhost:3000）補全相對路徑，因此要求
-  // pathname 正好是 `/og-card.png` 且來源只能是那個 loopback（該模式在 website/README.md
-  // 的部署章節有說明）。
+  // 這條斷言必須雙向明確：設了 `NEXT_PUBLIC_SITE_URL` 就要求同來源絕對 URL，
+  // 沒設時要求 pathname 為 `<basePath>/og-card.png` 且來源只能是 loopback。
+  const expectedImagePath = `${BASE_PATH}/og-card.png`;
   const socialImages = [
     ...html.matchAll(
       /<meta[^>]+(?:property="og:image"|name="twitter:image")[^>]+content="([^"]+)"/g,
@@ -171,9 +153,9 @@ test("server-renders the public-benefit project home page", async () => {
         content.startsWith(`${siteOrigin}/`),
         `NEXT_PUBLIC_SITE_URL=${siteOrigin} 時社交預覽圖必須是同來源的絕對 URL：${content}`,
       );
-      assert.equal(new URL(content).pathname, "/og-card.png", content);
+      assert.equal(new URL(content).pathname, expectedImagePath, content);
     } else {
-      assert.equal(new URL(content).pathname, "/og-card.png", content);
+      assert.equal(new URL(content).pathname, expectedImagePath, content);
       assert.equal(
         new URL(content).origin,
         "http://localhost:3000",
@@ -208,6 +190,9 @@ test("keeps privacy and public-benefit claims in source", async () => {
     "metadataBase 不得有硬寫的備用網域：`/og-card.png` 會把 base path 丟掉",
   );
   // Open Graph 與 Twitter 兩張卡片必須共用同一個圖檔路徑，否則只會有一邊被更新。
+  assert.match(layout, /const BASE_PATH = "\/mc-auto-translation-tool"/);
+  // vinext 的 resolveMetadataUrl 會把 metadataBase.pathname（basePath）接到
+  // 這個路徑前；若再自己加 BASE_PATH 會變成雙重子路徑而 404。
   assert.match(layout, /const OG_CARD_PATH = "\/og-card\.png"/);
   assert.match(layout, /images: \[OG_CARD_PATH\]/);
 });
@@ -218,8 +203,8 @@ test("every absolute asset the page references exists in public/", async () => {
   const html = await (await render()).text();
   const referenced = new Set();
   // 設了 `NEXT_PUBLIC_SITE_URL` 之後，同一批資產會渲染成絕對 URL（`metadataBase`
-  // 會把以 `/` 開頭的路徑接上去），所以兩種形式都要抓，並一律以 pathname 對應
-  // `public/`：只認相對形式的話，絕對形式的部署下這條測試會一個資產都抓不到而空過。
+  // 會把相對路徑接上去），所以兩種形式都要抓，並一律以 pathname 對應
+  // 靜態匯出目錄：只認相對形式的話，絕對形式的部署下這條測試會一個資產都抓不到而空過。
   for (const [, raw] of html.matchAll(
     /(?:href|src|content)="((?:https?:\/\/[^"]+|\/)[A-Za-z0-9._/-]*\.(?:png|svg|ico|webp|avif|jpe?g))"/g,
   )) {
@@ -230,7 +215,8 @@ test("every absolute asset the page references exists in public/", async () => {
     "expected the rendered page to reference at least one absolute asset path",
   );
   for (const href of referenced) {
-    const file = new URL(`../public${href}`, import.meta.url);
+    assert.ok(href.startsWith(`${BASE_PATH}/`), `資產路徑缺少 Pages basePath：${href}`);
+    const file = new URL(`../dist/client${href}`, import.meta.url);
     let missing = false;
     try {
       await readFile(file);
@@ -239,8 +225,23 @@ test("every absolute asset the page references exists in public/", async () => {
     }
     assert.ok(
       !missing,
-      `public${href} is referenced by the rendered page but does not exist`,
+      `dist/client${href} is referenced by the exported page but does not exist`,
     );
+  }
+});
+
+test("static export ships the Pages basePath index and public assets", async () => {
+  const html = await (await render()).text();
+  assert.match(html, /<link[^>]+rel="icon"[^>]+href="[^"]*\/mc-auto-translation-tool\/favicon\.svg"/);
+  const clientRoot = new URL("../dist/client/", import.meta.url);
+  for (const relative of [
+    `${BASE_PATH.slice(1)}.html`,
+    `${BASE_PATH.slice(1)}/index.txt`,
+    `${BASE_PATH.slice(1)}/favicon.svg`,
+    `${BASE_PATH.slice(1)}/og-card.png`,
+    `${BASE_PATH.slice(1)}/_next/static`,
+  ]) {
+    await stat(new URL(relative, clientRoot));
   }
 });
 

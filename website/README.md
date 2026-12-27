@@ -61,20 +61,32 @@ NeoForge 建置目标与版本目录的交叉比对），`CHANGELOG.md` 的第�
 
 ## 部署
 
-`app/layout.tsx` 的 `metadataBase` 只从 `NEXT_PUBLIC_SITE_URL` 取，没有备用网域：
-`og:image` 用的是 `/og-card.png` 这种以 `/` 开头的路径，任何备用 base 都会把路径丢掉，
-解析成 `<备用网域>/og-card.png` 这种不存在的图。部署时必须设定
-`NEXT_PUBLIC_SITE_URL=https://<真实网域>`，否则社交平台拿到的预览图是空的——
+官网是纯静态页面，部署到 GitHub Pages，网址为
+`https://twjohnjohn20116.github.io/mc-auto-translation-tool/`。
+
+1. **首次启用**：仓库管理员在 Settings → Pages → Build and deployment → Source 选择
+   GitHub Actions（只需人工操作一次）。
+2. **静态导出**：`next.config.ts` 设定 `output: "export"`、`basePath: "/mc-auto-translation-tool"`
+   与 `assetPrefix: basePath`，`vinext build` 把首页与 `public/` 输出到 `website/dist/client/`，
+   首页文件为 `dist/client/mc-auto-translation-tool.html`。
+3. **自动部署**：`.github/workflows/deploy-pages.yml` 在 push `main` 且 `website/` 或该 workflow
+   有变动时（也可手动 `workflow_dispatch`）用官方 `actions/configure-pages`、
+   `actions/upload-pages-artifact`、`actions/deploy-pages` 部署 `website/dist/client`；
+   permissions 仅 `pages: write` + `id-token: write`，`concurrency.group: pages` 防止并行覆盖。
+4. **与 CI 的关系**：`.github/workflows/build.yml` 的 `website` job 负责 PR 门禁
+   （PR 动到 `website/`、`README.md` 或 `docs/` 才跑，其余事件一律跑），执行同样的
+   `pnpm run lint` 与 `pnpm test`；两个 workflow 都设
+   `NEXT_PUBLIC_SITE_URL=https://twjohnjohn20116.github.io/mc-auto-translation-tool/`，
+   确保测试验的是与部署一致的绝对 URL 分支，不会出现「测试过但部署旧版」。
+5. **改绑自订网域**：把 `next.config.ts` 的 `basePath`/`assetPrefix`、
+   `app/layout.tsx` 的 `BASE_PATH`、两份 workflow 的 `NEXT_PUBLIC_SITE_URL` 与
+   `tests/rendered-html.test.mjs` 的 `BASE_PATH` 一起改为新根路径即可。
+
+`app/layout.tsx` 的 `metadataBase` 只从 `NEXT_PUBLIC_SITE_URL` 取，没有备用网域；
+`og:image` 与 `favicon.svg` 都带 `BASE_PATH` 前缀（不以 `/` 开头，否则 URL 解析会丢掉子路径）。
+这样社群预览图会是同来源绝对 URL `https://twjohnjohn20116.github.io/mc-auto-translation-tool/og-card.png`；
 Discord／Twitter／QQ／LINE 都不接受相对 URL，缺图与「指向不存在的网域」对使用者是一样的结果。
-
-`tests/rendered-html.test.mjs` 对这条约定做双向断言：设了环境变量时预览图必须是同来源的
-绝对 URL，没设时必须正好是 `/og-card.png`。也就是说，未设定环境变量的部署不会让测试变红
-（测试走的是相对路径分支），要靠部署清单把关；CI 若要在真实管线上验证绝对 URL 分支，
-得在 website job 给一个占位来源（例如 `NEXT_PUBLIC_SITE_URL=https://mc-auto-translation-tool.invalid`），
-该 job 位于 `.github/workflows/build.yml`。
-
-`.openai/hosting.json` 的 `d1` 字段同时是开关与绑定名称，值必须正好是 `DB`（对应
-`db/index.ts` 里的 `env.DB`）；换成别的名字会让每次资料库请求都拿到「绑定不存在」，
-而不是连上数据库。
+`tests/rendered-html.test.mjs` 对这条约定做双向断言，并且会检查静态导出目录里的
+`mc-auto-translation-tool.html`、`favicon.svg`、`og-card.png` 与 `_next/static` 是否齐全。
 
 网站不使用追踪器、广告或数据收集服务。

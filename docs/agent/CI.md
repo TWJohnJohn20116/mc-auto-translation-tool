@@ -10,6 +10,7 @@
 | 舊版目標 | `.github/workflows/legacy-targets.yml` | 每週排程（週一 03:17 UTC）、`workflow_dispatch` | 4 個 Ornithe／舊版 Fabric bundle（1.3.1–1.15）、2 個獨立 Forge 1.8.9／1.12.2 建置，以及 18 個 NeoForge 目標（1.20.4～26.4.1）。這些要 remap／decompile 或跑 Minecraft Mavenizer，刻意不放在 PR 路徑 |
 | 準備發布資產 | `.github/workflows/prepare-release.yml` | 只有 `workflow_dispatch` | 一鍵準備 `downloads/<mod_version>`：建置 54 個目標、用標準檔名收集、產生 `SHA256SUMS.txt`、由 `prepare_release_assets.py` 合併成 25 顆可安裝 JAR、跑 `verify_release_jars.py` 驗證，再開 PR。手動觸發，不在 PR 路徑上（一次約 10～20 分鐘牆鐘時間） |
 | 發布下載資產 | `.github/workflows/publish-release.yml` | push `main`（限特定路徑）、`workflow_dispatch` | 驗證 `downloads/<version>` 並建立或更新 GitHub Release |
+| 部署官網 | `.github/workflows/deploy-pages.yml` | push `main`（`website/**` 或該 workflow 有變動）、`workflow_dispatch` | 以 `output: "export"` 建置 `website/`，用官方 Pages actions 部署 `website/dist/client` 到 `https://twjohnjohn20116.github.io/mc-auto-translation-tool/`；與 `build.yml` 的 `website` job 用相同的 `NEXT_PUBLIC_SITE_URL` 執行 `pnpm test`，首次啟用需管理員在 Settings → Pages 選 GitHub Actions |
 
 Git 遠端：
 
