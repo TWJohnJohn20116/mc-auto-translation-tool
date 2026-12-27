@@ -259,7 +259,7 @@ public abstract class FabricTranslationRuntimeBase {
         // meaningless for it: let the next diagnostics snapshot read them again, and re-resolve the
         // model path instead of rebuilding it on every diagnostics call.
         cachedBytesExpireAt = 0L;
-        cachedModelFile = config.offlineDirectory.resolve(config.offlineModel.modelFile());
+        cachedModelFile = config.offlineModel.file(config.offlineDirectory);
         diagnosticsSnapshot = null;
         activeRuntime = this;
         synchronized (outgoingLock) {
@@ -549,7 +549,7 @@ public abstract class FabricTranslationRuntimeBase {
         if (now >= cachedBytesExpireAt) {
             Path modelFile = cachedModelFile;
             if (modelFile == null) {
-                modelFile = config.offlineDirectory.resolve(config.offlineModel.modelFile());
+                modelFile = config.offlineModel.file(config.offlineDirectory);
                 cachedModelFile = modelFile;
             }
             cachedModelBytes = fileSize(modelFile);
