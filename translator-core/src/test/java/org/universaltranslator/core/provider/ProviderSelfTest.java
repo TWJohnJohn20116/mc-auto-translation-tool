@@ -861,6 +861,17 @@ public final class ProviderSelfTest {
         String jsonGemini = gemini.requestBody("Hello", "system", 100, true);
         assertTrue(jsonGemini.contains("\"responseMimeType\":\"application/json\""));
         assertTrue(jsonGemini.contains("\"maxOutputTokens\":100"));
+        assertFalse(plainGemini.contains("thinkingConfig"));
+        String gemma = new GeminiTranslationProvider(GeminiTranslationProvider.DEFAULT_ENDPOINT, "key",
+                "models/gemma-4-26b-a4b-it").requestBody("Hello", "system", 100, true);
+        assertTrue(gemma.endsWith("\"maxOutputTokens\":100,\"responseMimeType\":\"application/json\","
+                + "\"thinkingConfig\":{\"thinkingLevel\":\"minimal\"}}}"));
+        // The reasoning travels in the same array as the answer and must never be shown as one.
+        assertEquals("\u4F60\u597D", GeminiTranslationProvider.extractContent(
+                "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"The user wants\",\"thought\":true},"
+                        + "{\"text\":\"\u4F60\",\"thought\":false},{\"text\":\"\u597D\"}]}}]}"));
+        assertEquals(null, GeminiTranslationProvider.extractContent(
+                "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Hm\",\"thought\":true}]}}]}"));
 
         ClaudeTranslationProvider claude = new ClaudeTranslationProvider(
                 ClaudeTranslationProvider.DEFAULT_ENDPOINT, "key", "claude-sonnet-4-5");
@@ -1252,7 +1263,9 @@ public final class ProviderSelfTest {
     private static void streamsGeminiResponsesAsTheyArrive() throws Exception {
         List<String> fragments = streamedFragments();
         String expected = streamedAnswer(fragments);
-        StringBuilder stream = new StringBuilder();
+        // The first event is reasoning only: it must reach neither the preview nor the answer.
+        StringBuilder stream = new StringBuilder("data: {\"candidates\":[{\"content\":{\"parts\":["
+                + "{\"text\":\"The user wants a translation\",\"thought\":true}]}}]}\n\n");
         for (int index = 0; index < fragments.size(); index++) {
             String finish = index == fragments.size() - 1 ? ",\"finishReason\":\"STOP\"" : "";
             stream.append("data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"")
