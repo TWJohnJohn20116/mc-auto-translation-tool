@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile, readdir, stat } from "node:fs/promises";
 import test from "node:test";
+import { COPY, LANGS, SCENE } from "../app/site/copy.js";
+import { FIRST_LANG_SCRIPT, LANG_STORAGE_KEY } from "../app/site/first-lang.js";
 
 // GitHub Pages 部署的是 `output: "export"` 的靜態產物，不是 Worker SSR 回應。
 // `basePath` 讓首頁 HTML 落在 dist/client/<basePath>.html。
@@ -16,6 +18,15 @@ async function render() {
 }
 
 const escapeRe = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// 頁面底部「全部檔案」清單：下載連結、載入器與支援版本都在這裡，版本查找器也是讀它。
+function renderedDownloads(html) {
+  return [...html.matchAll(/<a\b[^>]*\bdata-versions="[^"]*"[^>]*>/g)].map(([tag]) => ({
+    file: tag.match(/\bhref="[^"]*\/([^"/]+)"/)?.[1],
+    loader: tag.match(/\bdata-loader="([^"]*)"/)?.[1],
+    versions: tag.match(/\bdata-versions="([^"]*)"/)[1].split(" "),
+  }));
+}
 
 test("server-renders the public-benefit project home page", async () => {
   // 版本號只在 app/page.tsx 定義一次，測試從原始碼取，這樣每次發布都不必改測試。
@@ -41,23 +52,23 @@ test("server-renders the public-benefit project home page", async () => {
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, /<html lang="zh-CN">/i);
+  assert.match(html, /<html[^>]*\blang="zh-CN"/i);
   assert.match(html, new RegExp(`<title>${escapeRe(pageTitle)}</title>`, "i"));
-  assert.match(html, /完全公益/);
   assert.match(html, /免费开源/);
-  assert.match(html, /无广告/);
-  assert.match(html, /不收集玩家数据/);
-  assert.match(html, /玩家名称默认保护，可主动开启翻译/);
-  assert.match(html, /服务器域名、IP 地址与端口/);
+  assert.match(html, /MIT License/);
+  assert.match(html, /玩家名默认留在原地/);
+  assert.match(html, /服务器地址、网址和数字一律不动/);
   assert.match(html, /1\.8\.9/);
   assert.match(html, /1\.12\.2/);
   assert.match(html, /1\.16\.5/);
   assert.match(html, /1\.19\.2/);
   assert.match(html, /1\.21\.11/);
   assert.match(html, /26\.2/);
-  assert.match(html, new RegExp(`${escapeRe(releaseVersion)} 正式版`));
-  assert.match(html, /自行配置的 API/);
-  assert.match(html, /从 GitHub 下载/);
+  // GitHub Release 把含 `-` 的版本標成 prerelease，頁面的說法必須一致。
+  const channel = releaseVersion.includes("-") ? "测试版" : "正式版";
+  assert.match(html, new RegExp(`${escapeRe(releaseVersion)} ${channel}`));
+  assert.match(html, /改用在线 API 时，那些句子会发给你选的服务商/);
+  assert.match(html, /下载这一个文件/);
   const version = escapeRe(releaseVersion);
   const releaseDownloads = [
     ...new Set(
@@ -91,13 +102,17 @@ test("server-renders the public-benefit project home page", async () => {
   );
   // 三個載入器分組都必須渲染出來：漏掉一組等於整族版本沒有入口。
   for (const group of ["Fabric", "Forge", "NeoForge"]) {
-    assert.match(html, new RegExp(`id="download-${group}"`), `下載分組 ${group} 沒有渲染出來`);
+    assert.ok(
+      renderedDownloads(html).some(({ loader }) => loader === group),
+      `下載分組 ${group} 沒有渲染出來`,
+    );
+    assert.match(html, new RegExp(`<input[^>]+value="${group}"`), `查找器沒有 ${group} 選項`);
   }
   // C2-181 的契約：Fabric 單一 JAR 必須把 Loader 下限寫在文案裡（下限本身可以隨發布調整）。
   assert.match(
     html,
-    /Fabric Loader\s*(?:≥|&ge;|&#8805;|>=)\s*\d+\.\d+\.\d+/,
-    "Fabric 卡片必須寫明 Fabric Loader 的最低版本",
+    /id="need"[\s\S]*?Fabric Loader \d+\.\d+\.\d+ 或更新/,
+    "Fabric 檔案的需求清單必須寫明 Fabric Loader 的最低版本",
   );
   // metadata.description 會跟著 releaseVersion 走，漏改就是發布時的文案漂移。
   const pageDescription = resolveVersion(
@@ -120,8 +135,6 @@ test("server-renders the public-benefit project home page", async () => {
   assert.match(html, new RegExp(`MCAutoTranslationTool-${version}-fabric-all\\.jar`));
   assert.match(html, new RegExp(`MCAutoTranslationTool-${version}-mc1\\.21\\.9-1\\.21\\.11-forge\\.jar`));
   assert.match(html, new RegExp(`MCAutoTranslationTool-${version}-mc26\\.1-26\\.1\\.2-forge\\.jar`));
-  assert.match(html, /原作者：B站「我小张7272635」/);
-  assert.match(html, /space\.bilibili\.com\/3546631091783712/);
   assert.match(html, /og-card\.png/);
   assert.match(html, /summary_large_image/);
   assert.doesNotMatch(html, /Your site is taking shape|Building your site/);
@@ -166,20 +179,21 @@ test("server-renders the public-benefit project home page", async () => {
 });
 
 test("keeps privacy and public-benefit claims in source", async () => {
-  const [page, layout, css] = await Promise.all([
+  const [page, copy, layout, css] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/site/copy.js", import.meta.url), "utf8"),
     readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
   ]);
 
-  assert.match(page, /只有需要翻译的自然语言片段会进入/);
-  assert.match(page, /玩家名默认保护 · 可在设置中开启翻译/);
-  assert.match(page, /不会用“理论兼容”冒充已经支持/);
-  assert.match(page, /转载或改编请保留原作者署名 · MIT License/);
+  assert.match(copy, /只有剩下的句子会拿去翻译/);
+  assert.match(copy, /只有剩下的句子會拿去翻譯/);
+  assert.match(copy, /Only the remaining words get translated/);
+  assert.match(copy, /不隶属于 Mojang Studios 或 Microsoft/);
   assert.match(layout, /lang="zh-CN"/);
   assert.match(layout, /完全公益、免费开源/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
-  assert.match(css, /@media \(max-width:\s*560px\)/);
+  assert.match(css, /@media \(max-width:\s*760px\)/);
   assert.doesNotMatch(page, /SkeletonPreview|codex-preview/);
   // 社交預覽圖的來源只有 `NEXT_PUBLIC_SITE_URL` 一個決策點：若哪天有人為了「總是有圖」
   // 加回備用網域，預覽圖就會指向不存在的圖，這幾條斷言是那個決策點的守衛。
@@ -214,6 +228,17 @@ test("every absolute asset the page references exists in public/", async () => {
     referenced.size > 0,
     "expected the rendered page to reference at least one absolute asset path",
   );
+  // 直式場景只出現在 srcset，字型與磚牆只出現在 preload／CSS，上面那條都抓不到。
+  for (const [, srcset] of html.matchAll(/srcset="([^"]+)"/gi)) {
+    for (const candidate of srcset.split(",")) referenced.add(candidate.trim().split(/\s+/)[0]);
+  }
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  for (const [, url] of css.matchAll(/url\("([^"]+)"\)/g)) referenced.add(url);
+  for (const [, url] of html.matchAll(/href="([^"]+\.woff2)"/g)) referenced.add(url);
+  // 動態畫布由 harbour.js 依場景圖的位置載入遮罩與無船背景。
+  for (const name of ["harbour-mask", "harbour-m-mask", "harbour-nb-off", "harbour-nb-on"]) {
+    referenced.add(`${BASE_PATH}/scene/${name}.webp`);
+  }
   for (const href of referenced) {
     assert.ok(href.startsWith(`${BASE_PATH}/`), `資產路徑缺少 Pages basePath：${href}`);
     const file = new URL(`../dist/client${href}`, import.meta.url);
@@ -899,11 +924,127 @@ const FABRIC_LIST_SOURCES = [
   ["../../docs/Zh-tw/README.md", /涵蓋：(.+?)。清單以外/],
   ["../../docs/en/README.md", /exact-version implementations\*\*: ([\s\S]+?)\. A game version outside/],
   ["../app/page.tsx", /\$\{fabricImplementations\} 个精确版本实现（([^）]+)）/],
-  ["../app/page.tsx", /个精确版本实现：([^。]+)。/],
   ["../../docs/Zh-cn/USER_GUIDE.md", /\|\s*(1\.13[^|\n]*?)（单一 JAR，\d+ 个精确实现）/],
   ["../../docs/Zh-tw/USER_GUIDE.md", /\|\s*(1\.13[^|\n]*?)（單一 JAR，\d+ 個精確實作）/],
   ["../../docs/en/USER_GUIDE.md", /\|\s*(1\.13[^\n]*?)\(single JAR, \d+ exact implementations\)/],
 ];
+
+// 查找器說「這一版沒有檔案」就等於叫使用者別下載，所以清單必須逐版本等於真正會建置的目標：
+// Fabric 看 settings.gradle 的版本專案，Forge／NeoForge 看 prepare-release.yml 的 TARGETS_JSON。
+test("lists exactly the Minecraft versions each loader is built for", async () => {
+  const downloads = renderedDownloads(await (await render()).text());
+  const listed = (loader) => {
+    const versions = downloads
+      .filter((entry) => entry.loader === loader)
+      .flatMap((entry) => entry.versions);
+    assert.equal(new Set(versions).size, versions.length, `${loader} 有版本同時掛在兩個檔案上`);
+    return versions.sort();
+  };
+
+  const fabricMap = await fabricVersionMap();
+  const fabric = [...FABRIC_VERSIONED_BUNDLES, "26.x"].flatMap((bundle) =>
+    fabricMap.get(bundle).map((name) => (bundle === "26.x" ? name : name.replace(/\.0$/, ""))),
+  );
+  assert.deepEqual(listed("Fabric"), fabric.sort(), "Fabric 版本清單與 settings.gradle 不一致");
+
+  const workflow = await readFile(
+    new URL("../../.github/workflows/prepare-release.yml", import.meta.url),
+    "utf8",
+  );
+  const targets = [...workflow.matchAll(/"target":\s*"mc([^"]+)-(forge|neoforge)"/g)];
+  for (const [loader, suffix] of [["Forge", "forge"], ["NeoForge", "neoforge"]]) {
+    const built = targets.filter((match) => match[2] === suffix).map((match) => match[1]);
+    assert.ok(built.length > 0, `TARGETS_JSON 沒有任何 ${loader} 目標`);
+    assert.deepEqual(listed(loader), built.sort(), `${loader} 版本清單與 TARGETS_JSON 不一致`);
+  }
+});
+
+// runtime.js 靠 id 與 data-* 接上靜態 HTML：頁面漏掉一個，整段互動會在載入時中斷。
+test("renders every element the page script looks up", async () => {
+  const html = await (await render()).text();
+  const runtime = await readFile(new URL("../app/site/runtime.js", import.meta.url), "utf8");
+  const ids = new Set([...runtime.matchAll(/["`]#([a-zA-Z][\w-]*)/g)].map((match) => match[1]));
+  assert.ok(ids.size > 25, `只抽到 ${ids.size} 個 id，抽取規則可能已經失效`);
+  const missing = [...ids].filter((id) => !html.includes(`id="${id}"`));
+  assert.deepEqual(missing, [], "runtime.js 會查詢、但頁面沒有渲染的 id");
+
+  for (const [, key] of html.matchAll(/data-i="([^"]+)"/g)) {
+    for (const lang of LANGS) {
+      assert.equal(typeof COPY[lang][key], "string", `${lang} 缺少文案 ${key}`);
+    }
+  }
+  const gameKeys = new Set([...html.matchAll(/data-t="([^"]+)"/g)].map((match) => match[1]));
+  assert.ok(gameKeys.size > 0, "首屏沒有渲染任何遊戲文字");
+  for (const lang of LANGS) {
+    for (const key of gameKeys) {
+      assert.ok(SCENE[lang].from[key] && SCENE[lang].to[key], `${lang} 缺少遊戲文字 ${key}`);
+    }
+  }
+});
+
+test("keeps the three languages structurally identical", () => {
+  const [reference, ...others] = LANGS;
+  for (const lang of others) {
+    assert.deepEqual(Object.keys(COPY[lang]), Object.keys(COPY[reference]), `${lang} 的文案鍵不一致`);
+    for (const [key, value] of Object.entries(COPY[lang])) {
+      assert.equal(typeof value, typeof COPY[reference][key], `${lang}.${key} 的型別不一致`);
+    }
+  }
+});
+
+function detectLanguage(languages, saved) {
+  const attributes = new Set();
+  const root = {
+    lang: "zh-CN",
+    setAttribute: (name) => attributes.add(name),
+    removeAttribute: (name) => attributes.delete(name),
+  };
+  const storage = {
+    getItem(key) {
+      if (saved instanceof Error) throw saved;
+      return key === LANG_STORAGE_KEY ? (saved ?? null) : null;
+    },
+  };
+  new Function("document", "navigator", "localStorage", "setTimeout", FIRST_LANG_SCRIPT)(
+    { documentElement: root },
+    { languages },
+    storage,
+    () => {},
+  );
+  return { lang: root.lang, hidden: attributes.has("data-swap") };
+}
+
+test("picks the visitor's language before the page is shown", async () => {
+  for (const [languages, expected] of [
+    [["zh-TW"], "zh-TW"],
+    [["zh-HK"], "zh-TW"],
+    [["zh-MO"], "zh-TW"],
+    [["zh-Hant"], "zh-TW"],
+    [["zh-CN"], "zh-CN"],
+    [["zh-SG"], "zh-CN"],
+    [["zh-Hans-HK"], "zh-CN"],
+    [["zh"], "zh-CN"],
+    [["en-GB"], "en"],
+    [["fr-FR"], "en"],
+    [["ja", "zh-TW"], "zh-TW"],
+    [["de", "en-US", "zh-CN"], "en"],
+    [[], "en"],
+  ]) {
+    const { lang, hidden } = detectLanguage(languages);
+    assert.equal(lang, expected, `瀏覽器語言 ${languages.join("、") || "（無）"}`);
+    // 簡體中文就是輸出的內容，不需要藏；其他語言要先藏住，避免閃過簡體字。
+    assert.equal(hidden, expected !== "zh-CN");
+  }
+  assert.equal(detectLanguage(["zh-TW"], "en").lang, "en", "自己選過的語言優先");
+  assert.equal(detectLanguage(["zh-TW"], "xx").lang, "zh-TW", "不認得的儲存值要忽略");
+  assert.equal(detectLanguage(["zh-TW"], new Error("blocked")).lang, "zh-TW", "不能讀取儲存時照樣判斷");
+
+  const html = await (await render()).text();
+  assert.ok(
+    html.indexOf(LANG_STORAGE_KEY) > 0 && html.indexOf(LANG_STORAGE_KEY) < html.indexOf('id="top"'),
+    "語言判斷必須在首屏之前執行",
+  );
+});
 
 test("keeps the hand-copied Fabric version lists covering every implementation directory", async () => {
   // 權威是 settings.gradle 宣告的版本專案：26.x 的版本掛在 bundle 根，其餘在各自的
