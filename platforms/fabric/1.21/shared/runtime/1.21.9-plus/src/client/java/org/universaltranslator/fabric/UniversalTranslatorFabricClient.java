@@ -32,7 +32,7 @@ public final class UniversalTranslatorFabricClient implements ClientModInitializ
                     KeyBinding.Category.MISC));
     private static final Impl INSTANCE = new Impl();
 
-    private UniversalTranslatorFabricClient() {
+    public UniversalTranslatorFabricClient() {
     }
 
     @Override

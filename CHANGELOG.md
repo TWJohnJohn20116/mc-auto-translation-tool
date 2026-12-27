@@ -1,5 +1,9 @@
 # 更新记录
 
+## 待發布
+
+- **Fabric 用戶端初始化失敗**：Fabric Loader 0.20.1 的 `DefaultLanguageAdapter` 以反射呼叫公開無參數建構子，但各版本 `UniversalTranslatorFabricClient` 將其設為 `private`，啟動時拋出 `IllegalAccessException`。現將 Fabric 1.0–1.21.11 與 26.1–26.4.1 的 client entrypoint 建構子改為 `public`，涵蓋共用層與版本樹副本；新增 `scripts/ci/test_fabric_entrypoints.py` 檢查 `fabric.mod.json` 指到的類別與全部副本。各平台建置及腳本測試交由 PR 的 GitHub Actions 驗證，遊戲內啟動尚未驗證。
+
 ## 1.4.1 - 2026-12-27
 
 **1.4.1 正式版整合 v1.4 回歸修復、Minecraft 26.3／26.4／26.4.1 支援與新的發布管線**：維持 54 個建置目標與 25 顆可直接安裝 JAR（Fabric 1、Forge 13、NeoForge 11），`fabric-all` 內含 53 個精確實作；設定鍵與介面不變，取代有已知問題的 v1.4。建置、合併與檔案校驗由本次 release CI 執行；遊戲內人工回歸仍依相容性矩陣逐項記錄，未實測者維持待驗證。

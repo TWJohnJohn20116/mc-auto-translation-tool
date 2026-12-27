@@ -39,7 +39,7 @@ public final class UniversalTranslatorFabricClient implements ClientModInitializ
      */
     private static final long SHUTDOWN_JOIN_MILLIS = ShutdownBudget.HOOK_JOIN_MILLIS;
 
-    private UniversalTranslatorFabricClient() {
+    public UniversalTranslatorFabricClient() {
     }
 
     /**
