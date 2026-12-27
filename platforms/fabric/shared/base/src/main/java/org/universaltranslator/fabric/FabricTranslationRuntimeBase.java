@@ -334,7 +334,7 @@ public abstract class FabricTranslationRuntimeBase {
     private static boolean isTranslatorScreen(Object screen) {
         return screen instanceof UniversalTranslatorConfigScreen
                 || screen instanceof UniversalTranslatorDiagnosticsScreen
-                || screen instanceof UniversalTranslatorLlmConfigScreen;
+                || screen instanceof TranslatorSubScreen;
     }
 
     /**

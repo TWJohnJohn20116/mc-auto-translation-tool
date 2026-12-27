@@ -16,7 +16,7 @@ import org.universaltranslator.core.provider.OpenAiModelCatalog;
  * {@code platforms/fabric/1.8-1.12/shared/common}. The Forge legacy screens are separate classes in
  * {@code platforms/forge/shared/legacy-common}.
  */
-final class UniversalTranslatorLlmConfigScreen extends Screen {
+final class UniversalTranslatorLlmConfigScreen extends Screen implements TranslatorSubScreen {
     /** Height of a single catalog row in the model picker overlay. */
     private static final int LIST_ROW_HEIGHT = ModelListPaging.ROW_HEIGHT;
     /** Y of the first catalog row; the picker title sits above it. */

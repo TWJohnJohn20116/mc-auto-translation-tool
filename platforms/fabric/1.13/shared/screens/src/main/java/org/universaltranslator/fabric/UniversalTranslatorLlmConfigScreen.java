@@ -18,7 +18,7 @@ import org.universaltranslator.core.provider.OpenAiModelCatalog;
  * {@code platforms/forge/shared/legacy-common} and their own {@code Legacy*Screen} classes, so the
  * comment sent readers to the wrong file (audit S2-095).
  */
-final class UniversalTranslatorLlmConfigScreen extends UniversalTranslatorScreenBase {
+final class UniversalTranslatorLlmConfigScreen extends UniversalTranslatorScreenBase implements TranslatorSubScreen {
     /** Height of a single catalog row in the model picker overlay. */
     private static final int LIST_ROW_HEIGHT = 12;
     /** Y of the first catalog row; the picker title sits above it. */

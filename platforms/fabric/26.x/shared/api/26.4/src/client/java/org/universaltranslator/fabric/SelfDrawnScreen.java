@@ -211,10 +211,7 @@ abstract class SelfDrawnScreen extends Screen {
     }
 
     /**
-     * Draws the areas without the scroll bar of the game and with the mod's translation off.
-     *
-     * <p>The mod leaves single-line boxes alone by itself, but would take the lines of an area for
-     * text to translate and send the player's prompt to the service.
+     * Draws the areas and, in place of the scroll bar of the game, one that matches the panel.
      */
     private void drawAreas(GuiGraphicsExtractor graphics, UiCanvas canvas) {
         for (Field field : fields.values()) {
@@ -224,11 +221,9 @@ abstract class SelfDrawnScreen extends Screen {
             MultiLineEditBox box = (MultiLineEditBox) field.box;
             int right = box.getX() + box.getWidth();
             graphics.enableScissor(box.getX(), box.getY(), right, box.getY() + box.getHeight());
-            TranslationRenderContext.pushTextInput();
             try {
                 box.extractRenderState(graphics);
             } finally {
-                TranslationRenderContext.popTextInput();
                 graphics.disableScissor();
             }
             int hidden = box.maxScrollAmount();

@@ -911,7 +911,7 @@ public final class UiPanelSelfTest {
         /** Picks an option whether the row shows its options side by side or in a list. */
         private void choose(String label, String option) {
             draw();
-            if (!canvas.has(label + ":") && canvas.texts.stream().noneMatch(text -> text.value.equals(option))) {
+            if (canvas.texts.stream().noneMatch(text -> text.value.equals(option))) {
                 click(label);
             }
             click(option);

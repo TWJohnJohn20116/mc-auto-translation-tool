@@ -12,7 +12,7 @@ import net.minecraft.text.Text;
 import org.universaltranslator.core.provider.OpenAiModelCatalog;
 
 /** Local-only editor for an OpenAI-compatible hosted or loopback LLM endpoint. */
-final class UniversalTranslatorLlmConfigScreen extends UniversalTranslatorLlmConfigScreenBase {
+final class UniversalTranslatorLlmConfigScreen extends UniversalTranslatorLlmConfigScreenBase implements TranslatorSubScreen {
     /** Height of a single catalog row in the model picker overlay. */
     private static final int LIST_ROW_HEIGHT = ModelListPaging.ROW_HEIGHT;
     /** Y of the first catalog row; the picker title sits above it. */
