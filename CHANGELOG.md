@@ -1,8 +1,10 @@
 # 更新记录
 
-## 待發布
+## 1.4.1.1 - 2026-12-27
 
-- **Fabric 用戶端初始化失敗**：Fabric Loader 0.20.1 的 `DefaultLanguageAdapter` 以反射呼叫公開無參數建構子，但各版本 `UniversalTranslatorFabricClient` 將其設為 `private`，啟動時拋出 `IllegalAccessException`。現將 Fabric 1.0–1.21.11 與 26.1–26.4.1 的 client entrypoint 建構子改為 `public`，涵蓋共用層與版本樹副本；新增 `scripts/ci/test_fabric_entrypoints.py` 檢查 `fabric.mod.json` 指到的類別與全部副本。各平台建置及腳本測試交由 PR 的 GitHub Actions 驗證，遊戲內啟動尚未驗證。
+**1.4.1.1 正式版修復 Fabric 用戶端在初始化時崩潰的問題**：維持既有的 54 個建置目標與 25 顆可直接安裝 JAR，支援範圍與設定不變；本次更新修正 entrypoint 的可見性並補上回歸測試。
+
+- **Fabric 用戶端初始化失敗**：Fabric Loader 的 `DefaultLanguageAdapter` 以反射呼叫公開無參數建構子，但各版本 `UniversalTranslatorFabricClient` 將其設為 `private`，啟動時拋出 `IllegalAccessException`。現將 Fabric 1.0–1.21.11 與 26.1–26.4.1 的 client entrypoint 建構子改為 `public`，涵蓋共用層與版本樹副本；新增 `scripts/ci/test_fabric_entrypoints.py` 檢查 `fabric.mod.json` 指到的類別與全部副本。PR #245 的主要建置與舊版 24 個目標全數成功；遊戲內啟動尚未驗證。
 
 ## 1.4.1 - 2026-12-27
 

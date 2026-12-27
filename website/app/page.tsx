@@ -9,7 +9,7 @@ import { SiteRuntime } from "./site-runtime";
 // Single source of truth for the released version. Every mention on the page
 // (title, description, buttons) derives from it, so a bump cannot leave one of
 // them behind; the CI version check reads this exact declaration.
-const releaseVersion = "1.4.1";
+const releaseVersion = "1.4.1.1";
 
 // 權威是 settings.gradle 宣告的 Fabric 版本專案數；測試會拿它與這個常數、
 // 下方 fabric-all 的版本清單，以及四份 README 的同一句互比。
