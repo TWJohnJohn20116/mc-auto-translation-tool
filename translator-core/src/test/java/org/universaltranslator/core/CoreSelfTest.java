@@ -2686,9 +2686,9 @@ public final class CoreSelfTest {
                 ConfigStore.BoundedIntPolicy.FALLBACK, true);
         assertEquals(ConfigStore.BoundedIntPolicy.CLAMP, clamped.boundedIntPolicy());
         assertEquals(ConfigStore.BoundedIntPolicy.FALLBACK, fallback.boundedIntPolicy());
-        assertEquals(200, ConfigSnapshot.parseBoundedInt("200", 6,
+        assertEquals(HudIndicatorSettings.MAX_SIZE, ConfigSnapshot.parseBoundedInt("999", 6,
                 HudIndicatorSettings.MIN_SIZE, HudIndicatorSettings.MAX_SIZE, true));
-        assertEquals(6, ConfigSnapshot.parseBoundedInt("200", 6,
+        assertEquals(6, ConfigSnapshot.parseBoundedInt("999", 6,
                 HudIndicatorSettings.MIN_SIZE, HudIndicatorSettings.MAX_SIZE, false));
         assertEquals("U", ConfigSnapshot.hotkey("settings-key", "NotAKey", "U"));
         assertEquals("F8", ConfigSnapshot.hotkey("toggle-key", "F8", "U"));
