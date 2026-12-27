@@ -26,6 +26,7 @@ public final class UiTheme {
     public final int success;
     public final int warning;
     public final int error;
+    public final int errorHover;
     /** The miniature game screen. The game looks the same in either theme, so these do not change. */
     public final int scene;
     public final int sceneLine;
@@ -55,6 +56,7 @@ public final class UiTheme {
         success = light ? 0xFF1B6E36 : 0xFF6BE38A;
         warning = light ? 0xFF7F4C00 : 0xFFFFC46B;
         error = light ? 0xFFAE241D : 0xFFFF7B7B;
+        errorHover = light ? 0xFF8A1812 : 0xFFFFA3A3;
         scene = 0xFF22313D;
         sceneLine = 0xFF4A5C6D;
         sceneDash = 0xFF7F92A4;

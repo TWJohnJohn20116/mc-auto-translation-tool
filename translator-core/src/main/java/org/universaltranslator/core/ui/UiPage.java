@@ -18,6 +18,8 @@ public final class UiPage {
     /** Which of its sub-pages the page shows; each keeps a scroll position of its own. */
     Supplier<String> view = () -> "";
     BooleanSupplier back = () -> false;
+    /** The question on show, or null; {@link #back} takes it away without an answer. */
+    Supplier<UiDialog> dialog = () -> null;
 
     public UiPage(String id, String title, Supplier<List<UiRow>> rows) {
         this.id = id;
@@ -56,6 +58,11 @@ public final class UiPage {
     UiPage views(Supplier<String> current, BooleanSupplier leave) {
         view = current;
         back = leave;
+        return this;
+    }
+
+    UiPage asking(Supplier<UiDialog> question) {
+        dialog = question;
         return this;
     }
 

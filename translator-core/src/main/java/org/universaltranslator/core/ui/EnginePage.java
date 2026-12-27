@@ -25,7 +25,7 @@ import java.util.function.Supplier;
 
 /**
  * The engine page: the service in use on top, what can be set for it below, and sub-pages to choose
- * or add another service, to choose a model and to confirm that something is deleted.
+ * or add another service and to choose a model.
  *
  * <p>Only settings the chosen service reads are offered. A translation service takes neither a
  * quality mode nor a prompt nor batches, and the offline engine none of the speed settings either.
@@ -48,7 +48,7 @@ final class EnginePage {
     private static final String CUSTOM_KEY = "custom-key";
     private static final String CUSTOM_MODEL = "custom-model";
 
-    private enum View { SETTINGS, SERVICES, ADD, MODELS, CONFIRM }
+    private enum View { SETTINGS, SERVICES, ADD, MODELS }
 
     private enum Section { CONNECTION, STYLE, PROMPT }
 
@@ -69,7 +69,6 @@ final class EnginePage {
     private final List<UiRow> services;
     private final UiRow add;
     private final List<UiRow> protocols;
-    private final UiRow confirm;
     private final UiRow back;
     private final UiRow search;
 
@@ -80,9 +79,8 @@ final class EnginePage {
     private List<UiRow> cards;
     private int cardsRevision;
 
-    private String confirmTitle = "";
-    private String confirmText = "";
-    private Runnable confirmed;
+    /** Asked before something is deleted; null while nothing is. */
+    private UiDialog question;
     /** The model that could not be deleted the last time, or null. */
     private OfflineModel notDeleted;
 
@@ -135,10 +133,6 @@ final class EnginePage {
                 () -> view = View.ADD).columns(3).block(new EngineBlocks.Entry(() -> false)),
                 draft::customServiceValues);
         this.protocols = protocols();
-        this.confirm = UiRow.action("confirm", tr(ENGINE + "delete"), () -> {
-            view = View.SETTINGS;
-            confirmed.run();
-        }).block(new EngineBlocks.Button());
         this.back = UiRow.action("engine-back", tr(SettingsPages.SCREEN + "llm.select_back"), this::leave).pinned();
         this.search = UiRow.text(SEARCH, tr(ENGINE + "models_title"), () -> wanted)
                 .hint(tr(ENGINE + "model_search")).pinned()
@@ -149,7 +143,7 @@ final class EnginePage {
 
     UiPage page() {
         return pages.page(SettingsPages.PAGE_ENGINE, this::rows).headedBy(new Header())
-                .views(() -> view + "/" + section, this::leave);
+                .views(() -> view + "/" + section, this::leave).asking(() -> question);
     }
 
     List<UiField> fields() {
@@ -184,12 +178,7 @@ final class EnginePage {
             rows.addAll(protocols);
             return rows;
         }
-        if (view == View.CONFIRM) {
-            rows.add(back);
-            rows.add(UiRow.info("confirm-text", () -> confirmText));
-            rows.add(confirm);
-            return rows;
-        }
+
         if (view == View.MODELS) {
             rows.add(back);
             rows.add(search);
@@ -219,17 +208,17 @@ final class EnginePage {
 
     /** @return false when the main view is on show already */
     private boolean leave() {
+        if (question != null) {
+            question = null;
+            return true;
+        }
         boolean away = view != View.SETTINGS;
         view = view == View.ADD ? View.SERVICES : View.SETTINGS;
         return away;
     }
 
-    /** Asks before something is deleted; the way back is the way out. */
-    private void ask(String title, String text, Runnable delete) {
-        confirmTitle = title;
-        confirmText = text;
-        confirmed = delete;
-        view = View.CONFIRM;
+    private void ask(String logo, String title, String text, Runnable delete) {
+        question = new UiDialog(logo, title, text, tr("gui.cancel"), tr(ENGINE + "delete"), delete);
     }
 
     // ------------------------------------------------------------------ the service and its sections
@@ -422,8 +411,8 @@ final class EnginePage {
             captions.put(act, act.caption.isEmpty() ? act == Act.DELETE ? delete : "" : tr(OFFLINE + act.caption));
         }
         final Supplier<String> caption = () -> captions.get(act(model));
-        final Runnable askToDelete = () -> ask(tr(OFFLINE + "delete_title"),
-                tr(OFFLINE + "delete_text", model.displayName(), size(files.bytes(model))),
+        final Runnable askToDelete = () -> ask(OFFLINE_ID, tr(OFFLINE + "delete_title", model.displayName()),
+                tr(OFFLINE + "delete_text", size(files.bytes(model))),
                 () -> notDeleted = files.delete(model) ? null : model);
         return UiRow.action("offline-file-" + model.configName(), model.displayName(), () -> {
             Act act = act(model);
@@ -545,14 +534,17 @@ final class EnginePage {
 
     private void askToDeleteService() {
         final String service = provider();
-        ask(tr(CUSTOM + "delete"), tr(CUSTOM + "delete_text", customName(service)), () -> {
-            draft.removeCustomService(service);
-            boolean kept = CustomService.isId(previous) ? draft.customServices().contains(previous)
-                    : !previous.isEmpty();
-            select(kept ? previous : OFFLINE_ID);
-            previous = "";
-            view = View.SERVICES;
-        });
+        ask(protocol().configName(), tr(CUSTOM + "delete_title", customName(service)), tr(CUSTOM + "delete_text"),
+                () -> deleteService(service));
+    }
+
+    private void deleteService(String service) {
+        draft.removeCustomService(service);
+        boolean kept = CustomService.isId(previous) ? draft.customServices().contains(previous)
+                : !previous.isEmpty();
+        select(kept ? previous : OFFLINE_ID);
+        previous = "";
+        view = View.SERVICES;
     }
 
     private void startTest() {
@@ -904,7 +896,7 @@ final class EnginePage {
         }
 
         private String barTitle() {
-            return view == View.CONFIRM ? confirmTitle : tr(view == View.ADD ? CUSTOM + "add_title"
+            return tr(view == View.ADD ? CUSTOM + "add_title"
                     : ENGINE + (view == View.MODELS ? "models_title" : "services_title"));
         }
 

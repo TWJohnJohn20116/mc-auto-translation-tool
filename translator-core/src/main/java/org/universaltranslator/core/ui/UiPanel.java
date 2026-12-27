@@ -45,6 +45,11 @@ public final class UiPanel {
     private static final String ACCENT_ANCHOR = "#accent";
     /** Follows the id of a row in {@link #focusedRow} while the button beside its field is focused. */
     private static final String BUTTON = "#button";
+    private static final int DIALOG_WIDTH = 236;
+    private static final int DIALOG_PADDING = 12;
+    private static final int DIALOG_LOGO = 26;
+    private static final int DIALOG_BUTTON = 18;
+    private static final int DIALOG_BUTTON_MINIMUM = 58;
     private static final int COLUMN_GAP = 4;
     /** Narrower than this, a label and its control get a line to themselves. */
     private static final int COLUMN_MINIMUM = 120;
@@ -282,7 +287,7 @@ public final class UiPanel {
         fieldBounds.clear();
         // Nothing under a modal list, or beside a drag in progress, may light up as if it could be
         // clicked.
-        boolean blocked = list != null || drag != null;
+        boolean blocked = listOpen() || drag != null;
         int hoverX = blocked ? OUTSIDE : mouseX;
         int hoverY = blocked ? OUTSIDE : mouseY;
 
@@ -811,9 +816,97 @@ public final class UiPanel {
         }
     }
 
-    /** Draws the open list, if any; call it after the platform has drawn its text boxes. */
+    /** The question of the page on show, or null. */
+    private UiDialog dialog() {
+        return pages.get(pageIndex).dialog.get();
+    }
+
+    private void drawDialog(UiCanvas canvas, final UiDialog dialog, int mouseX, int mouseY) {
+        UiRect panel = layout.panel;
+        // Everything behind it steps back, the game around the panel included.
+        canvas.fill(0, 0, stage.screenWidth, stage.screenHeight, theme.backdrop);
+        int width = Math.min(DIALOG_WIDTH, panel.width() - 16);
+        int inner = width - DIALOG_PADDING * 2;
+        int room = inner - DIALOG_LOGO - 10;
+        List<String> heading = UiText.wrap(metrics, dialog.title, room, 2);
+        List<String> lines = UiText.wrap(metrics, dialog.text, room, 4);
+        int texts = (heading.size() + lines.size()) * LINE_HEIGHT + 3;
+        int height = DIALOG_PADDING * 2 + Math.max(DIALOG_LOGO, texts) + 10 + DIALOG_BUTTON;
+        int left = panel.left + (panel.width() - width) / 2;
+        int top = panel.top + (panel.height() - height) / 2;
+        UiRect frame = new UiRect(left, top, left + width, top + height);
+        canvas.roundFill(frame.left - 1, frame.top - 1, frame.right + 1, frame.bottom + 1, PANEL_RADIUS + 1,
+                theme.border);
+        canvas.roundFill(frame.left, frame.top, frame.right, frame.bottom, PANEL_RADIUS, theme.panel);
+
+        Stage above = new Stage(canvas, stage.screenWidth, stage.screenHeight, mouseX, mouseY);
+        int contentLeft = left + DIALOG_PADDING;
+        int contentTop = top + DIALOG_PADDING;
+        UiControls.logo(above, dialog.logo, contentLeft, contentTop, DIALOG_LOGO);
+        int textLeft = contentLeft + DIALOG_LOGO + 10;
+        UiControls.lines(above, heading, textLeft, contentTop, theme.text);
+        UiControls.lines(above, lines, textLeft, contentTop + heading.size() * LINE_HEIGHT + 3, theme.textMuted);
+
+        // Both of one width, so that neither looks like the obvious answer by its size.
+        int button = Math.min((inner - 6) / 2, Math.max(DIALOG_BUTTON_MINIMUM, 16
+                + Math.max(metrics.width(dialog.cancelLabel), metrics.width(dialog.confirmLabel))));
+        int buttonTop = frame.bottom - DIALOG_PADDING - DIALOG_BUTTON;
+        int right = frame.right - DIALOG_PADDING;
+        UiRect confirm = new UiRect(right - button, buttonTop, right, buttonTop + DIALOG_BUTTON);
+        UiRect cancelArea = new UiRect(confirm.left - 6 - button, buttonTop, confirm.left - 6,
+                buttonTop + DIALOG_BUTTON);
+        int focus = dialogFocus(dialog);
+        drawDialogButton(canvas, cancelArea, dialog.cancelLabel, focus == UiDialog.CANCEL,
+                cancelArea.contains(mouseX, mouseY) ? theme.controlHover : theme.control, theme.text);
+        drawDialogButton(canvas, confirm, dialog.confirmLabel, focus == UiDialog.CONFIRM,
+                confirm.contains(mouseX, mouseY) ? theme.errorHover : theme.error, theme.onAccent);
+        // Pressing beside the buttons does nothing; a slip must not count as an answer.
+        listHits.add(new Hit(cancelArea, (x, y) -> answer(dialog, false)));
+        listHits.add(new Hit(confirm, (x, y) -> answer(dialog, true)));
+    }
+
+    private void drawDialogButton(UiCanvas canvas, UiRect area, String caption, boolean focused, int fill,
+            int color) {
+        if (focused) {
+            canvas.roundFill(area.left - 2, area.top - 2, area.right + 2, area.bottom + 2, RADIUS + 2, theme.text);
+            canvas.roundFill(area.left - 1, area.top - 1, area.right + 1, area.bottom + 1, RADIUS + 1, theme.panel);
+        }
+        canvas.roundFill(area.left, area.top, area.right, area.bottom, RADIUS, fill);
+        String shown = UiText.ellipsize(metrics, caption, area.width() - 6);
+        canvas.text(shown, area.left + (area.width() - metrics.width(shown) + 1) / 2,
+                area.top + (area.height() - GLYPH_HEIGHT) / 2, color);
+    }
+
+    /** Opened from the keyboard, a question starts on the button that deletes nothing. */
+    private int dialogFocus(UiDialog dialog) {
+        return dialog.focus == UiDialog.NOTHING && zone != Zone.NONE ? UiDialog.CANCEL : dialog.focus;
+    }
+
+    private void answer(UiDialog dialog, boolean confirmed) {
+        listHits.clear();
+        pages.get(pageIndex).back.getAsBoolean();
+        if (confirmed) {
+            dialog.confirm.run();
+        }
+    }
+
+    private void dialogKey(UiDialog dialog, UiKey key) {
+        int focus = dialogFocus(dialog);
+        if (key == UiKey.ACTIVATE && focus != UiDialog.NOTHING) {
+            answer(dialog, focus == UiDialog.CONFIRM);
+        } else {
+            dialog.focus = focus == UiDialog.CANCEL && key != UiKey.ACTIVATE ? UiDialog.CONFIRM : UiDialog.CANCEL;
+        }
+    }
+
+    /** Draws the open list or question, if any; call it after the platform has drawn its text boxes. */
     public void drawOverlay(UiCanvas canvas, int mouseX, int mouseY) {
         listHits.clear();
+        UiDialog question = layout == null ? null : dialog();
+        if (question != null) {
+            drawDialog(canvas, question, mouseX, mouseY);
+            return;
+        }
         if (list == null || layout == null) {
             return;
         }
@@ -905,8 +998,11 @@ public final class UiPanel {
 
     /** Handles a left click. @return true when it landed on a control */
     public boolean click(double x, double y) {
-        if (list != null) {
+        if (listOpen()) {
             Hit hit = find(listHits, x, y);
+            if (hit == null && dialog() != null) {
+                return false;
+            }
             if (hit == null) {
                 // Dismissing the list uses up the click; whatever lies underneath must not react.
                 closeList();
@@ -950,6 +1046,9 @@ public final class UiPanel {
         if (amount == 0.0D || body == null) {
             return false;
         }
+        if (dialog() != null) {
+            return true;
+        }
         int delta = amount > 0.0D ? -1 : 1;
         if (list != null) {
             list.first = clamp(list.first + delta * 2, 0, Math.max(0, list.options.length - list.shown));
@@ -982,6 +1081,11 @@ public final class UiPanel {
 
     /** @return true when the panel used the key; a focused text box gets everything else */
     public boolean key(UiKey key) {
+        UiDialog question = dialog();
+        if (question != null) {
+            dialogKey(question, key);
+            return true;
+        }
         if (list != null) {
             listKey(key);
             return true;
@@ -1235,8 +1339,9 @@ public final class UiPanel {
         list = opened;
     }
 
+    /** Whether a list or a question is above the page, which then takes no input. */
     public boolean listOpen() {
-        return list != null;
+        return list != null || dialog() != null;
     }
 
     /** @return true when a list was open, so ESC closes that instead of the screen */
@@ -1279,7 +1384,7 @@ public final class UiPanel {
 
     /** Id of the text row that owns the keyboard, or null when none does. */
     public String focusedField() {
-        if (list != null) {
+        if (listOpen()) {
             return null;
         }
         UiRow row = focusedRowModel();
@@ -1293,6 +1398,11 @@ public final class UiPanel {
 
     /** What a screen reader should say about the current keyboard position; empty without one. */
     public String narration() {
+        UiDialog question = dialog();
+        if (question != null) {
+            return question.title + " " + question.text + " "
+                    + (dialogFocus(question) == UiDialog.CONFIRM ? question.confirmLabel : question.cancelLabel);
+        }
         if (list != null) {
             return list.cursor >= 0 ? list.options[list.cursor] : "";
         }

@@ -470,20 +470,38 @@ public final class UiPanelSelfTest {
 
         fixture.toBottom();
         fixture.press("custom.delete");
-        fixture.checkViews(new int[][] {{200, 160}, {WIDTH, HEIGHT}, {960, 540}}, "deleting");
+        for (int[] window : new int[][] {{200, 160}, {320, 200}, {WIDTH, HEIGHT}, {960, 540}}) {
+            fixture.draw(window[0], window[1], window[0] / 2, window[1] / 2);
+            fixture.canvas.checkInside(window[0], window[1], "deleting " + window[0]);
+            fixture.canvas.find("custom.delete_title");
+            fixture.canvas.find("custom.delete_text");
+        }
+        check(fixture.panel.listOpen(), "nothing below the question takes input");
+        equal(null, fixture.panel.focusedField());
         fixture.draw();
-        fixture.canvas.find("custom.delete_text: custom.default: 2");
+        check(!fixture.panel.click(1, 1), "a click beside the question is no answer");
         check(fixture.panel.dismiss(), "ESC keeps the service");
-        equal(2, fixture.draft.customServices().size());
-        fixture.toBottom();
+        check(!fixture.panel.listOpen(), "and closes the question");
         fixture.press("custom.delete");
-        fixture.press("engine.delete");
+        fixture.answer("gui.cancel");
+        fixture.press("custom.delete");
+        fixture.draw();
+        fixture.panel.key(UiKey.NEXT);
+        check(fixture.panel.narration().endsWith("gui.cancel"), "the keyboard starts on the harmless button");
+        fixture.panel.key(UiKey.RIGHT);
+        check(fixture.panel.narration().endsWith("engine.delete"), "both buttons can be reached");
+        fixture.panel.key(UiKey.LEFT);
+        fixture.panel.key(UiKey.ACTIVATE);
+        check(!fixture.panel.listOpen(), "cancelled by keyboard");
+        equal(2, fixture.draft.customServices().size());
+        fixture.press("custom.delete");
+        fixture.answer("engine.delete");
         equal(Collections.singletonList("custom-service-1"), fixture.draft.customServices());
         equal("custom-service-1", fixture.draft.provider());
         check(fixture.panel.dismiss(), "the list of services is on show");
         fixture.toBottom();
         fixture.press("custom.delete");
-        fixture.press("engine.delete");
+        fixture.answer("engine.delete");
         equal("offline", fixture.draft.provider());
         check(fixture.draft.serviceEdits().values().stream().allMatch(String::isEmpty), "nothing is left of either");
     }
@@ -530,15 +548,15 @@ public final class UiPanelSelfTest {
             fixture.inUse = false;
             fixture.press("engine.delete");
             fixture.draw();
-            fixture.canvas.find("offline.delete_text: Lite");
+            fixture.canvas.find("offline.delete_title: Lite");
             check(Files.exists(lite), "asks first");
-            fixture.press("engine.delete");
+            fixture.answer("engine.delete");
             check(!Files.exists(lite), "the file is gone");
             fixture.draw();
             fixture.canvas.find("offline.absent: 491 MB");
             fixture.canvas.find("offline.needed");
             fixture.press("engine.delete");
-            fixture.press("engine.delete");
+            fixture.answer("engine.delete");
             check(!Files.exists(partial), "an unfinished download can be deleted as well");
             fixture.press("offline.folder");
             check(fixture.calls.contains("open models"), "opens the folder of the models");
@@ -924,6 +942,8 @@ public final class UiPanelSelfTest {
                 }
                 readable(theme.onAccent, theme.accent, at + "accented button");
                 readable(theme.onAccent, theme.accentHover, at + "accented button, hovered");
+                readable(theme.onAccent, theme.error, at + "deleting button");
+                readable(theme.onAccent, theme.errorHover, at + "deleting button, hovered");
                 readable(theme.text, theme.controlHover, at + "hovered control");
                 readable(theme.text, theme.tabActive, at + "chosen card");
                 readable(theme.sceneText, theme.scene, at + "preview label");
@@ -1067,6 +1087,14 @@ public final class UiPanelSelfTest {
             panel.draw(canvas, width, height, mouseX, mouseY, clock);
             canvas.overlay = panel.listOpen();
             panel.drawOverlay(canvas, mouseX, mouseY);
+        }
+
+        /** Presses a button of the open question, whose caption may also be on the page below it. */
+        private void answer(String text) {
+            draw();
+            check(panel.listOpen(), "no question is open");
+            Text target = canvas.find(text);
+            check(panel.click(target.x + 1, target.y + 1), text + " is no button of the question");
         }
 
         private void toBottom() {

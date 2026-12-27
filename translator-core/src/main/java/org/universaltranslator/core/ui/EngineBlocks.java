@@ -168,27 +168,6 @@ final class EngineBlocks {
         }
     }
 
-    /** A button by itself, at the start of the row. */
-    static final class Button implements UiBlock {
-        private static final int HEIGHT = 16;
-
-        @Override
-        public int height(int room) {
-            return HEIGHT + 6;
-        }
-
-        @Override
-        public void draw(UiPanel.Stage stage, UiRow row, UiRect area) {
-            int left = area.left + EDGE;
-            UiRect button = new UiRect(left, area.top + 3,
-                    left + UiControls.buttonWidth(stage.metrics, row.label, area.width() - EDGE * 2),
-                    area.top + 3 + HEIGHT);
-            stage.place(row, button);
-            UiControls.button(stage, button, row.label, row.enabled.getAsBoolean(), stage.focused(row.id),
-                    row.action);
-        }
-    }
-
     /** What is on disk of one offline model, with a button to change that and maybe a second one. */
     static final class Model implements UiBlock {
         private static final int BUTTON = 14;
