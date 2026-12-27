@@ -8,8 +8,8 @@
 | --- | --- | --- | --- |
 | 主要建置 | `.github/workflows/build.yml` | PR、push `main`、`workflow_dispatch` | workflow 靜態檢查（actionlint + shellcheck）、核心檢查、網站檢查（PR 動到 `website/`、`README.md` 或 `docs/` 才跑）、由 `plan` 依事件與變更路徑選出的 19 個平台目標與 7 個舊版目標（動態 matrix，各自獨立 job 平行跑）、發布資產驗證，最後由 `CI 總結` 彙總。這是 PR 必經路徑，牆鐘依變更範圍而異（實測見下方「受影響目標偵測」） |
 | 舊版目標 | `.github/workflows/legacy-targets.yml` | 每週排程（週一 03:17 UTC）、`workflow_dispatch` | 4 個 Ornithe／舊版 Fabric bundle（1.3.1–1.15）、2 個獨立 Forge 1.8.9／1.12.2 建置，以及 18 個 NeoForge 目標（1.20.4～26.4.1）。這些要 remap／decompile 或跑 Minecraft Mavenizer，刻意不放在 PR 路徑 |
-| 準備發布資產 | `.github/workflows/prepare-release.yml` | 只有 `workflow_dispatch` | 一鍵準備 `downloads/<mod_version>`：建置 54 個目標、用標準檔名收集、產生 `SHA256SUMS.txt`、由 `prepare_release_assets.py` 合併成 25 顆可安裝 JAR、跑 `verify_release_jars.py` 驗證，再開 PR。手動觸發，不在 PR 路徑上（一次約 10～20 分鐘牆鐘時間） |
-| 發布下載資產 | `.github/workflows/publish-release.yml` | push `main`（限特定路徑）、`workflow_dispatch` | 驗證 `downloads/<version>` 並建立或更新 GitHub Release |
+| 準備發布資產 | `.github/workflows/prepare-release.yml` | 只有 `workflow_dispatch` | 一鍵準備 `<mod_version>`：建置 54 個目標、收集到 `build/prepared-release/<version>/`、對完整 JAR 產生 `SHA256SUMS.txt`、跑 `verify_release_jars.py`，全量時上傳 `prepared-release-<version>` Actions artifact（原始 JAR＋checksum＋清單，保留 30 天）。在 `main` 上再開只提交 `downloads/<version>/release-assets.txt` 的 PR；非 `main` 只驗證與上傳 artifact，不開 PR。手動觸發，不在 PR 路徑上（一次約 10～20 分鐘牆鐘時間） |
+| 發布下載資產 | `.github/workflows/publish-release.yml` | push `main`（限特定路徑）、`workflow_dispatch` | 新版本從 `prepared-release-<version>` artifact 取回原始 JAR、比對版控清單、驗證原始與可安裝 JAR 後建立 GitHub Release；push 遇到既有 Release 只更新說明，`workflow_dispatch` 可重建目前版本，`dry_run=true` 供分支乾跑驗證 |
 | 部署官網 | `.github/workflows/deploy-pages.yml` | push `main`（`website/**` 或該 workflow 有變動）、`workflow_dispatch` | 以 `output: "export"` 建置 `website/`，用官方 Pages actions 部署 `website/dist/client` 到 `https://twjohnjohn20116.github.io/mc-auto-translation-tool/`；與 `build.yml` 的 `website` job 用相同的 `NEXT_PUBLIC_SITE_URL` 執行 `pnpm test`，首次啟用需管理員在 Settings → Pages 選 GitHub Actions |
 
 Git 遠端：
@@ -58,16 +58,19 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
    ```
 
    **PR 的執行沒有產物**（見「修改 CI 的規則」）：要取產物請用 `workflow_dispatch` 或 push `main`
-   的執行。產物保留 **3 天**，過期就取不到。
+   的執行。個別建置產物保留 **3 天**，過期就取不到；唯一的例外是發布交接用的
+   `prepared-release-<version>`，保留 **30 天**（見下）。
 
    - 平台目標 → artifact 名稱 `platform-<target>`（內容 `platforms/**/build/libs/*.jar`）
    - 舊版目標 1.16.5–1.20.1 → artifact 名稱 `legacy-<target>`（同時涵蓋 Fabric 的 `build/libs` 與
      Forge 的 `build/release`）
    - 舊版 Fabric bundle 1.3.1–1.15 → artifact 名稱 `legacy-fabric-<target>`
    - 獨立 Forge 1.8.9／1.12.2 → artifact 名稱 `forge-legacy-1.8.9`、`forge-legacy-1.12.2`
+   - 發布交接 → artifact 名稱 `prepared-release-<version>`（`build/prepared-release/<version>/` 的 54 顆
+     原始 JAR、`SHA256SUMS.txt`、`release-assets.txt`）；只有 `prepare-release.yml` 全量執行會上傳，
+     `publish-release.yml` 與 `build.yml` 的 `release-assets` job 下載同一份 artifact。過期就重跑 prepare-release
    - 可直接安裝的正式版 JAR → artifact 名稱 `release-assets`（`build/release-assets/*.jar` 與
-     `SHA256SUMS.txt`）；只有 `workflow_dispatch` 的執行才有，push `main` 的發布驗證由
-     `publish-release.yml` 負責一次（同一個 commit 不重複解壓 54 顆 JAR）
+     `SHA256SUMS.txt`）；只有 `build.yml` 明確要求發布驗證的 `workflow_dispatch` 才有（保留 3 天）
 
 6. 確認你要的 job 真的有跑，而不是被略過：`gh run view <run-id> --json jobs` 中該 job 的
    `conclusion` 不能是 `skipped`。分支保護要求 **`CI 總結`**（彙總 job，**只接受 `success`**；
@@ -150,20 +153,25 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
 
 ## 修改 CI 的規則
 
-- `prepare-release.yml` 的 54 筆 `TARGETS_JSON`（52 個一般目標 + 2 個獨立 Forge 舊版） 是「**要建置什麼**」；實際發布什麼由
-  `downloads/<version>/` 決定（`SHA256SUMS.txt` 就是那份清單），`publish-release.yml` 只驗證它與
-  自己一致——它**沒有**手寫的 `expected` 陣列，也沒有 `-ne <數量>`。兩者的關係是**只有前者可以
-  隨時改**：
+- `prepare-release.yml` 的 54 筆 `TARGETS_JSON`（52 個一般目標 + 2 個獨立 Forge 舊版）是「**要建置什麼**」；
+  實際發布什麼由全量執行上傳的 `prepared-release-<version>` artifact 決定：其中的 `SHA256SUMS.txt` 是
+  原始 JAR 的清單，`release-assets.txt` 是 PR 提交、審查過的可安裝清單。`publish-release.yml` 沒有手寫的
+  `expected` 陣列，也沒有 `-ne <數量>`；它從 artifact 下載、驗證，再把實際縮減出的清單與版控清單 `cmp`。
+  兩者的關係是**只有前者可以隨時改**：
   - `TARGETS_JSON` 可以隨時改動——`prepare-release.yml` 只有 `workflow_dispatch`，改了不會觸發任何
     執行。要在**同一個 PR** 裡跟著同步的是消費端：四份 `README.md`、三份 `USER_GUIDE.md` 的表格與
     `website/app/page.tsx` 的數字與覆蓋範圍（見「發布流程」第 6 步）。
-  - **不要**在 `publish-release.yml` 裡加回手寫清單或數字：它從 `downloads/` 推導，再用兩條自我
-    一致關係（`assets == jars + 1`、`checksum_lines == jars`）互相驗證。手寫清單在版本 bump 之後
-    必然與 `downloads/` 不一致，而 `prepare-release` 開的 PR 只 `git add -A downloads`，沒有人會
-    記得改那一段。
+  - **不要**在 `publish-release.yml` 裡加回手寫清單或數字：它從 artifact 的 `SHA256SUMS.txt` 推導原始 JAR，
+    再用兩條自我一致關係（`assets == jars + 1`、`checksum_lines == jars`）驗證可安裝資產，並以 `cmp`
+    確認 artifact 內與實際縮減後的 `release-assets.txt` 都等於 `downloads/<version>/release-assets.txt`。
+    手寫清單在版本 bump 之後必然漂移，而 `prepare-release` 開的 PR 只 `git add -A downloads`（只有清單），
+    沒有人會記得改那一段。
   - 每個目標的 `project` 與 `jar_dir` 也要對得上 `settings.gradle`（`jar_dir` 是專案目錄，JAR 會在
     它的 `build/release-assets`、`build/release` 或 `build/libs` 下）。收集時是用**版本號精確比對**
     `*-<version>.jar`，不要改成「目錄裡唯一的 JAR」：本機與快取目錄常留有舊版本的 JAR。
+  - **二進位產物不進版控（#229）**：`downloads/` 只追蹤 `release-assets.txt`，`.gitignore` 擋下
+    `downloads/**/*.jar`、`downloads/**/*.jar.part-*` 與 `*.jar.part-*`；不要恢復 `!downloads/**` 的放行規則，
+    也不要把 artifact 解到 repo 後 commit。prepared artifact 直接存完整 JAR，新流程不再切 `.part-aa` 分片。
 - `prepare-release.yml` 用動態 matrix（`fromJSON`）：54 個目標的清單在 `plan` job 裡，只有被要求的
   目標才會開 runner，打錯名稱會直接以 `::error::` 失敗。`build.yml` 現在同樣使用 `plan`＋動態
   matrix，但矩陣來源是 `scripts/ci/build-targets.json`，並多了 PR 的受影響目標偵測（見下方）。
@@ -174,10 +182,13 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
 - 不要降低既有檢查強度：`check`、`verifyBundle`、`verifyLoaderSelection`、`verifyPreparedReleaseAssets`
   與 `scripts/verify_release_jars.py` 的驗證都必須保留。
 - **`check` 不再包含發布驗證**（2026-10-29，第二輪審計 C2-163）：`verifyPreparedReleaseAssets` 需要
-  `downloads/<mod_version>/SHA256SUMS.txt`，而它是**發布後**才存在的檔案，掛在 PR 必經的 `check`
-  等同讓「改版本號」與「必經檢查」互鎖（bump 後第一次 PR 必紅，且每個無關 PR 都要重掃 54 顆 JAR）。
-  現在它是獨立任務，由 `verifyPublishedRelease` 聚合，只由 `prepare-release.yml`／`release-assets`
-  job 明確呼叫。改動時不要把它加回 `check`，也不要讓 `check` 依賴 `downloads/`。
+  `downloads/<mod_version>` 的原始 JAR 與 `SHA256SUMS.txt`，而它們只在發布準備時由 artifact 提供，
+  掛在 PR 必經的 `check` 等同讓「改版本號」與「必經檢查」互鎖。現在它是獨立任務，由 `verifyPublishedRelease`
+  聚合：`build.yml` 的 `release-assets` job 只在 `workflow_dispatch` 且清單存在（或指定 `release`）時，
+  先用 `scripts/ci/find_prepared_release.py` 找到 `prepared-release-<version>`、`gh run download` 後把原始 JAR
+  與 checksum 還原到 runner 的 `downloads/<version>/`（只寫 runner，不進版控），再跑既有的
+  `verifyPublishedRelease` 與 8 個 `verifyPreparedReleaseBundle`；`prepare-release.yml` 則直接以腳本驗證。
+  改動時不要把它加回 `check`，也不要讓 `check` 依賴 `downloads/`。
 - 新增或調整平台目標時，必須同步四處：`settings.gradle` 的 `platformProjects`、`build.yml` 的權威清單
   `scripts/ci/build-targets.json`（動態 matrix 由此投影；`legacy-targets.yml` 是 `plan` job 裡那份
   JSON）、`gradle.properties` 的版本變數，以及本檔的目標名稱清單。若新增版本樹或共用目錄，也要同步
@@ -252,28 +263,30 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
     都會失敗。其他 job 仍只接受 `success`，`skipped` 不再被一律當通過。
   - 新增版本樹或共用目錄時，必須同步更新 `scripts/ci/affected-targets.py` 的路徑對應與
     `scripts/ci/test_affected_targets.py`；不確定時回傳全量，不要靠目錄名稱猜。
-  - 建置 job 的 checkout 以 `sparse-checkout-cone-mode: false`＋`/*`、`!/downloads/` 排除約 52MB 的
-    已發布資產；`release-assets` 需要 `downloads/<mod_version>`，刻意保留完整 checkout。`website`
-    改用 `fetch-depth: 1`，需要比對 base 時再 `git fetch --no-tags --depth=1 origin "$BASE_REF"`，
-    不再拉完整 `.git` 歷史。
+  - 建置 job 的 checkout 以 `sparse-checkout-cone-mode: false`＋`/*`、`!/downloads/` 排除清單目錄；
+    `downloads/` 現在只有數 KB 的 `release-assets.txt`，`release-assets` job 保留完整 checkout 並從
+    prepared artifact 還原原始 JAR 到 runner。`website` 改用 `fetch-depth: 1`，需要比對 base 時再
+    `git fetch --no-tags --depth=1 origin "$BASE_REF"`，不再拉完整 `.git` 歷史。
   - 實測牆鐘（2026-12-26，GitHub Actions run 建立至結束）：全量 26 目標的 PR #224（動到 `.github/workflows`）9 分 48 秒；只動 `docs/agent/CI.md` 的 PR 50 秒（平台／舊版皆 0 個建置 job）；只動 `platforms/fabric/26.x` 的 PR 2 分 33 秒（只建 `fabric-26.x`）；`workflow_dispatch` 指定 `targets=fabric-1.16.x` 2 分 20 秒（只建該目標）。以上是單次實測，牆鐘仍受 runner 排隊與快取狀態影響。
-- **產物只在非 PR 的執行上傳**：所有 `upload-artifact` 步驟的 `if:` 都帶
-  `github.event_name != 'pull_request'`，`retention-days` 一律 **3 天**。PR 是最頻繁的觸發來源，
-  產物對審查沒有幫助卻會佔用儲存與頻寬（2026-10-05 之前是 7～30 天）。要取產物就手動觸發，
-  或看 push `main` 的執行。
-- `downloads/` 只保留目前 `mod_version` 的目錄：`prepare-release.yml` 的 `assemble` job 會在開 PR 前
-  移除其他版本目錄，並用 `git add -A downloads` 把刪除一起納入。舊版本早已隨 Release 發布，
-  目錄留在倉庫裡只會累積體積（2026-10-05 清理前有 22 個殘留目錄、235 MB）。
-- **「這次 push 有沒有改到發布資產」的判定，拿不到資訊時必須回 true**（2026-11-14 踩到）：
-  `publish-release.yml` 在 `push` 事件讀 payload 的 `commits[].added/modified/removed`，只要集合裡
-  只剩 `CHANGELOG.md` 就跳過全部資產步驟、只更新 Release 說明。問題是 **squash merge 的 commit 由
-  GitHub 服務端合成，payload 裡根本不帶檔案清單**，於是 `paths` 是空集合，舊寫法
-  `paths - {"CHANGELOG.md"}` 也空 → 回 false → 整個發布被跳過，Release 沒建立，**run 卻回報
-  success**（1.4.1-beta1 就是這樣默默沒發布，一個 177 個檔案的 squash commit 被當成「只改了
-  CHANGELOG.md」）。現在改成空集合也回 true；改那段程式時要保持「拿不到資訊就全量」的方向，
-  不要讓空集合再落進「只改 CHANGELOG」的分支。遇到「合併了但 Release 沒出現、run 又是綠的」，
-  先看那一步的 `::notice::`，再用 `gh workflow run publish-release.yml --ref main` 補跑 ——
-  `workflow_dispatch` 一律視為有變更。
+- **產物只在非 PR 的執行上傳**：個別建置的 `upload-artifact` 步驟都帶 `github.event_name != 'pull_request'`，
+  `retention-days` 是 **3 天**；PR 是最頻繁的觸發來源，產物對審查沒有幫助卻會佔用儲存與頻寬。
+  唯一例外是 `prepare-release.yml` 的 `prepared-release-<version>`：它只在全量 `workflow_dispatch` 上傳、
+  保留 **30 天**，是 `publish-release` 與 `build.yml` 發布驗證共用的交接產物；PR 本身仍不上傳任何產物。
+  要取個別建置產物就手動觸發或看 push `main` 的執行。
+- `downloads/` 只保留目前 `mod_version` 的目錄，且目錄裡只有 `release-assets.txt`：`prepare-release.yml` 的
+  `assemble` job 會在開 PR 前移除其他版本目錄，`git add -A downloads` 只會納入清單的新增與舊清單刪除。
+  舊版本早已隨 Release 發布；先前把 JAR 分片提交進 git 讓每版永久膨脹約 50MB（#229），現在二進位只走
+  Actions artifact 與 GitHub Releases。
+- **發布模式判定：拿不到 push 變更資訊時必須保守處理**（2026-11-14 踩到）：
+  `publish-release.yml` 的「決定發布模式」在 `push` 事件讀 payload 的 `commits[].added/modified/removed`：
+  只有 `CHANGELOG.md` 時走 `notes`（只更新 Release 說明）。**squash merge 的 commit 由 GitHub 服務端合成，
+  payload 裡根本不帶檔案清單**，舊寫法把空集合當成「只改了 CHANGELOG.md」，1.4.1-beta1 因此整個發布被跳過、
+  Release 沒建立而 run 回報 success。現在空集合或截斷（≥20 筆）一律當成有變更；接著查 `gh release view $TAG`：
+  已存在（包含舊流程發布的 beta4）→ `notes`，不覆寫已上架資產；不存在 → `assets`，下載
+  `prepared-release-<version>` artifact 重新驗證上架。`workflow_dispatch` 一律走 `assets`（可用來重建目前版本），
+  勾選 `dry_run=true` 時只允許在分支驗證、不建立或修改 Release。遇到「合併了新版本但 Release 沒出現」，
+  先看 `::notice::` 與 `prepared-release-<version>` artifact 是否還在 30 天保留期內，再用
+  `gh workflow run publish-release.yml -R TWJohnJohn20116/mc-auto-translation-tool --ref main` 補跑。
 - 不要為了量測而反覆觸發 workflow：每次觸發都是 20 個以上 job 的完整執行。改動請批次處理，
   一次執行驗證多項變更，不要一項一項推上去各跑一輪。
 - 新增 job 時，必須把它加進 `ci-status` 的 `needs`（`build.yml`），否則它不會被彙總、分支保護也擋不住失敗。
@@ -307,7 +320,7 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
   （2026-10-04 就因此誤判成「整個平台都建不起來」，實際上只有 12 個版本有問題）。
   唯一可靠的判斷方式是實際跑 CI。
 - 顯示名稱一律用繁體中文（workflow 名稱、job 名稱、step 名稱），但 **artifact 名稱維持 ASCII**
-  （`platform-<target>`、`release-assets` 等），因為 `gh run download -n` 與腳本會用到。
+  （`platform-<target>`、`release-assets`、`prepared-release-<version>` 等），因為 `gh run download -n` 與腳本會用到。
 - 建置一律透過 `./.github/actions/gradle-build` 這個 composite action 執行，不要直接寫 `./gradlew`：
   它負責在疑似網路／依賴解析失敗時自動重試（`neoforge-1.20.1` 曾因暫時性 Maven 故障假紅燈一次），
   並讓所有建置的日誌格式一致。要調整重試條件時只改那個檔案，六個呼叫端不用動。

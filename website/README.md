@@ -27,10 +27,12 @@ pnpm test
 `rendered-html.test.mjs` 还会把页面渲染出的下载档名与根 `README.md`、三份 `docs/*/README.md`
 逐一比对（同一批 25 个档名被手抄了五份，原本没有任何关卡），权威则是
 `downloads/<releaseVersion>/release-assets.txt`：那份清单由 `scripts/prepare_release_assets.py`
-与 25 颗可安装 JAR 同一批产生（`prepare-release.yml` 把它写进 `downloads/<版本>/` 并随 PR 提交），
-测试在它存在时以它为准再比一次。只有 `downloads/<releaseVersion>` 这个目录本身还不存在
-（版本号 bump 后、`prepare-release` 还没跑）时才略过；目录在、清单不在一律算失败——
-清单是「文件 ↔ 真实资产」比对的唯一凭据。
+从 `prepare-release.yml` 建好的同一批原始 JAR 推得（清单写进 `downloads/<版本>/` 并随 PR 提交；
+JAR 本身只放 Actions artifact 与 GitHub Releases，#229），测试在它存在时以它为准再比一次。
+只有 `downloads/<releaseVersion>` 这个目录本身还不存在（版本号 bump 后、`prepare-release` 还没跑）
+时才略过；目录在、清单不在一律算失败——清单是「文件 ↔ 真实资产」比对的唯一凭据，真实资产
+由 `publish-release.yml` 上架前再与它逐字节比对。
+
 同一支测试还会把两个头条数字绑回产生端：「54 个发布目标」比对 `prepare-release.yml` 的
 `TARGETS_JSON` 笔数，「53 个精确版本实现」比对 `platforms/fabric/*/versions` 的实作目录数
 （`26.x` 的版本目录直接挂在 bundle 根）。改发布目标、家族档名或新增 Fabric 版本时，

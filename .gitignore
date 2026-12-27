@@ -21,8 +21,10 @@ config/
 **/config/
 *.jar
 !**/gradle/wrapper/gradle-wrapper.jar
-!downloads/**/*.jar
-!downloads/**/*.jar.part-*
+# 發布產物只放 GitHub Releases 與 Actions artifact；downloads/ 只追蹤 release-assets.txt 清單。
+downloads/**/*.jar
+downloads/**/*.jar.part-*
+*.jar.part-*
 *.gguf
 *.part
 *.tmp

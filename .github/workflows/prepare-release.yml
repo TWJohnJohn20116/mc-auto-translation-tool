@@ -1,8 +1,9 @@
 name: 準備發布資產
 
-# 一鍵把 downloads/<mod_version> 準備好：建置 54 個目標、用標準檔名收集、產生
-# SHA256SUMS.txt、跑 verify_release_jars.py 驗證，然後開 PR。
-# 原本這一步是在本機手動做的（見 AGENTS.md 的發布流程）。
+# 一鍵準備 <mod_version> 的發布產物：建置 54 個目標、用標準檔名收集到 build/prepared-release/、
+# 產生 SHA256SUMS.txt 並跑 verify_release_jars.py 驗證。原始 JAR 以 Actions artifact
+# prepared-release-<version> 交接給 publish-release；PR 只提交 downloads/<version>/release-assets.txt。
+# 在 main 以外的手動觸發只驗證與上傳 artifact，不開 PR、不建立 Release。
 #
 # 刻意不放在 PR 路徑上：54 個目標各要 2-8 分鐘，一次約 10～20 分鐘牆鐘時間。
 
@@ -299,21 +300,14 @@ jobs:
             exit 1
           fi
 
-      - name: 收集到 downloads 並產生 checksum
+      - name: 收集到暫存目錄並產生 checksum
         env:
           VERSION: ${{ needs.plan.outputs.version }}
-          FULL: ${{ needs.plan.outputs.full }}
         run: |
           set -euo pipefail
-          if [[ "$FULL" == "true" ]]; then
-            target_dir="downloads/$VERSION"
-          else
-            # 煙霧測試（只指定部分目標）永遠不碰 downloads/：先前它會先 rm -rf downloads/<version>
-            # 再只寫入那幾顆，於是「驗證通過」只描述了 2 顆，而版控裡的目標目錄已經被刪掉，
-            # 之後一個 git add -A 就會把殘缺佈局提交進去。
-            target_dir="build/partial-release/$VERSION"
-          fi
-          # 整個目錄重新產生，避免舊版本殘留的檔案或分片（沿用 scripts/tools/_assemble_*.py）。
+          # 發布二進位產物不再進版控：所有目標（含煙霧測試）都只寫 runner 的 build/prepared-release/。
+          # 先前煙霧測試會碰 downloads/<version>，一次失敗就可能把殘缺佈局帶進 git add -A。
+          target_dir="build/prepared-release/$VERSION"
           rm -rf "$target_dir"
           mkdir -p "$target_dir"
           find dist -type f -name '*.jar' -exec cp {} "$target_dir/" \;
@@ -323,26 +317,16 @@ jobs:
             echo "沒有收集到任何 JAR" >&2
             exit 1
           fi
-          # checksum 記的是「完整 JAR」的雜湊，而 fabric 的 JAR 超過 600 KiB 要切成
-          # .part-aa／.part-ab…，所以先算雜湊再切。分片之後就沒有完整檔了。
-          # 門檻與後綴公式只有一份定義：scripts/release_layout.py（驗證端也 import 同一份）。
+          # checksum 記完整 JAR 的雜湊。Actions artifact 與 Release 都能直接存放大檔，
+          # 不再切成 .part-aa／.part-ab，也不把二進位檔寫進 downloads/（#229）。
           python3 - "$target_dir" <<'PY'
           import hashlib, pathlib, sys
-
-          sys.path.insert(0, "scripts")
-          from release_layout import PART_SIZE, part_suffix
 
           target = pathlib.Path(sys.argv[1])
           lines = []
           for jar in sorted(target.glob("*.jar")):
               data = jar.read_bytes()
               lines.append(f"{hashlib.sha256(data).hexdigest()}  {jar.name}")
-              if jar.name.endswith("-fabric.jar") and len(data) > PART_SIZE:
-                  for index in range(0, len(data), PART_SIZE):
-                      part = index // PART_SIZE
-                      suffix = part_suffix(part)
-                      (jar.parent / f"{jar.name}.part-{suffix}").write_bytes(data[index:index + PART_SIZE])
-                  jar.unlink()
           (target / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
           print(f"寫入 {len(lines)} 顆邏輯 JAR 的 checksum")
           PY
@@ -351,22 +335,10 @@ jobs:
       - name: 用專案的驗證器檢查
         env:
           VERSION: ${{ needs.plan.outputs.version }}
-          FULL: ${{ needs.plan.outputs.full }}
         run: |
           set -euo pipefail
-          if [[ "$FULL" == "true" ]]; then
-            target_dir="downloads/$VERSION"
-          else
-            target_dir="build/partial-release/$VERSION"
-          fi
-          # 被分片的 JAR 要用邏輯名稱餵給驗證器，它自己會把分片接回來（同 build.gradle 的作法）。
-          mapfile -t jars < <(
-            {
-              find "$target_dir" -maxdepth 1 -type f -name '*.jar'
-              while IFS= read -r part; do printf '%s\n' "${part%.part-aa}"; done \
-                < <(find "$target_dir" -maxdepth 1 -type f -name '*.jar.part-aa')
-            } | sort
-          )
+          target_dir="build/prepared-release/$VERSION"
+          mapfile -t jars < <(find "$target_dir" -maxdepth 1 -type f -name '*.jar' -print | sort)
           echo "驗證 ${#jars[@]} 顆邏輯 JAR"
           python3 scripts/verify_release_jars.py \
             --checksum-file "$target_dir/SHA256SUMS.txt" \
@@ -380,13 +352,8 @@ jobs:
           EXPECTED_COUNT: ${{ needs.plan.outputs.target_count }}
         run: |
           set -euo pipefail
-          target_dir="downloads/$VERSION"
-          count="$(
-            {
-              find "$target_dir" -maxdepth 1 -type f -name '*.jar'
-              find "$target_dir" -maxdepth 1 -type f -name '*.jar.part-aa'
-            } | wc -l
-          )"
+          target_dir="build/prepared-release/$VERSION"
+          count="$(find "$target_dir" -maxdepth 1 -type f -name '*.jar' | wc -l)"
           # 這個數字來自 plan 的 TARGETS_JSON 長度，不是另外手寫的常數：新增或移除一個目標時
           # 只改 JSON，這裡跟著走（先前寫死 48，訊息還會誤導成「建置少了／多了」）。
           if [[ "$count" -ne "$EXPECTED_COUNT" ]]; then
@@ -402,17 +369,33 @@ jobs:
           set -euo pipefail
           # downloads/<版本>/release-assets.txt 是四份 README 與官網唯一的「真實檔名」權威：
           # 25 個可安裝檔名只有 prepare_release_assets.py 推得出來（fabric-all 加五個 Forge
-          # 家族、六個 NeoForge 家族），而 downloads/ 只由這支 workflow 提交，所以在這裡用同一支腳本、只留清單。
-          # 少了這一步，網站測試裡「有 manifest 就以它為權威」的分支永遠走不到。
-          # --manifest-only 只讀檔名（外加 FORGE_FAMILIES／NEOFORGE_FAMILIES）就推出同一份清單；先前是整支腳本跑一遍，
-          # 於是 54 顆 JAR 在這裡被完整解壓、fabric-all.jar 被重建，而那份產物立刻被丟掉，
-          # 同一個版本隨後又在 build.yml 與 publish-release.yml 各重建一次。
+          # 家族、六個 NeoForge 家族）。清單同時放進 prepared artifact 與版控，publish-release
+          # 會比對兩者，確保上架的二進位檔就是這份清單描述的那一批。
+          # --manifest-only 只讀檔名（外加 FORGE_FAMILIES／NEOFORGE_FAMILIES）就推出同一份清單，
+          # 不重建任何 JAR。
+          target_dir="build/prepared-release/$VERSION"
           python3 scripts/prepare_release_assets.py \
-            --release-dir "downloads/$VERSION" \
+            --release-dir "$target_dir" \
             --version "$VERSION" \
             --manifest-only > "$RUNNER_TEMP/release-assets.txt"
+          cp "$RUNNER_TEMP/release-assets.txt" "$target_dir/release-assets.txt"
+          mkdir -p "downloads/$VERSION"
           cp "$RUNNER_TEMP/release-assets.txt" "downloads/$VERSION/release-assets.txt"
           echo "可安裝清單 $(grep -c . "downloads/$VERSION/release-assets.txt") 行"
+
+      - name: 保留已準備的發布產物給 publish-release
+        if: needs.plan.outputs.full == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          # 原始 54 顆目標 JAR、SHA256SUMS.txt 與清單只放在 Actions artifact；
+          # publish-release 合併後取回、驗證、縮減成 25 顆可安裝 JAR 才上傳 GitHub Releases。
+          name: prepared-release-${{ needs.plan.outputs.version }}
+          path: |
+            build/prepared-release/${{ needs.plan.outputs.version }}/*.jar
+            build/prepared-release/${{ needs.plan.outputs.version }}/SHA256SUMS.txt
+            build/prepared-release/${{ needs.plan.outputs.version }}/release-assets.txt
+          if-no-files-found: error
+          retention-days: 30
 
       - name: 移除舊版本的 downloads 目錄
         if: needs.plan.outputs.full == 'true'
@@ -420,13 +403,12 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
           set -euo pipefail
-          # downloads/ 只是發布資產的暫存區：舊版本早已隨 Release 發布出去，
-          # 目錄留在倉庫裡只會累積體積（2026-10-05 清理前有 22 個殘留目錄、235 MB）。
-          # 只保留目前 mod_version 的目錄。
+          # downloads/ 只放清單：舊版本早已隨 Release 發布出去，目錄留在倉庫裡只會累積體積。
+          # 只保留目前 mod_version 的目錄（裡面只有 release-assets.txt）。
           find downloads -mindepth 1 -maxdepth 1 -type d ! -name "$VERSION" -print -exec rm -rf {} +
 
       - name: 開 PR
-        if: needs.plan.outputs.full == 'true'
+        if: needs.plan.outputs.full == 'true' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.version }}
@@ -480,8 +462,15 @@ jobs:
           else
             gh pr create --base main --head "$branch" \
               --title "chore(release): 準備 $VERSION 的發布資產" \
-              --body "由「準備發布資產」workflow 自動產生。合併後 push 到 main 會觸發發布流程。"
+              --body "由「準備發布資產」workflow 自動產生。這個 PR 只提交 downloads/$VERSION/release-assets.txt 清單；二進位產物在本次 workflow run 的 prepared-release-$VERSION artifact（保留 30 天）。合併後 push 到 main 會觸發發布流程，由 publish-release 下載同一份 artifact、驗證並上傳 GitHub Releases。"
           fi
           # 用 GITHUB_TOKEN 開的 PR 不會觸發其他 workflow，所以手動觸發一次建置，
           # 讓分支保護要求的 CI 總結 能在這個 PR 上產生。
           gh workflow run build.yml --ref "$branch"
+
+      - name: 非 main 分支只驗證，不開 PR
+        if: needs.plan.outputs.full == 'true' && github.ref != 'refs/heads/main'
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          echo "::notice::目前是 $GITHUB_REF：已驗證並上傳 prepared-release-$VERSION artifact（保留 30 天），但不開 PR、不建立 Release。"

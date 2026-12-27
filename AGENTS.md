@@ -104,7 +104,7 @@
 
 - 修改 CI、workflow、建置目標、驗證腳本前必讀 [`docs/agent/CI.md`](docs/agent/CI.md)；不要降低既有檢查強度，`check`、`verifyBundle`、`verifyLoaderSelection`、`verifyPreparedReleaseAssets` 與 `scripts/verify_release_jars.py` 都必須保留。
 - `build.yml` 採 `plan`＋動態 matrix（`scripts/ci/affected-targets.py`）：PR 依變更路徑只建受影響目標，push `main` 與未指定 `targets` 的 `workflow_dispatch` 全量建置；不要改回靜態 matrix 或讓未選到的目標空轉。共用層、跨載入器重用與無法辨識的路徑一律保守全量。
-- `publish-release.yml` 不寫死目標清單或數量，實際發布內容由 `downloads/` 推導；改發布內容時由 `prepare-release` 重新產生 `downloads/`，不要手動上傳資產或開 Release（詳見 [`docs/agent/RELEASE.md`](docs/agent/RELEASE.md)）。
+- `downloads/` 只追蹤 `release-assets.txt` 清單，JAR 與分片不進版控；二進位產物由 `prepare-release` 上傳的 `prepared-release-<version>` Actions artifact 交接（保留 30 天）。`publish-release.yml` 不寫死目標清單或數量：它下載 artifact、比對 `downloads/<version>/release-assets.txt`、驗證 `SHA256SUMS.txt` 後才縮減並上傳 GitHub Releases。改發布內容時由 `prepare-release` 重新產生，不要手動上傳資產或開 Release（詳見 [`docs/agent/RELEASE.md`](docs/agent/RELEASE.md)）。
 - 不要為了量測反覆觸發 workflow；改動批次驗證。workflow 修改後以 GitHub Actions 實際結果為準；不要為了讓 CI 變綠而刪測試或放寬驗證。
 - 新增或調整平台目標時，同步 `settings.gradle`、`scripts/ci/build-targets.json`（含 `scripts/ci/affected-targets.py` 的路徑對應與測試）、`gradle.properties` 與 [`docs/agent/CI.md`](docs/agent/CI.md) 的目標名稱清單；新增 NeoForge 或平台共用層時，同步 [`docs/agent/CONVENTIONS.md`](docs/agent/CONVENTIONS.md) 的層對照與重用規則。
-- 發版流程（版本號、`downloads/<mod_version>`、Release 資產、四份 README 與網站同步、`UserAgent.VALUE`）見 [`docs/agent/RELEASE.md`](docs/agent/RELEASE.md)。
+- 發版流程（版本號、`downloads/<mod_version>/release-assets.txt`、prepared artifact、Release 資產、四份 README 與網站同步、`UserAgent.VALUE`）見 [`docs/agent/RELEASE.md`](docs/agent/RELEASE.md)。

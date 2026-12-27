@@ -39,7 +39,7 @@ from prepare_release_assets import (  # noqa: E402  (需要先設好 sys.path)
     installable_manifest,
     list_installable,
 )
-from release_layout import PART_SIZE, VERSION_PATTERN  # noqa: E402  (同上)
+from release_layout import VERSION_PATTERN  # noqa: E402  (同上)
 
 
 def mod_version() -> str:
@@ -100,6 +100,7 @@ class ScriptsReadmeTest(unittest.TestCase):
             "write-build-summary.sh",
             "read-mod-version.sh",
             "derive-prepare-targets.py",
+            "find_prepared_release.py",
             "affected-targets.py",
             "set-defender-exclusions.ps1",
             "build-targets.json",
@@ -131,24 +132,28 @@ class ScriptsReadmeTest(unittest.TestCase):
         for key, count in sorted(counts.items()):
             self.assertIn("%s %d 筆" % (TARGET_LABELS[key], count), text)
 
-    def test_committed_split_parts_match_the_part_size(self):
-        # PART_SIZE 與 part_suffix 只有一份實作（scripts/release_layout.py），生產端與驗證端都 import
-        # 同一份：門檻被改壞時兩邊一起漂移、彼此一致，唯一會露出來的就是已經提交在 downloads/ 的分片。
-        groups = {}
-        for part in sorted((ROOT / "downloads").glob("*/*.jar.part-*")):
-            groups.setdefault(part.name.rsplit(".part-", 1)[0], []).append(part)
-        self.assertTrue(groups, "downloads/ 至少要有一組分片，否則這條斷言沒有樣本")
-        for base, parts in sorted(groups.items()):
-            for part in parts[:-1]:
-                self.assertEqual(
-                    PART_SIZE,
-                    part.stat().st_size,
-                    "%s 不是用 PART_SIZE 切的：改門檻要連 downloads/ 一起重新產生" % part.name,
-                )
-            # 最後一片只受「不超過門檻」約束：完整 JAR 很少剛好是門檻的整數倍。
-            self.assertLessEqual(parts[-1].stat().st_size, PART_SIZE, base)
-            self.assertGreater(parts[-1].stat().st_size, 0, base)
-
+    def test_downloads_tracks_only_installable_manifests(self):
+        # #229：二進位 JAR 與分片只放 GitHub Releases／Actions artifact，不進版控。
+        # 這裡直接看工作樹：任何 downloads/ 下的 JAR 或 .part-* 都代表有人把產物帶回倉庫。
+        downloads = ROOT / "downloads"
+        files = sorted(
+            path.relative_to(downloads).as_posix()
+            for path in downloads.rglob("*")
+            if path.is_file()
+        )
+        self.assertTrue(files, "downloads/ 至少要有一份 release-assets.txt")
+        self.assertEqual(
+            [],
+            [name for name in files if not name.endswith("/" + MANIFEST_NAME)],
+            "downloads/ 只能追蹤 release-assets.txt：%r" % files,
+        )
+        self.assertEqual([], list(downloads.rglob("*.jar")), "downloads/ 不得再出現 JAR")
+        self.assertEqual([], list(downloads.rglob("*.part-*")), "downloads/ 不得再出現分片")
+        ignore = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        self.assertNotIn("!downloads/**/*.jar", ignore, ".gitignore 不得再放行 downloads 的 JAR")
+        self.assertNotIn("!downloads/**/*.jar.part-*", ignore, ".gitignore 不得再放行下載分片")
+        for pattern in ("downloads/**/*.jar", "downloads/**/*.jar.part-*", "*.jar.part-*"):
+            self.assertIn(pattern, ignore, ".gitignore 缺少忽略規則：" + pattern)
     def test_readmes_list_the_committed_installable_assets(self):
         # 這條比對原本只存在於 publish-release.yml，而那一版需要「剛重建的資產」在場，於是任何只動
         # 文件的 push 都會重解 54 顆 JAR、再用 --clobber 把 25 顆先刪後傳（位元組完全沒變）。清單
@@ -167,22 +172,24 @@ class ScriptsReadmeTest(unittest.TestCase):
             self.assertTrue(found, "%s 沒有任何 MCAutoTranslationTool-*.jar 檔名" % readme)
             self.assertEqual(expected, found, "%s 的 JAR 檔名與 %s 不一致" % (readme, manifest))
 
-    def test_committed_manifest_is_derivable_from_downloads(self):
-        # 上面那條證明「文件照著清單寫」，不證明「清單照著 downloads/ 算」。清單只由
-        # prepare-release.yml 產生（workflow_dispatch，一次 10～20 分鐘），而它進入版控之後就沒有
-        # 任何東西會重算它：清單與 downloads/ 一旦漂移，四份 README 與網站會一起指著不存在的資產，
-        # 真正的比對卻要等合併後的發布 run 才跑。list_installable 只讀檔名（不建置、不解壓）。
-        version = mod_version()
-        release_dir = ROOT / "downloads" / version
-        manifest = release_dir / MANIFEST_NAME
-        if not manifest.is_file():
-            self.skipTest("downloads/%s 還沒有 %s（下一次 prepare-release 才會產生）" % (version, MANIFEST_NAME))
-        self.assertEqual(
-            installable_manifest(list_installable(release_dir, version)),
-            manifest.read_text(encoding="utf-8"),
-            "downloads/%s/%s 與 downloads/ 推導出的可安裝清單不一致" % (version, MANIFEST_NAME),
-        )
-
+    def test_downloads_manifest_is_sorted_unique_jar_names_for_current_version(self):
+        # 清單仍由 prepare-release.yml 在建完 54 顆目標後用 prepare_release_assets.py 推導，
+        # 但二進位產物已不進 git，無法在 PR 上用 downloads/ 的檔名重算；這裡守護版控清單的
+        # 格式與版本目錄，真實檔名與資產的比對由 publish-release 對 prepared artifact 做。
+        downloads = ROOT / "downloads"
+        versions = sorted(path.name for path in downloads.iterdir() if path.is_dir())
+        self.assertEqual([mod_version()], versions, "downloads/ 只能有目前 mod_version 的清單目錄")
+        for version in versions:
+            directory = downloads / version
+            self.assertEqual(
+                [MANIFEST_NAME],
+                sorted(path.name for path in directory.iterdir()),
+                "downloads/%s 只能有 %s" % (version, MANIFEST_NAME),
+            )
+            lines = [line for line in (directory / MANIFEST_NAME).read_text(encoding="utf-8").splitlines() if line.strip()]
+            self.assertTrue(lines, "downloads/%s/%s 是空的" % (version, MANIFEST_NAME))
+            self.assertEqual(sorted(set(lines)), lines, "可安裝清單必須排序且不得重複")
+            self.assertTrue(all(name.endswith(".jar") for name in lines), "可安裝清單只能列 JAR")
     def test_manual_assembly_writes_the_installable_manifest(self):
         # `downloads/<version>` 有兩個生產者：prepare-release.yml 寫清單，手動的 `_assemble_*.py` 只寫
         # JAR 與 SHA256SUMS.txt。後者換目錄的方式是「舊目錄改名、staging 換上去、刪備份」，所以沒寫的

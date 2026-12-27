@@ -19,6 +19,8 @@ on:
 
 permissions:
   contents: read
+  # release-assets job 下載 prepared-release-<version> artifact。
+  actions: read
 
 # group 只含 workflow 與 ref 時，同一個 ref 上的 push 與 workflow_dispatch 共用一組，於是
 # 連續兩個 commit 推上 main（或 push 後立刻手動 dispatch）會取消前一個執行：被取消的 run 不會
@@ -312,6 +314,7 @@ jobs:
       legacy_matrix: ${{ steps.affected.outputs.legacy_matrix }}
       legacy_count: ${{ steps.affected.outputs.legacy_count }}
       release_dir_exists: ${{ steps.resolve.outputs.release_dir_exists }}
+      release_version: ${{ steps.resolve.outputs.release_version }}
       # 「上一個 commit 還有 downloads/<version>、這一個沒有」——與「還沒準備」不同（見 steps.resolve）。
       release_removed: ${{ steps.resolve.outputs.release_removed }}
       # 五個 release-assets 步驟共用的唯一決策點（見 steps.resolve 的說明）。
@@ -362,31 +365,33 @@ jobs:
           PY
           fi
 
-          # 「驗已提交的 downloads/<mod_version>」只有在資產真的存在時才成立。用觸發事件近似會讓
-          # 升版後的第一次 push main 必然紅燈：mod_version 改成 1.5 時 downloads/1.5 還不存在，
-          # 而 publish-release 對完全相同的狀態印「跳過發布」。版本號由 read-mod-version.sh 取得
-          # （含字元白名單），目錄也用同一個值組，不用 gradle.properties 的原始字串。
+          # downloads/<version>/release-assets.txt 是發布清單；二進位 JAR 只在 Actions artifact 與 Releases，
+          # 不再提交進 git（#229）。「已準備」的判準因此是清單檔存在，不是目錄裡有 JAR。
+          release_version=""
           release_dir_exists=false
           if release_version="$(bash scripts/ci/read-mod-version.sh 2>/dev/null)" \
-              && [[ -d "downloads/$release_version" ]]; then
+              && [[ -f "downloads/$release_version/release-assets.txt" ]]; then
             release_dir_exists=true
           fi
-          echo "release_dir_exists=$release_dir_exists" >> "$GITHUB_OUTPUT"
-          # 「目錄不存在」同時代表兩件事：還沒準備（升版後、prepare-release 之前）與被刪掉／路徑寫錯。
-          # 只有後者該紅，所以用 HEAD~1 判斷「上一個 commit 還帶著這個目錄」。checkout 是 fetch-depth: 2，
+          {
+            echo "release_version=$release_version"
+            echo "release_dir_exists=$release_dir_exists"
+          } >> "$GITHUB_OUTPUT"
+          # 「清單不存在」同時代表兩件事：還沒準備（升版後、prepare-release 之前）與被刪掉／路徑寫錯。
+          # 只有後者該紅，所以用 HEAD~1 判斷「上一個 commit 還帶著這份清單」。checkout 是 fetch-depth: 2，
           # HEAD~1 一定在；根 commit 上 rev-parse 會失敗，那時當成 false（不誤紅）。
           release_removed=false
-          if [[ "$release_dir_exists" != "true" && -n "${release_version:-}" ]] \
+          if [[ "$release_dir_exists" != "true" && -n "$release_version" ]] \
               && git rev-parse --verify -q HEAD~1 >/dev/null \
-              && git cat-file -e "HEAD~1:downloads/${release_version}" 2>/dev/null; then
+              && git cat-file -e "HEAD~1:downloads/${release_version}/release-assets.txt" 2>/dev/null; then
             release_removed=true
           fi
           echo "release_removed=$release_removed" >> "$GITHUB_OUTPUT"
-          # release-assets 的五個步驟都只讀這一個輸出，語意收斂在一處：明確要求 release 關鍵字時
-          # 一律驗（缺資產就是真錯誤，要紅）；其餘只有在「手動觸發且目錄存在」時驗——prepare-release
-          # 會 dispatch 一次 build.yml 讓 release PR 產生 CI 總結。push main 一律不驗：同一個 commit
-          # 的發布驗證由 publish-release.yml 做一次（它才是擋住 Release 的那一道），否則 48 顆 JAR
-          # 會被完整解壓四輪、fabric-all.jar 被重建兩次。
+          # release-assets job 的 Gradle 驗證需要 downloads/<mod_version> 的原始 JAR；它們已不在 git，
+          # 由下面的「還原已準備的發布產物」從 prepared-release-<version> artifact 下載到 runner。
+          # 明確要求 release 關鍵字時一律驗（缺 artifact 就是真錯誤，要紅）；其餘只有在「手動觸發
+          # 且清單存在」時驗——prepare-release 會 dispatch 一次 build.yml 讓 release PR 產生 CI 總結。
+          # push main 一律不驗：同一個 commit 的發布驗證由 publish-release.yml 做一次。
           if [[ "${EVENT_NAME:-}" == "workflow_dispatch" && ",$requested," == *",release,"* ]]; then
             echo "release_verify=true" >> "$GITHUB_OUTPUT"
           elif [[ "${EVENT_NAME:-}" == "workflow_dispatch" && -z "$requested" \
@@ -576,7 +581,8 @@ jobs:
     # 都在這一個 job 裡；20 分鐘是五個 bundle 時代的預算。
     timeout-minutes: 30
     steps:
-      # 這個 job 必須保留 downloads/：verifyPublishedRelease 要讀已提交的發布資產；建置 job 才排除。
+      # checkout 只有 downloads/<version>/release-assets.txt；下面的步驟把 prepared-release artifact 的
+      # 原始 JAR 還原到 runner 的 downloads/<version>，verifyPublishedRelease 才能讀到完整輸入。
       - name: 取出原始碼
         uses: actions/checkout@v7
 
@@ -589,6 +595,31 @@ jobs:
         run: |
           echo "::error::downloads/<mod_version> 在上一個 commit 還存在、這個 commit 沒有了：已發布的資產被刪除或清空，請還原，或走 prepare-release.yml 重新產生" >&2
           exit 1
+
+      - name: 還原已準備的發布產物（只寫 runner，不進版控）
+        if: needs.plan.outputs.release_verify == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.release_version }}
+          PREP_DIR: ${{ runner.temp }}/prepared-input
+          CURRENT_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          artifact="prepared-release-$VERSION"
+          # 接受 main（正式 prepare-release）或目前分支（分支驗證）的產物，避免其他分支蓋過正式版本。
+          branch_args=(--branch main --branch "$CURRENT_BRANCH")
+          run_id="$(python3 scripts/ci/find_prepared_release.py --repo "$GITHUB_REPOSITORY" --name "$artifact" "${branch_args[@]}")"
+          echo "使用 prepare-release run $run_id 的 $artifact"
+          rm -rf "$PREP_DIR"
+          mkdir -p "$PREP_DIR"
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name "$artifact" --dir "$PREP_DIR"
+          target="downloads/$VERSION"
+          # artifact 內的清單要與 PR 合併進版控的清單一致，再把原始 JAR 與 checksum 還原給 Gradle 任務。
+          cmp "$PREP_DIR/release-assets.txt" "$target/release-assets.txt"
+          cp "$PREP_DIR/"*.jar "$target/"
+          cp "$PREP_DIR/SHA256SUMS.txt" "$target/SHA256SUMS.txt"
+          echo "已還原 $(find "$target" -maxdepth 1 -type f -name '*.jar' | wc -l) 顆原始 JAR 到 runner 的 $target"
 
       # 這四個步驟的條件都只讀 plan 的 release_verify：判斷收斂在 plan 一處，不再各自用觸發事件
       # 近似「資產存在」。push main 恆為 false（同一個 commit 由 publish-release.yml 驗一次）；
