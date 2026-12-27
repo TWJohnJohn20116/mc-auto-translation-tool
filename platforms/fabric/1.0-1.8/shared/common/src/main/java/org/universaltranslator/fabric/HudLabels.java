@@ -1,30 +1,32 @@
-package org.universaltranslator.fabric.mixin;
+package org.universaltranslator.fabric;
 
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.resource.language.I18n;
+import net.minecraft.client.render.TextRenderer;
+
+import net.minecraft.locale.I18n;
 import org.universaltranslator.core.HudLabelCache;
 
 /**
- * Frame-to-frame caches for what the HUD indicator writes.
+ * Frame-to-frame caches for what the HUD indicator writes on 1.3.1-1.7.10.
  *
- * <p>The indicator is painted from {@code InGameHud.render}'s return, so every string it builds is
- * built sixty times a second: the activity label cost a language-table lookup and a fresh
- * {@code String} per frame, and each label went back through {@code TextRenderer.getWidth}, which
- * walks every glyph of the string.
+ * <p>The indicator is painted from the RETURN of a HUD render, so every string it builds is built
+ * sixty times a second: the activity label cost a language-table lookup and a fresh {@code String}
+ * per frame, and each label went back through {@code TextRenderer.getWidth}, which walks every
+ * glyph of the string.
  *
- * <p>String-valued on purpose. The shared 1.16.2-1.19.2 layer spans the 1.19 rename that removed
- * {@code TranslatableText}, so a translated component cannot be built here at all: the activity
- * label comes from {@code I18n}, the one lookup API present in every version this layer is compiled
- * against.
- *
- * <p>The caches live here rather than in the mixin because the mixin deliberately declares no
- * fields: a field it adds is merged into {@code InGameHud} and can collide with a member of the
- * class it targets.
+ * <p>Its own class rather than fields on {@code HudIndicatorOverlay}: that body is shared by the two
+ * injection points of this bundle, and it is not a mixin in the first place. The name is per tree
+ * because the renderer's measuring method differs between 1.0-1.12 and 1.13+.
  */
-final class HudLabels {
-    // The interval and the activity key live in HudLabelCache so this cache and the three sibling
-    // copies cannot drift apart. Nothing here holds on to the TextRenderer either: keeping the old
-    // instance to key the width on would have pinned the previous font for as long as the game runs.
+public final class HudLabels {
+    /**
+     * How long a cached value stays valid.
+     *
+     * <p>The player can change the language while the game runs and a resource reload swaps the font,
+     * so both values are refreshed once per second instead of being fixed for the session. Nothing
+     * here holds on to the {@code TextRenderer}: keeping the old instance to key the width on would
+     * pin the previous font for as long as the game runs.
+     */
+    private static final long REFRESH_MILLIS = HudLabelCache.REFRESH_MILLIS;
     private static String cachedActivity;
     private static long cachedActivityAt;
     /**
@@ -46,13 +48,13 @@ final class HudLabels {
     /**
      * The localized "activity" label, resolved at most once per second.
      *
-     * <p>Compared by value as well as by age: a language change inside the same second still
-     * produces the new string on the next call rather than after the TTL.
+     * <p>Compared by age only in this generation: {@code I18n.translate} is the one lookup present
+     * on every version this file compiles against.
      */
-    static String activity() {
+    public static String activity() {
         long now = System.currentTimeMillis();
         String cached = cachedActivity;
-        if (cached != null && now - cachedActivityAt < HudLabelCache.REFRESH_MILLIS) {
+        if (cached != null && now - cachedActivityAt < REFRESH_MILLIS) {
             return cached;
         }
         String resolved = I18n.translate(HudLabelCache.ACTIVITY_KEY);
@@ -68,11 +70,10 @@ final class HudLabels {
      * measurement is the expensive half. The key is the string itself, so nothing is retained and a
      * resource reload is corrected within one refresh at most.
      */
-    static int width(TextRenderer renderer, String text) {
+    public static int width(TextRenderer renderer, String text) {
         long now = System.currentTimeMillis();
         for (int slot = 0; slot < WIDTH_SLOTS; slot++) {
-            if (text != null && text.equals(widthText[slot])
-                    && now - widthAt[slot] < HudLabelCache.REFRESH_MILLIS) {
+            if (text != null && text.equals(widthText[slot]) && now - widthAt[slot] < REFRESH_MILLIS) {
                 return widthValue[slot];
             }
         }

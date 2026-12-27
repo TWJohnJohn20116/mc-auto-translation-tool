@@ -1,23 +1,22 @@
-package org.universaltranslator.fabric.mixin;
+package org.universaltranslator.fabric;
 
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.resource.language.I18n;
 import net.minecraft.text.Text;
 import org.universaltranslator.core.HudLabelCache;
 
 /**
- * Frame-to-frame caches for what the HUD indicator writes on 1.20.x.
+ * Frame-to-frame caches for what the HUD indicator writes.
  *
  * <p>The indicator is painted from {@code InGameHud.render}'s return, so every string it builds is
- * built sixty times a second. The activity label used to cost a language-table lookup and a fresh
- * {@code String} per frame, and the label and outgoing-preview components were rebuilt on every
- * frame even when their text had not changed.
+ * built sixty times a second. The activity label used to cost a {@code TranslatableContents}, a
+ * language-table lookup and a fresh {@code String} per frame, and the label and outgoing-preview
+ * components were rebuilt on every frame even when their text had not changed.
  *
  * <p>The caches live here rather than in the mixin because the mixin deliberately declares no
  * fields: a field it adds is merged into {@code InGameHud} and can collide with a member of the
  * class it targets.
  */
-final class HudIndicatorLabels {
+public final class HudIndicatorLabels {
     // The refresh interval and the activity key live in HudLabelCache so this cache and the three
     // sibling copies cannot drift apart; only the translation call differs per generation.
     private static String cachedActivity;
@@ -27,7 +26,7 @@ final class HudIndicatorLabels {
     private static String cachedPreviewValue;
     private static Text cachedPreviewText;
     /**
-     * Last measured strings and their widths.
+     * Last measured keys and their widths.
      *
      * <p>The same one-second refresh as the activity label: the player can change the language or
      * the GUI scale while the game runs, and a resource reload swaps the font.
@@ -45,19 +44,19 @@ final class HudIndicatorLabels {
     private HudIndicatorLabels() {
     }
 
-    static String activity() {
+    public static String activity() {
         long now = System.currentTimeMillis();
         String cached = cachedActivity;
         if (cached != null && now - cachedActivityAt < HudLabelCache.REFRESH_MILLIS) {
             return cached;
         }
-        String resolved = I18n.translate(HudLabelCache.ACTIVITY_KEY);
+        String resolved = Text.translatable(HudLabelCache.ACTIVITY_KEY).getString();
         cachedActivity = resolved;
         cachedActivityAt = now;
         return resolved;
     }
 
-    static Text label(String label) {
+    public static Text label(String label) {
         Text cached = cachedLabelText;
         if (cached != null && label.equals(cachedLabelValue)) {
             return cached;
@@ -68,7 +67,7 @@ final class HudIndicatorLabels {
         return created;
     }
 
-    static Text preview(String preview) {
+    public static Text preview(String preview) {
         Text cached = cachedPreviewText;
         if (cached != null && preview.equals(cachedPreviewValue)) {
             return cached;
@@ -80,16 +79,16 @@ final class HudIndicatorLabels {
     }
 
     /**
-     * Width of {@code text} on {@code renderer}, measured once per second per distinct string.
+     * Width of {@code text} on {@code renderer}, measured once per second per distinct key.
      *
-     * <p>Measuring walks every glyph of the string, so it is the expensive half of drawing the
-     * label; the key is the string itself, so nothing is retained and a font swap is corrected
-     * within one refresh at most.
+     * <p>Keyed by the label string rather than by the component: the component is already cached by
+     * {@link #label(String)}, so the string is the only value that changes when the setting does,
+     * and keying on it means nothing is retained and a font swap is corrected within one refresh.
      */
-    static int width(TextRenderer renderer, String text) {
+    public static int width(TextRenderer renderer, Text text, String key) {
         long now = System.currentTimeMillis();
         for (int slot = 0; slot < WIDTH_SLOTS; slot++) {
-            if (text != null && text.equals(widthText[slot])
+            if (key != null && key.equals(widthText[slot])
                     && now - widthAt[slot] < HudLabelCache.REFRESH_MILLIS) {
                 return widthValue[slot];
             }
@@ -97,7 +96,7 @@ final class HudIndicatorLabels {
         int measured = renderer == null || text == null ? 0 : renderer.getWidth(text);
         int slot = widthNext;
         widthNext = (slot + 1) % WIDTH_SLOTS;
-        widthText[slot] = text;
+        widthText[slot] = key;
         widthValue[slot] = measured;
         widthAt[slot] = now;
         return measured;

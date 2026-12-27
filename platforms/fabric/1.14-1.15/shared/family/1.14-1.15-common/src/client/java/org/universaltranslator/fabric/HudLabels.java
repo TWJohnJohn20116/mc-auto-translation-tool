@@ -1,22 +1,23 @@
-package org.universaltranslator.fabric.mixin;
+package org.universaltranslator.fabric;
 
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.resource.language.I18n;
+import net.minecraft.text.TranslatableText;
 import org.universaltranslator.core.HudLabelCache;
 
 /**
- * Frame-to-frame caches for what the HUD indicator writes on the legacy-yarn 1.13.2 build.
+ * Frame-to-frame caches for what the HUD indicator writes on 1.14.3-1.15.2.
  *
  * <p>The indicator is painted from the RETURN of the HUD render, so every string it builds is built
- * sixty times a second: the activity label cost a language-table lookup and a fresh {@code String}
- * per frame, and each label went back through {@code TextRenderer.getStringWidth}, which walks every
- * glyph of the string.
+ * sixty times a second: the activity label cost a fresh {@code TranslatableText} plus the lookup
+ * behind {@code getString} per frame, and each label went back through
+ * {@code TextRenderer.getStringWidth}, which walks every glyph of the string.
  *
  * <p>Its own class rather than fields on the mixin: a field the mixin adds is merged into
- * {@code InGameHud} and can collide with a member of the class it targets. This copy is separate
- * from the Ornithe one because this mapping set names the measuring method {@code getStringWidth}.
+ * {@code InGameHud} and can collide with a member of the class it targets. The two 1.14/1.15 mixins
+ * of this family share this copy because both mapping sets name the measuring method
+ * {@code getStringWidth} and the component {@code TranslatableText}.
  */
-final class HudLabels {
+public final class HudLabels {
     /**
      * How long a cached value stays valid.
      *
@@ -47,16 +48,16 @@ final class HudLabels {
     /**
      * The localized "activity" label, resolved at most once per second.
      *
-     * <p>Compared by age only in this generation: {@code I18n.translate} is the one lookup present
-     * on every version this file compiles against.
+     * <p>Compared by age only in this generation: {@code TranslatableText} is the one component type
+     * present on every version this family compiles against.
      */
-    static String activity() {
+    public static String activity() {
         long now = System.currentTimeMillis();
         String cached = cachedActivity;
         if (cached != null && now - cachedActivityAt < REFRESH_MILLIS) {
             return cached;
         }
-        String resolved = I18n.translate(HudLabelCache.ACTIVITY_KEY);
+        String resolved = new TranslatableText(HudLabelCache.ACTIVITY_KEY).getString();
         cachedActivity = resolved;
         cachedActivityAt = now;
         return resolved;
@@ -69,7 +70,7 @@ final class HudLabels {
      * measurement is the expensive half. The key is the string itself, so nothing is retained and a
      * resource reload is corrected within one refresh at most.
      */
-    static int width(TextRenderer renderer, String text) {
+    public static int width(TextRenderer renderer, String text) {
         long now = System.currentTimeMillis();
         for (int slot = 0; slot < WIDTH_SLOTS; slot++) {
             if (text != null && text.equals(widthText[slot]) && now - widthAt[slot] < REFRESH_MILLIS) {
