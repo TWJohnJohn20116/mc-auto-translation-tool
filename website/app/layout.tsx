@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 // GitHub Pages 以專案頁子路徑提供網站。NEXT_PUBLIC_SITE_URL 帶完整 origin + 子路徑，
@@ -22,6 +22,7 @@ const metadataBase = resolveMetadataBase(process.env.NEXT_PUBLIC_SITE_URL);
 // 解析的，所以子路徑必須寫在路徑本身，不能以 `/` 開頭。
 const BASE_PATH = "/mc-auto-translation-tool";
 const OG_CARD_PATH = "/og-card.png";
+const TITLE_FONT_PATH = `${BASE_PATH}/fonts/lantern-24.woff2`;
 const FAVICON_PATH = `${BASE_PATH}/favicon.svg`;
 const OG_CARD_WIDTH = 1200;
 const OG_CARD_HEIGHT = 628;
@@ -40,7 +41,7 @@ export const metadata: Metadata = {
         url: OG_CARD_PATH,
         width: OG_CARD_WIDTH,
         height: OG_CARD_HEIGHT,
-        alt: "MC 自动翻译工具公益项目",
+        alt: "MC 自动翻译工具：夜晚的方块港口，告示牌已翻译成中文",
       },
     ],
   },
@@ -52,9 +53,21 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = { themeColor: "#1c1f3a" };
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="zh-CN">
+    // 頁首的語言判斷會在 React 接手前改寫 <html> 的屬性，所以這一層不比對差異
+    <html lang="zh-CN" suppressHydrationWarning>
+      <head>
+        <link
+          rel="preload"
+          href={TITLE_FONT_PATH}
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body>{children}</body>
     </html>
   );
