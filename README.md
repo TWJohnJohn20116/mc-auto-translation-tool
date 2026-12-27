@@ -12,7 +12,7 @@
 
 [![选版本下载](docs/readme/button-get-zh-cn.svg)](#下载) [![三步装好](docs/readme/button-install-zh-cn.svg)](#安装) [![试按 F8](docs/readme/button-try-zh-cn.svg)](https://twjohnjohn20116.github.io/mc-auto-translation-tool/)
 
-[简体中文](README.md) · [繁體中文](docs/Zh-tw/README.md) · [English](docs/en/README.md)
+[![简体中文（当前语言）](docs/readme/lang-zh-cn-on.svg)](README.md) [![繁體中文](docs/readme/lang-zh-tw-off.svg)](docs/Zh-tw/README.md) [![English](docs/readme/lang-en-off.svg)](docs/en/README.md)
 
 <sub>画面为示意。点「试按 F8」可以在官网亲手开关翻译。</sub>
 

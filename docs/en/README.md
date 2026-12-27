@@ -12,7 +12,7 @@ It runs on your computer only; the server needs nothing.
 
 [![Get the mod](../readme/button-get-en.svg)](#download) [![Install in 3 steps](../readme/button-install-en.svg)](#install) [![Try F8](../readme/button-try-en.svg)](https://twjohnjohn20116.github.io/mc-auto-translation-tool/)
 
-[简体中文](../Zh-cn/README.md) · [繁體中文](../Zh-tw/README.md) · [English](README.md) · [Repository home](../../README.md)
+[![简体中文](../readme/lang-zh-cn-off.svg)](../Zh-cn/README.md) [![繁體中文](../readme/lang-zh-tw-off.svg)](../Zh-tw/README.md) [![English (current language)](../readme/lang-en-on.svg)](README.md)
 
 <sub>Illustration. Choose “Try F8” to switch translation on and off yourself on the website.</sub>
 
