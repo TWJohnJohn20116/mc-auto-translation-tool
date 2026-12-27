@@ -148,7 +148,7 @@ sourceSets {
     client {
         if (gameVersion in ["26.4", "26.4.1"]) {
             // api/26.4 carries adapted copies of the sign-edit mixin and RenderedTextBridge
-            // (26.4 dropped Screen.extractRenderState's mouse/delta parameters and
+            // (26.4 rebuilt the sign screen from EditBox lines and dropped
             // FormattedText.getString()); leave the common originals out. The three screens
             // likewise live in api/26.4 instead of api/26.1-26.3 for this version.
             filteredClientSources.add(fileTree(dir: new File(sharedRoot, "common/src/client/java"),
@@ -231,6 +231,10 @@ apply from: rootProject.file("gradle/fabric-release-jar-verify.gradle")
 // A mixin class that no shipped mixins.json lists is compiled, shipped and never applied, and
 // required:true never complains about that direction.
 apply from: rootProject.file("gradle/fabric-mixin-config-verify.gradle")
+// Neither the compiler nor Loom looks inside @Inject(method = "...") here, so a target that is gone from
+// this Minecraft version would only show up as a crash in the game.
+ext.mixinTargetClasspath = files({ sourceSets.client.compileClasspath })
+apply from: rootProject.file("gradle/mixin-target-verify.gradle")
 
 ext.modmenuApiFamily = "mojmap"
 ext.modmenuClientSourceSet = "client"

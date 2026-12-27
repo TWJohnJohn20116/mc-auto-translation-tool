@@ -796,6 +796,7 @@ tasks.register("validateSharedPlatformLayouts") {
                 // "Could not find method" inside whichever project applied it next.
                 "gradle/jar-contents.gradle",
                 "gradle/fabric-bundle-aggregate-verify.gradle",
+                "gradle/mixin-target-verify.gradle",
                 "platforms/fabric/legacy/shared.gradle",
                 "platforms/fabric/legacy/shared/common/src/main/resources/fabric.mod.json",
                 "platforms/fabric/1.0-1.8/shared.gradle",

@@ -46,6 +46,11 @@
   只在 `legacy-targets.yml` 編譯，PR 的 `主要建置` 完全看不到它們。改到那些層之後要跑
   `gh workflow run legacy-targets.yml --ref <branch>` 並確認 24 個目標全綠，否則會等到每週排程
   才發現紅燈（2026-10-22 就差點把未編譯過的 `legacy-common` 改動合進 `main`）。
+- **26.x 的 mixin 注入點要存在於該版本遊戲**：26.x 沒有 refmap，編譯器不看 `@Inject(method = "...")`
+  的字串，目標消失時建置照樣全綠，要等遊戲載入那個類別才崩潰（26.4 的告示牌畫面就讓三個載入器進任何
+  世界都崩潰）。`gradle/mixin-target-verify.gradle` 的 `verifyMixinTargets` 會讀 JAR 內的 mixin，比對注入點
+  與 `@Shadow` 成員是否宣告在目標類別本身；標了 `require = 0` 的只警告。新增遊戲版本時先看這項結果，
+  不要用 `require = 0` 蓋掉失敗。
 - **Forge 26.x 相鄰版本共用 API 層**：`platforms/forge/26.x/shared/api/<版本範圍>` 只放一份多個版本
   完全相同的 API 檔案，各版本在 `api/<版本>` 只保留真正不同的 override。`platforms/forge/26.x/shared.gradle`
   的 `sourceLayers` 是依序掛載的層清單：26.2 與 26.3 都先掛 `api/26.2-26.3`，再各掛自己的
