@@ -12,17 +12,26 @@ import org.universaltranslator.core.TranslationProviderCatalog;
 import org.universaltranslator.core.TranslationDisplayMode;
 import org.universaltranslator.core.TranslationQuality;
 import org.universaltranslator.core.TranslationTextColor;
+import org.universaltranslator.core.provider.CustomService;
+import org.universaltranslator.core.provider.OfflineModelFiles;
 import org.universaltranslator.core.provider.OnlineProviderConfig;
 import org.universaltranslator.core.provider.ServiceField;
 
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 
 /**
  * Drives the self-drawn settings panel without Minecraft.
@@ -56,6 +65,9 @@ public final class UiPanelSelfTest {
         showsOnlyWhatTheServiceReads();
         showsTheEngineWithoutScrolling();
         choosesAService();
+        addsAService();
+        turnsTheOldServiceIntoAnAddedOne();
+        managesTheOfflineModels();
         hidesStoredKeys();
         showsTheTestBesideItsButton();
         choosesAModel();
@@ -150,6 +162,10 @@ public final class UiPanelSelfTest {
                 }
                 fixture.click("engine.change");
                 fixture.checkViews(windows, provider + " services");
+                fixture.toBottom();
+                fixture.click("custom.add");
+                fixture.checkViews(windows, provider + " adding a service");
+                check(fixture.panel.dismiss(), "ESC leaves the protocols first");
                 check(fixture.panel.dismiss(), "ESC leaves the services first");
                 check(!fixture.panel.dismiss(), "and the screen after that");
             }
@@ -358,6 +374,12 @@ public final class UiPanelSelfTest {
         fixture.canvas.find("engine.prompt_use");
         UiRect editor = fixture.panel.fieldBounds("prompt");
         check(editor != null && editor.height() >= 40, "the editor has room for several lines");
+
+        fixture = new Fixture("offline", false);
+        fixture.click("tab.engine");
+        fixture.draw();
+        fixture.canvas.find("engine.model_lite");
+        fixture.canvas.find("offline.folder");
     }
 
     private static void choosesAService() {
@@ -388,6 +410,154 @@ public final class UiPanelSelfTest {
         fixture.click("tab.engine");
         fixture.draw();
         check(!fixture.canvas.has("group.ai"), "the tab leads back from the list of services");
+    }
+
+    private static void addsAService() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.engine");
+        fixture.draw();
+        check(fixture.canvas.logos.contains("deepseek"), "the service shows its logo");
+        fixture.click("engine.change");
+        fixture.draw();
+        check(fixture.canvas.logos.contains("offline") && fixture.canvas.logos.contains("claude"),
+                "every card shows a logo: " + fixture.canvas.logos);
+        fixture.toBottom();
+        fixture.press("custom.add");
+        fixture.draw();
+        fixture.canvas.find("custom.add_title");
+        check(fixture.canvas.logos.containsAll(Arrays.asList("openai", "anthropic", "gemini")), "one card each");
+        fixture.press("custom.anthropic");
+        equal("custom-service-1", fixture.draft.provider());
+        check(fixture.calls.contains("refresh custom-name"), "the boxes show the new service");
+        fixture.draw();
+        fixture.canvas.find("custom.default: 1");
+        check(fixture.canvas.logos.contains("anthropic"), "the logo of its protocol");
+        fixture.canvas.find("custom.official");
+        equal("status.missing: field.key", fixture.pages.missingCredential());
+        fixture.type("custom-key", "relay-key");
+        equal("status.missing: field.model", fixture.pages.missingCredential());
+        fixture.type("custom-model", "relay-model");
+        equal(null, fixture.pages.missingCredential());
+        fixture.type("custom-name", "My relay");
+        fixture.draw();
+        fixture.canvas.find("My relay");
+        check(!fixture.canvas.has("relay-key"), "a typed key is drawn by its own box only");
+        equal("relay-key", fixture.draft.serviceEdits().get("custom-service-1-api-key"));
+        equal("My relay", fixture.draft.providerLabel());
+        equal(2, fixture.pages.changes());
+
+        // Another protocol asks for other things; a program on this computer needs no key.
+        fixture.choose("custom.protocol", "custom.openai");
+        equal(CustomService.Protocol.OPENAI, fixture.draft.customProtocol("custom-service-1"));
+        equal("status.missing: field.endpoint", fixture.pages.missingCredential());
+        fixture.type("custom-endpoint", "http://127.0.0.1:11434/v1");
+        equal(null, fixture.pages.missingCredential());
+        fixture.press("engine.choose");
+        fixture.models.accept(Collections.singletonList("listed-model"), "");
+        fixture.press("listed-model");
+        equal("listed-model", fixture.draft.serviceValue("custom-service-1-model"));
+        check(fixture.calls.contains("refresh custom-model"), "the field shows the choice");
+
+        // Two of them do not share anything.
+        fixture.click("engine.change");
+        fixture.toBottom();
+        fixture.canvas.find("My relay");
+        fixture.press("custom.add");
+        fixture.press("custom.gemini");
+        equal("custom-service-2", fixture.draft.provider());
+        equal("", fixture.draft.serviceValue("custom-service-2-model"));
+        equal(Arrays.asList("custom-service-1", "custom-service-2"), fixture.draft.customServices());
+
+        fixture.toBottom();
+        fixture.press("custom.delete");
+        fixture.checkViews(new int[][] {{200, 160}, {WIDTH, HEIGHT}, {960, 540}}, "deleting");
+        fixture.draw();
+        fixture.canvas.find("custom.delete_text: custom.default: 2");
+        check(fixture.panel.dismiss(), "ESC keeps the service");
+        equal(2, fixture.draft.customServices().size());
+        fixture.toBottom();
+        fixture.press("custom.delete");
+        fixture.press("engine.delete");
+        equal(Collections.singletonList("custom-service-1"), fixture.draft.customServices());
+        equal("custom-service-1", fixture.draft.provider());
+        check(fixture.panel.dismiss(), "the list of services is on show");
+        fixture.toBottom();
+        fixture.press("custom.delete");
+        fixture.press("engine.delete");
+        equal("offline", fixture.draft.provider());
+        check(fixture.draft.serviceEdits().values().stream().allMatch(String::isEmpty), "nothing is left of either");
+    }
+
+    private static void turnsTheOldServiceIntoAnAddedOne() {
+        Fixture fixture = new Fixture("openai-compatible", false);
+        equal("custom-service-1", fixture.draft.provider());
+        equal("custom.converted", fixture.draft.providerLabel());
+        equal(0, fixture.pages.changes());
+        fixture.click("tab.engine");
+        fixture.click("engine.change");
+        fixture.draw();
+        check(!fixture.canvas.has("name:openai-compatible"), "the old one is no longer offered");
+        fixture.toBottom();
+        fixture.canvas.find("custom.converted");
+        equal(0, new Fixture("deepseek", false).draft.customServices().size());
+    }
+
+    private static void managesTheOfflineModels() {
+        Path root = null;
+        try {
+            root = Files.createTempDirectory("ui-offline-models");
+            Path lite = OfflineModel.LITE.file(root);
+            Files.createDirectories(lite.getParent());
+            try (RandomAccessFile file = new RandomAccessFile(lite.toFile(), "rw")) {
+                // Only the length counts here, and most file systems store no gigabyte for that.
+                file.setLength(OfflineModel.LITE.expectedBytes());
+            }
+            Path partial = OfflineModel.QUALITY.file(root).resolveSibling(
+                    OfflineModel.QUALITY.modelFile() + ".part");
+            Files.createDirectories(partial.getParent());
+            Files.write(partial, new byte[100]);
+
+            Fixture fixture = new Fixture("offline", false, root);
+            fixture.click("tab.engine");
+            fixture.draw();
+            fixture.canvas.find("offline.installed: 491 MB");
+            fixture.canvas.find("offline.partial: 0%");
+            fixture.canvas.exactly("offline.resume");
+            fixture.inUse = true;
+            fixture.draw();
+            fixture.canvas.find("offline.in_use: 491 MB");
+            check(!fixture.canvas.has("engine.delete"), "a model in use stays");
+            fixture.inUse = false;
+            fixture.press("engine.delete");
+            fixture.draw();
+            fixture.canvas.find("offline.delete_text: Lite");
+            check(Files.exists(lite), "asks first");
+            fixture.press("engine.delete");
+            check(!Files.exists(lite), "the file is gone");
+            fixture.draw();
+            fixture.canvas.find("offline.absent: 491 MB");
+            fixture.canvas.find("offline.needed");
+            fixture.press("engine.delete");
+            fixture.press("engine.delete");
+            check(!Files.exists(partial), "an unfinished download can be deleted as well");
+            fixture.press("offline.folder");
+            check(fixture.calls.contains("open models"), "opens the folder of the models");
+        } catch (IOException failure) {
+            throw new AssertionError(failure);
+        } finally {
+            deleteTree(root);
+        }
+    }
+
+    private static void deleteTree(Path root) {
+        if (root == null) {
+            return;
+        }
+        try (Stream<Path> files = Files.walk(root)) {
+            files.sorted(Comparator.reverseOrder()).forEach(file -> file.toFile().delete());
+        } catch (IOException ignored) {
+            // A temporary directory; the system removes it later.
+        }
     }
 
     private static void hidesStoredKeys() {
@@ -709,6 +879,10 @@ public final class UiPanelSelfTest {
                     }
 
                     @Override
+                    public void logo(String name, int left, int top, int size) {
+                    }
+
+                    @Override
                     public void text(String value, int x, int y, int argb) {
                     }
                 }, 0, 0, size + 3, size, radius, 0xFFFFFFFF);
@@ -832,6 +1006,8 @@ public final class UiPanelSelfTest {
         private final SettingsPages pages;
         private final UiPanel panel;
         private final List<String> calls = new ArrayList<String>();
+        private final Path offlineRoot;
+        private boolean inUse;
         private BiConsumer<String, Boolean> test;
         private BiConsumer<List<String>, String> models;
         private UiAppearance appearance = UiAppearance.DEFAULT;
@@ -840,7 +1016,12 @@ public final class UiPanelSelfTest {
         private long clock = 10_000_000_000L;
 
         private Fixture(String provider, boolean verbose) {
+            this(provider, verbose, Paths.get("no-offline-models"));
+        }
+
+        private Fixture(String provider, boolean verbose, Path offlineRoot) {
             this.verbose = verbose;
+            this.offlineRoot = offlineRoot;
             Map<String, String> stored = OnlineProviderConfig.from(null).serviceValues();
             stored.put("deepseek-api-key", STORED_KEY);
             this.draft = SettingsDraft.builder()
@@ -886,6 +1067,14 @@ public final class UiPanelSelfTest {
             panel.draw(canvas, width, height, mouseX, mouseY, clock);
             canvas.overlay = panel.listOpen();
             panel.drawOverlay(canvas, mouseX, mouseY);
+        }
+
+        private void toBottom() {
+            draw();
+            for (int line = 0; line < 40; line++) {
+                panel.wheel(-1.0D);
+            }
+            draw();
         }
 
         private void click(String text) {
@@ -990,6 +1179,15 @@ public final class UiPanelSelfTest {
 
         @Override
         public void openDiagnostics() { calls.add("diagnostics"); }
+
+        @Override
+        public OfflineModelFiles offlineModels() { return new OfflineModelFiles(offlineRoot); }
+
+        @Override
+        public boolean offlineModelInUse(OfflineModel model) { return inUse; }
+
+        @Override
+        public void openFolder(Path directory) { calls.add("open " + directory.getFileName()); }
     }
 
     private static final class Text {
@@ -1025,11 +1223,19 @@ public final class UiPanelSelfTest {
     private static final class Recorder implements UiCanvas {
         private final List<Text> texts = new ArrayList<Text>();
         private final List<Fill> fills = new ArrayList<Fill>();
+        private final List<String> logos = new ArrayList<String>();
         private boolean overlay;
 
         @Override
         public void fill(int left, int top, int right, int bottom, int argb) {
             fills.add(new Fill(left, top, right, bottom, argb));
+        }
+
+        @Override
+        public void logo(String name, int left, int top, int size) {
+            check(size >= 8, "a logo has to be recognisable");
+            logos.add(name);
+            fills.add(new Fill(left, top, left + size, top + size, 0));
         }
 
         @Override

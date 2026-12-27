@@ -210,6 +210,8 @@ final class FabricConfig {
         return wrap(snapshot.withHomeSettings(enabled, translateVanilla, targetLanguage));
     }
 
+    String providerLabel() { return snapshot.providerLabel(); }
+
     TranslationQuality translationQuality() { return snapshot.translationQuality(); }
     String customSystemPrompt() { return snapshot.customSystemPrompt(); }
     int translationWorkers() { return snapshot.translationWorkers(); }

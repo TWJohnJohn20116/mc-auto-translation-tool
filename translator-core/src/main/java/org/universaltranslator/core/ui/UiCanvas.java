@@ -1,7 +1,7 @@
 package org.universaltranslator.core.ui;
 
 /**
- * The two drawing calls that every supported Minecraft generation offers.
+ * The few drawing calls that every supported Minecraft generation offers.
  *
  * <p>The self-drawn screens are built from nothing else, so one implementation can serve every
  * platform: an adapter maps these to {@code drawRect}/{@code drawString} on the oldest clients and to
@@ -18,6 +18,9 @@ public interface UiCanvas {
     default void roundFill(int left, int top, int right, int bottom, int radius, int argb) {
         UiShapes.roundFill(this, left, top, right, bottom, radius, argb);
     }
+
+    /** Draws the logo {@code textures/gui/services/<name>.png} as a square of {@code size}. */
+    void logo(String name, int left, int top, int size);
 
     /** Draws one line of plain text without a shadow; {@code y} is the top of the glyphs. */
     void text(String value, int x, int y, int argb);

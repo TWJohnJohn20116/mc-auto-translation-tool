@@ -53,7 +53,7 @@ final class HudPreviewControl implements UiCustomControl {
             return draft.targetLanguage();
         }
         if (content == HudIndicatorContent.PROVIDER) {
-            return draft.provider();
+            return draft.providerLabel();
         }
         return content == HudIndicatorContent.ACTIVITY ? activityLabel : "";
     }

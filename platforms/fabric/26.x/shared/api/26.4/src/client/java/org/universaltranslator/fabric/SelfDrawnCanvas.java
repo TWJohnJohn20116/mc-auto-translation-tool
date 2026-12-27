@@ -3,6 +3,8 @@ package org.universaltranslator.fabric;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.resources.Identifier;
 import org.universaltranslator.core.ui.UiCanvas;
 import org.universaltranslator.core.ui.UiMetrics;
 import org.universaltranslator.core.ui.UiShapes;
@@ -14,6 +16,9 @@ import org.universaltranslator.core.ui.UiShapes;
  * messages, which must not be sent to a translation service.
  */
 final class SelfDrawnCanvas implements UiCanvas {
+    /** Width and height of every logo file. */
+    private static final int LOGO_SIZE = 64;
+
     private final GuiGraphicsExtractor graphics;
     private final Font font;
     private final int scale;
@@ -51,6 +56,13 @@ final class SelfDrawnCanvas implements UiCanvas {
         } finally {
             graphics.pose().popMatrix();
         }
+    }
+
+    @Override
+    public void logo(String name, int left, int top, int size) {
+        graphics.blit(GuiPipeline.TEXTURED,
+                Identifier.fromNamespaceAndPath("universal_translator", "textures/gui/services/" + name + ".png"),
+                left, top, 0.0F, 0.0F, size, size, LOGO_SIZE, LOGO_SIZE, LOGO_SIZE, LOGO_SIZE);
     }
 
     @Override

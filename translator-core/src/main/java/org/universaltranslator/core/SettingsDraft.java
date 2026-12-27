@@ -1,11 +1,15 @@
 package org.universaltranslator.core;
 
+import org.universaltranslator.core.provider.CustomService;
 import org.universaltranslator.core.provider.OnlineProviderConfig;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Mutable draft of every value the settings screen can edit.
@@ -69,6 +73,11 @@ public final class SettingsDraft {
     /** Contents of the key boxes, which start empty because a stored key is never shown again. */
     private final Map<String, String> typedSecrets = new HashMap<String, String>();
     private int serviceRevision;
+    /** {@link #customServiceValues()} as of {@link #customValuesRevision}; screens ask on every frame. */
+    private Map<String, String> customValues;
+    private int customValuesRevision;
+    /** The service {@link #convertOpenAiCompatible} added, or null. */
+    private String convertedService;
     private boolean hudDragging;
     private double hudDragLastX;
     private double hudDragLastY;
@@ -363,6 +372,108 @@ public final class SettingsDraft {
             }
         }
         return edits;
+    }
+
+    // ------------------------------------------------------------------ services the player added
+
+    /** Every stored value of the added services, unsaved changes included; empty ones are left out. */
+    public Map<String, String> customServiceValues() {
+        if (customValues != null && customValuesRevision == serviceRevision) {
+            return customValues;
+        }
+        Map<String, String> values = new TreeMap<String, String>();
+        for (Map<String, String> source : Arrays.asList(serviceValues, serviceEdits, typedSecrets)) {
+            for (String key : source.keySet()) {
+                if (CustomService.isKey(key) && !serviceValue(key).trim().isEmpty()) {
+                    values.put(key, serviceValue(key));
+                }
+            }
+        }
+        customValues = Collections.unmodifiableMap(values);
+        customValuesRevision = serviceRevision;
+        return customValues;
+    }
+
+    /** Ids of the added services, oldest number first. */
+    public List<String> customServices() {
+        return CustomService.ids(customServiceValues().keySet());
+    }
+
+    /** One of {@link CustomService#VALUES} of an added service. */
+    public String customValue(String service, String value) {
+        return serviceValue(CustomService.key(service, value));
+    }
+
+    public CustomService.Protocol customProtocol(String service) {
+        return CustomService.Protocol.fromConfig(customValue(service, CustomService.PROTOCOL));
+    }
+
+    /** Adds a service without selecting it. @return its id */
+    public String addCustomService(CustomService.Protocol protocol, String name) {
+        String service = CustomService.free(customServices());
+        setServiceValue(CustomService.key(service, CustomService.PROTOCOL), protocol.configName());
+        setServiceValue(CustomService.key(service, CustomService.NAME), name);
+        return service;
+    }
+
+    /** Deletes a service with its key; the caller selects another one if it was in use. */
+    public void removeCustomService(String service) {
+        for (String value : CustomService.VALUES) {
+            clearSecret(CustomService.key(service, value));
+        }
+    }
+
+    /**
+     * Turns the one OpenAI-compatible service of the older settings screens into an added service.
+     *
+     * <p>Nothing happens while it holds only what the mod ships with. The old values go back to that
+     * as well, so that the same service is not added again the next time.
+     */
+    public void convertOpenAiCompatible(String name) {
+        boolean selected = provider != null
+                && TranslationProviderCatalog.OPENAI_COMPATIBLE.equalsIgnoreCase(provider.trim());
+        String[] old = OnlineProviderConfig.llmEditorKeys(TranslationProviderCatalog.OPENAI_COMPATIBLE);
+        Map<String, String> shipped = OnlineProviderConfig.from(null).serviceValues();
+        boolean configured = selected;
+        for (String key : old) {
+            configured |= !serviceValue(key).trim().equals(shipped.get(key));
+        }
+        if (!configured) {
+            return;
+        }
+        String service = addCustomService(CustomService.Protocol.OPENAI, name);
+        convertedService = service;
+        String[] added = OnlineProviderConfig.llmEditorKeys(service);
+        for (int index = 0; index < old.length; index++) {
+            setServiceValue(added[index], serviceValue(old[index]));
+            setServiceValue(old[index], shipped.get(old[index]));
+        }
+        if (selected) {
+            selectService(service);
+        }
+    }
+
+    /**
+     * What to use when the offline engine fails, which no screen lets a player choose: the service
+     * {@code configured} was turned into, or the default when the player deleted it.
+     */
+    String fallbackAfterEdits(String configured) {
+        String service = convertedService != null
+                && TranslationProviderCatalog.OPENAI_COMPATIBLE.equalsIgnoreCase(configured)
+                ? convertedService : configured;
+        return CustomService.isId(service) && !customServices().contains(service.toLowerCase(Locale.ROOT))
+                ? "libretranslate" : service;
+    }
+
+    /** The built-in provider whose protocol the selected service speaks. */
+    public String providerProtocol() {
+        return CustomService.isId(provider) ? customProtocol(provider).provider() : provider;
+    }
+
+    /** The provider id, or the name the player gave the selected service. */
+    public String providerLabel() {
+        String name = CustomService.isId(provider) ? customValue(provider, CustomService.NAME).trim() : "";
+        return name.isEmpty() ? provider : name;
     }
 
     /** Changes whenever the service or one of its fields does, which outdates a connection test. */

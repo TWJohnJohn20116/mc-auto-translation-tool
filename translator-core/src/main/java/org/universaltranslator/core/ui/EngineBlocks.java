@@ -168,17 +168,109 @@ final class EngineBlocks {
         }
     }
 
-    /** One entry of a grid or a list to choose from; the current one is outlined. */
-    static final class Entry implements UiBlock {
-        private final BooleanSupplier current;
+    /** A button by itself, at the start of the row. */
+    static final class Button implements UiBlock {
+        private static final int HEIGHT = 16;
 
-        Entry(BooleanSupplier current) {
-            this.current = current;
+        @Override
+        public int height(int room) {
+            return HEIGHT + 6;
+        }
+
+        @Override
+        public void draw(UiPanel.Stage stage, UiRow row, UiRect area) {
+            int left = area.left + EDGE;
+            UiRect button = new UiRect(left, area.top + 3,
+                    left + UiControls.buttonWidth(stage.metrics, row.label, area.width() - EDGE * 2),
+                    area.top + 3 + HEIGHT);
+            stage.place(row, button);
+            UiControls.button(stage, button, row.label, row.enabled.getAsBoolean(), stage.focused(row.id),
+                    row.action);
+        }
+    }
+
+    /** What is on disk of one offline model, with a button to change that and maybe a second one. */
+    static final class Model implements UiBlock {
+        private static final int BUTTON = 14;
+        private final Supplier<String> state;
+        private final Supplier<String> caption;
+        private final IntSupplier percent;
+
+        /**
+         * @param caption what the row does at the moment; empty while it does nothing
+         * @param percent progress of a running download, or -1
+         */
+        Model(Supplier<String> state, Supplier<String> caption, IntSupplier percent) {
+            this.state = state;
+            this.caption = caption;
+            this.percent = percent;
         }
 
         @Override
         public int height(int room) {
-            return 18;
+            return 24;
+        }
+
+        @Override
+        public void draw(UiPanel.Stage stage, UiRow row, UiRect area) {
+            UiTheme theme = stage.theme;
+            UiMetrics metrics = stage.metrics;
+            int left = area.left + EDGE;
+            int right = area.right - EDGE;
+            int top = area.top + (area.height() - BUTTON) / 2;
+            int limit = (right - left) / 3;
+            stage.place(row, new UiRect(left, area.top, right, area.bottom));
+            if (row.hasButton()) {
+                int width = UiControls.buttonWidth(metrics, row.buttonLabel, limit);
+                UiControls.button(stage, new UiRect(right - width, top, right, top + BUTTON), row.buttonLabel, true,
+                        stage.buttonFocused(row), row.button);
+                right -= width + 4;
+            }
+            String action = caption.get();
+            if (!action.isEmpty()) {
+                int width = UiControls.buttonWidth(metrics, action, limit);
+                UiControls.button(stage, new UiRect(right - width, top, right, top + BUTTON), action,
+                        row.enabled.getAsBoolean(), stage.focused(row.id), row.action);
+                right -= width + 4;
+            }
+            int name = Math.min(metrics.width(row.label), (right - left) / 3);
+            stage.canvas.text(UiText.ellipsize(metrics, row.label, name), left, top + 3, theme.text);
+            int textLeft = left + name + 6;
+            int done = percent.getAsInt();
+            stage.canvas.text(UiText.ellipsize(metrics, state.get(), right - textLeft), textLeft,
+                    done < 0 ? top + 3 : top, theme.textMuted);
+            if (done >= 0 && right - textLeft > 4) {
+                int bar = top + 11;
+                stage.canvas.roundFill(textLeft, bar, right, bar + 3, 1, theme.trackOff);
+                int filled = (right - textLeft) * done / 100;
+                if (filled > 0) {
+                    stage.canvas.roundFill(textLeft, bar, textLeft + filled, bar + 3, 1, theme.accent);
+                }
+            }
+        }
+    }
+
+    /** One entry of a grid or a list to choose from; the current one is outlined. */
+    static final class Entry implements UiBlock {
+        private static final int DETAIL_LINES = 2;
+        private final BooleanSupplier current;
+        private final String logo;
+        private final String details;
+
+        Entry(BooleanSupplier current) {
+            this(current, "", "");
+        }
+
+        /** @param logo as for {@link UiCanvas#logo}, or empty; so are the {@code details} below the name */
+        Entry(BooleanSupplier current, String logo, String details) {
+            this.current = current;
+            this.logo = logo;
+            this.details = details;
+        }
+
+        @Override
+        public int height(int room) {
+            return details.isEmpty() ? 20 : 18 + DETAIL_LINES * UiControls.LINE;
         }
 
         @Override
@@ -193,8 +285,20 @@ final class EngineBlocks {
                 UiControls.ring(stage, card, UiControls.RADIUS, stage.theme.panel);
             }
             UiControls.card(stage, card, chosen, over, true);
-            stage.canvas.text(UiText.ellipsize(stage.metrics, row.label, card.width() - 10), card.left + 5,
-                    card.top + 4, stage.theme.text);
+            int left = card.left + 5;
+            if (!logo.isEmpty()) {
+                int size = details.isEmpty() ? 14 : 24;
+                int inset = (card.height() - size) / 2;
+                UiControls.logo(stage, logo, card.left + inset, card.top + inset, size);
+                left = card.left + inset + size + (details.isEmpty() ? 4 : 7);
+            }
+            int room = card.right - 4 - left;
+            stage.canvas.text(UiText.ellipsize(stage.metrics, row.label, room), left,
+                    card.top + (details.isEmpty() ? 5 : 4), stage.theme.text);
+            if (!details.isEmpty()) {
+                UiControls.lines(stage, UiText.wrap(stage.metrics, details, room, DETAIL_LINES), left, card.top + 15,
+                        UiControls.cardText(stage.theme, chosen, over, true));
+            }
             stage.click(card, row.action);
         }
     }

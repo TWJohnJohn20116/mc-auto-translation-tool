@@ -1,5 +1,6 @@
 package org.universaltranslator.core;
 
+import org.universaltranslator.core.provider.CustomService;
 import org.universaltranslator.core.provider.FallbackTranslationProvider;
 import org.universaltranslator.core.provider.LlamaCppOfflineProvider;
 import org.universaltranslator.core.provider.OnlineProviderConfig;
@@ -602,6 +603,7 @@ public final class ConfigSnapshot {
         }
         Properties properties = saved.properties();
         properties.putAll(edits);
+        properties.setProperty("api-fallback-provider", draft.fallbackAfterEdits(apiFallbackProvider));
         return rebuild(properties, saved.ownedPromptKeys);
     }
 
@@ -633,6 +635,13 @@ public final class ConfigSnapshot {
         properties.setProperty("translate-vanilla", Boolean.toString(translateVanilla));
         properties.setProperty("target-language", targetLanguage.trim());
         return rebuild(properties, ownedPromptKeys);
+    }
+
+    /** The provider id, or the name the player gave the service, for the player's own HUD. */
+    public String providerLabel() {
+        String name = !CustomService.isId(provider) ? ""
+                : onlineProviderConfig.serviceValues().get(CustomService.key(provider, CustomService.NAME));
+        return name == null || name.trim().isEmpty() ? provider : name.trim();
     }
 
     public TranslationQuality translationQuality() {

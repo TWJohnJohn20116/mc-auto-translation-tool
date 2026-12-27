@@ -1,5 +1,7 @@
 package org.universaltranslator.core;
 
+import org.universaltranslator.core.provider.CustomService;
+
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -7,6 +9,12 @@ import java.util.function.Function;
 
 /** Stable provider IDs shared by every Minecraft/loader configuration screen. */
 public final class TranslationProviderCatalog {
+    /**
+     * The one free-form service of the older settings screens. The self-drawn ones replace it with
+     * {@link CustomService}, of which there can be several.
+     */
+    public static final String OPENAI_COMPATIBLE = "openai-compatible";
+
     /**
      * Every provider in one place: its id, its English display name, and whether the settings screen
      * edits it through the endpoint/key/model editor.
@@ -31,7 +39,7 @@ public final class TranslationProviderCatalog {
             new Provider("dashscope", "Alibaba Qwen", true),
             new Provider("volcengine-ark", "Volcengine Ark", true),
             new Provider("zhipu", "Zhipu GLM", true),
-            new Provider("openai-compatible", "OpenAI Compatible", true),
+            new Provider(OPENAI_COMPATIBLE, "OpenAI Compatible", true),
             new Provider("azure-openai", "Azure OpenAI", true),
             new Provider("deepl", "DeepL", true),
             new Provider("gemini", "Google Gemini", true),
@@ -77,6 +85,9 @@ public final class TranslationProviderCatalog {
         Provider row = find(provider);
         if (row != null) {
             return row.displayName;
+        }
+        if (CustomService.isId(provider)) {
+            return "Custom service " + CustomService.number(provider);
         }
         return provider == null ? "Unknown" : provider;
     }
@@ -125,11 +136,12 @@ public final class TranslationProviderCatalog {
      * <p>Azure OpenAI, DeepL, Gemini and Claude all have those three values (the "model" being the
      * Azure deployment name for Azure, and DeepL's {@code model_type} for DeepL), so the editor is
      * what stores them; no settings screen needs a branch of its own. The flag now comes from the
-     * table, so a new provider cannot be added without stating whether it needs the editor.
+     * table, so a new provider cannot be added without stating whether it needs the editor. A service
+     * the player added has the same three values.
      */
     public static boolean usesLlmEditor(String provider) {
         Provider row = find(provider);
-        return row != null && row.llmEditor;
+        return row != null ? row.llmEditor : CustomService.isId(provider);
     }
 
     /**

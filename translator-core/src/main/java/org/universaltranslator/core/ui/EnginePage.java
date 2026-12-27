@@ -6,11 +6,15 @@ import org.universaltranslator.core.SettingsSelectionList;
 import org.universaltranslator.core.TranslationProviderCatalog;
 import org.universaltranslator.core.TranslationQuality;
 import org.universaltranslator.core.UiLimits;
+import org.universaltranslator.core.provider.CustomService;
+import org.universaltranslator.core.provider.OfflineModelFiles;
 import org.universaltranslator.core.provider.ServiceField;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -20,8 +24,8 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * The engine page: the service in use on top, what can be set for it below, and two sub-pages to
- * choose another service or a model.
+ * The engine page: the service in use on top, what can be set for it below, and sub-pages to choose
+ * or add another service, to choose a model and to confirm that something is deleted.
  *
  * <p>Only settings the chosen service reads are offered. A translation service takes neither a
  * quality mode nor a prompt nor batches, and the offline engine none of the speed settings either.
@@ -35,7 +39,16 @@ final class EnginePage {
     private static final String ENGINE = SettingsPages.SCREEN + "engine.";
     private static final String FIELD = SettingsPages.SCREEN + "field.";
 
-    private enum View { SETTINGS, SERVICES, MODELS }
+    private static final String CUSTOM = ENGINE + "custom.";
+    private static final String OFFLINE = ENGINE + "offline.";
+    private static final String OFFLINE_ID = "offline";
+    /** The rows of an added service; which one they edit depends on the selected service. */
+    private static final String CUSTOM_NAME = "custom-name";
+    private static final String CUSTOM_ENDPOINT = "custom-endpoint";
+    private static final String CUSTOM_KEY = "custom-key";
+    private static final String CUSTOM_MODEL = "custom-model";
+
+    private enum View { SETTINGS, SERVICES, ADD, MODELS, CONFIRM }
 
     private enum Section { CONNECTION, STYLE, PROMPT }
 
@@ -44,18 +57,34 @@ final class EnginePage {
     private final SettingsPages.Host host;
     private final List<UiField> fields = new ArrayList<UiField>();
     private final Map<String, List<UiRow>> serviceRows = new HashMap<String, List<UiRow>>();
-    private final Map<String, String> labels = new HashMap<String, String>();
+    private final List<UiRow> custom;
+    private final OfflineModelFiles files;
     private final List<UiRow> pinned;
     private final List<UiRow> offline;
     private final UiRow test;
+    private final UiRow delete;
     private final List<UiRow> style;
     private final List<UiRow> prompt;
+    /** The services that come with the mod; {@link #serviceCards()} adds the others. */
     private final List<UiRow> services;
+    private final UiRow add;
+    private final List<UiRow> protocols;
+    private final UiRow confirm;
     private final UiRow back;
     private final UiRow search;
 
     private View view = View.SETTINGS;
     private Section section = Section.CONNECTION;
+    /** The service that was selected before the current one; it returns when that is deleted. */
+    private String previous = "";
+    private List<UiRow> cards;
+    private int cardsRevision;
+
+    private String confirmTitle = "";
+    private String confirmText = "";
+    private Runnable confirmed;
+    /** The model that could not be deleted the last time, or null. */
+    private OfflineModel notDeleted;
 
     private boolean testing;
     private String testAnswer = "";
@@ -80,20 +109,36 @@ final class EnginePage {
         this.draft = draft;
         this.host = host;
         this.ownPrompt = !draft.customPrompt().isEmpty();
+        this.files = host.offlineModels();
+        draft.convertOpenAiCompatible(tr(CUSTOM + "converted"));
         for (String provider : TranslationProviderCatalog.values()) {
+            if (TranslationProviderCatalog.OPENAI_COMPATIBLE.equals(provider)) {
+                // An added service does the same, and there can be several of them.
+                continue;
+            }
             List<UiRow> rows = new ArrayList<UiRow>();
             for (ServiceField field : ServiceField.of(provider)) {
                 rows.add(fieldRow(field));
             }
             serviceRows.put(provider, rows);
         }
+        this.custom = custom();
         this.pinned = pinned();
         this.offline = offline();
         this.test = UiRow.action(TEST, tr(ENGINE + "test"), this::startTest).enabledWhen(() -> !testing)
                 .block(new EngineBlocks.Test(this::testText, this::testTone));
+        this.delete = UiRow.action("custom-delete", tr(CUSTOM + "delete"), this::askToDeleteService);
         this.style = style();
         this.prompt = prompt();
         this.services = services();
+        this.add = pages.track("custom-services", UiRow.action("service-add", tr(CUSTOM + "add"),
+                () -> view = View.ADD).columns(3).block(new EngineBlocks.Entry(() -> false)),
+                draft::customServiceValues);
+        this.protocols = protocols();
+        this.confirm = UiRow.action("confirm", tr(ENGINE + "delete"), () -> {
+            view = View.SETTINGS;
+            confirmed.run();
+        }).block(new EngineBlocks.Button());
         this.back = UiRow.action("engine-back", tr(SettingsPages.SCREEN + "llm.select_back"), this::leave).pinned();
         this.search = UiRow.text(SEARCH, tr(ENGINE + "models_title"), () -> wanted)
                 .hint(tr(ENGINE + "model_search")).pinned()
@@ -113,19 +158,36 @@ final class EnginePage {
 
     /** Label of the first value the chosen service cannot do without, or null when none is absent. */
     String missingField() {
-        for (ServiceField field : ServiceField.of(draft.provider())) {
-            if (field.required() && draft.serviceValue(field.key()).trim().isEmpty()) {
-                return labels.get(field.key());
+        for (UiRow row : connection()) {
+            if (row.missing.getAsBoolean()) {
+                return row.label;
             }
         }
         return null;
+    }
+
+    /** The fields of the selected service. */
+    private List<UiRow> connection() {
+        List<UiRow> rows = CustomService.isId(draft.provider()) ? custom : serviceRows.get(provider());
+        return rows == null ? Collections.<UiRow>emptyList() : rows;
     }
 
     private List<UiRow> rows() {
         List<UiRow> rows = new ArrayList<UiRow>();
         if (view == View.SERVICES) {
             rows.add(back);
-            rows.addAll(services);
+            rows.addAll(serviceCards());
+            return rows;
+        }
+        if (view == View.ADD) {
+            rows.add(back);
+            rows.addAll(protocols);
+            return rows;
+        }
+        if (view == View.CONFIRM) {
+            rows.add(back);
+            rows.add(UiRow.info("confirm-text", () -> confirmText));
+            rows.add(confirm);
             return rows;
         }
         if (view == View.MODELS) {
@@ -142,11 +204,11 @@ final class EnginePage {
         } else if (draft.isOfflineProvider()) {
             rows.addAll(offline);
         } else {
-            List<UiRow> own = serviceRows.get(provider());
-            if (own != null) {
-                rows.addAll(own);
-            }
+            rows.addAll(connection());
             rows.add(test);
+            if (CustomService.isId(draft.provider())) {
+                rows.add(delete);
+            }
         }
         return rows;
     }
@@ -158,8 +220,16 @@ final class EnginePage {
     /** @return false when the main view is on show already */
     private boolean leave() {
         boolean away = view != View.SETTINGS;
-        view = View.SETTINGS;
+        view = view == View.ADD ? View.SERVICES : View.SETTINGS;
         return away;
+    }
+
+    /** Asks before something is deleted; the way back is the way out. */
+    private void ask(String title, String text, Runnable delete) {
+        confirmTitle = title;
+        confirmText = text;
+        confirmed = delete;
+        view = View.CONFIRM;
     }
 
     // ------------------------------------------------------------------ the service and its sections
@@ -184,7 +254,8 @@ final class EnginePage {
     }
 
     private String serviceName() {
-        return host.optionName(SettingsSelectionList.Kind.PROVIDER, draft.provider());
+        return CustomService.isId(draft.provider()) ? customName(provider())
+                : host.optionName(SettingsSelectionList.Kind.PROVIDER, draft.provider());
     }
 
     private String privacy() {
@@ -197,7 +268,7 @@ final class EnginePage {
 
     private String state() {
         if (draft.isOfflineProvider()) {
-            return tr(ENGINE + "status.local");
+            return offlineReady() ? tr(ENGINE + "status.local") : tr(OFFLINE + "needed");
         }
         String missing = missingField();
         if (missing != null) {
@@ -212,7 +283,7 @@ final class EnginePage {
 
     private UiTone stateTone() {
         if (draft.isOfflineProvider()) {
-            return UiTone.SUCCESS;
+            return offlineReady() ? UiTone.SUCCESS : UiTone.WARNING;
         }
         if (missingField() != null) {
             return UiTone.WARNING;
@@ -225,7 +296,6 @@ final class EnginePage {
     private UiRow fieldRow(final ServiceField field) {
         final String key = field.key();
         final String label = field.vendorName() != null ? field.vendorName() : tr(FIELD + field.labelKey());
-        labels.put(key, label);
         Supplier<Object> state = () -> draft.serviceValue(key);
         if (field.kind() == ServiceField.Kind.CHOICE) {
             final String[] options = field.options();
@@ -238,30 +308,41 @@ final class EnginePage {
                     index -> draft.setServiceValue(key, options[index]))
                     .value(() -> draft.serviceValue(key)), state);
         }
-        final String needed = tr(FIELD + "needed");
-        final String optional = tr(FIELD + "optional");
-        final BooleanSupplier filled = () -> !draft.serviceValue(key).trim().isEmpty();
-        if (field.kind() == ServiceField.Kind.SECRET) {
+        String needed = tr(FIELD + "needed");
+        String optional = tr(FIELD + "optional");
+        return pages.track(key, textRow(key, () -> key, label, field.kind(), field.maxLength(), field::required,
+                () -> field.required() ? needed : optional), state);
+    }
+
+    /**
+     * A text box for one value of a service.
+     *
+     * @param key   where the value is stored, which may change while the row stays
+     * @param empty what the box shows while there is no value
+     */
+    private UiRow textRow(final String id, final Supplier<String> key, String label, ServiceField.Kind kind,
+            int maxLength, final BooleanSupplier required, final Supplier<String> empty) {
+        final BooleanSupplier filled = () -> !draft.serviceValue(key.get()).trim().isEmpty();
+        final BooleanSupplier missing = () -> required.getAsBoolean() && !filled.getAsBoolean();
+        if (kind == ServiceField.Kind.SECRET) {
             final String saved = tr(FIELD + "saved");
-            fields.add(new UiField(key, label, UiField.Kind.SECRET, field.maxLength(),
-                    () -> draft.typedSecret(key), value -> draft.setTypedSecret(key, value)));
-            return pages.track(key, UiRow.text(key, label, () -> draft.typedSecret(key)).secret()
-                    .placeholder(() -> filled.getAsBoolean() ? saved : field.required() ? needed : optional)
-                    .missingWhen(() -> field.required() && !filled.getAsBoolean())
+            fields.add(new UiField(id, label, UiField.Kind.SECRET, maxLength,
+                    () -> draft.typedSecret(key.get()), value -> draft.setTypedSecret(key.get(), value)));
+            return UiRow.text(id, label, () -> draft.typedSecret(key.get())).secret()
+                    .placeholder(() -> filled.getAsBoolean() ? saved : empty.get()).missingWhen(missing)
                     .button(tr(ENGINE + "clear"), filled, () -> {
-                        draft.clearSecret(key);
-                        host.refreshField(key);
-                    }), state);
+                        draft.clearSecret(key.get());
+                        host.refreshField(id);
+                    });
         }
-        fields.add(new UiField(key, label, UiField.Kind.LINE, field.maxLength(),
-                () -> draft.serviceValue(key), value -> draft.setServiceValue(key, value)));
-        UiRow row = UiRow.text(key, label, () -> draft.serviceValue(key))
-                .placeholder(() -> field.required() ? needed : optional)
-                .missingWhen(() -> field.required() && !filled.getAsBoolean());
-        if (field.kind() == ServiceField.Kind.MODEL) {
+        fields.add(new UiField(id, label, UiField.Kind.LINE, maxLength,
+                () -> draft.serviceValue(key.get()), value -> draft.setServiceValue(key.get(), value)));
+        UiRow row = UiRow.text(id, label, () -> draft.serviceValue(key.get())).placeholder(empty)
+                .missingWhen(missing);
+        if (kind == ServiceField.Kind.MODEL) {
             row.button(tr(ENGINE + "choose"), () -> true, this::openModels);
         }
-        return pages.track(key, row, state);
+        return row;
     }
 
     /** DeepL's speed variants have names of their own; every other option is a technical term. */
@@ -284,14 +365,194 @@ final class EnginePage {
             details[index] = tr(ENGINE + "model_" + choices[index].configName());
         }
         String caption = pages.label(SettingsPages.OPTION + "model");
-        return Arrays.asList(
-                pages.track("offline-model", UiRow.choice("offline-model", caption, names,
+        List<UiRow> rows = new ArrayList<UiRow>();
+        rows.add(pages.track("offline-model", UiRow.choice("offline-model", caption, names,
                         () -> SettingsPages.indexOf(choices, draft.offlineModel()),
                         index -> draft.setOfflineModel(choices[index]))
-                        .block(new EngineBlocks.Cards(caption, details, false, () -> "")), draft::offlineModel),
-                pages.toggle("download", ENGINE + "download",
-                        draft::offlineAutoDownload, draft::toggleOfflineAutoDownload),
-                pages.toggle("fallback", ENGINE + "fallback", draft::apiFallback, draft::toggleApiFallback));
+                        .block(new EngineBlocks.Cards(caption, details, false, () -> "")), draft::offlineModel));
+        for (OfflineModel model : choices) {
+            rows.add(modelFile(model));
+        }
+        rows.add(UiRow.info("offline-problem", this::offlineProblem)
+                .visibleWhen(() -> !offlineProblem().isEmpty()));
+        rows.add(pages.toggle("download", ENGINE + "download",
+                draft::offlineAutoDownload, draft::toggleOfflineAutoDownload).columns(2));
+        rows.add(pages.toggle("fallback", ENGINE + "fallback",
+                draft::apiFallback, draft::toggleApiFallback).columns(2));
+        rows.add(UiRow.action("offline-folder", tr(OFFLINE + "folder"), () -> {
+            try {
+                host.openFolder(files.folder());
+            } catch (IOException notCreated) {
+                // Nothing can be stored there either; the next download says why.
+            }
+        }));
+        return rows;
+    }
+
+    // ------------------------------------------------------------------ the offline models on disk
+
+    /** What the row of a model does when it is pressed. */
+    private enum Act {
+        NONE(""), DOWNLOAD("get"), RESUME("resume"), STOP("stop"), DELETE("");
+
+        private final String caption;
+
+        Act(String caption) {
+            this.caption = caption;
+        }
+    }
+
+    private Act act(OfflineModel model) {
+        switch (files.state(model)) {
+            case ABSENT:
+                return Act.DOWNLOAD;
+            case PARTIAL:
+                return Act.RESUME;
+            case DOWNLOADING:
+                return files.stopping(model) ? Act.NONE : Act.STOP;
+            default:
+                return host.offlineModelInUse(model) ? Act.NONE : Act.DELETE;
+        }
+    }
+
+    private UiRow modelFile(final OfflineModel model) {
+        final String delete = tr(ENGINE + "delete");
+        final Map<Act, String> captions = new EnumMap<Act, String>(Act.class);
+        for (Act act : Act.values()) {
+            captions.put(act, act.caption.isEmpty() ? act == Act.DELETE ? delete : "" : tr(OFFLINE + act.caption));
+        }
+        final Supplier<String> caption = () -> captions.get(act(model));
+        final Runnable askToDelete = () -> ask(tr(OFFLINE + "delete_title"),
+                tr(OFFLINE + "delete_text", model.displayName(), size(files.bytes(model))),
+                () -> notDeleted = files.delete(model) ? null : model);
+        return UiRow.action("offline-file-" + model.configName(), model.displayName(), () -> {
+            Act act = act(model);
+            if (act == Act.STOP) {
+                files.cancel(model);
+            } else if (act == Act.DELETE) {
+                askToDelete.run();
+            } else if (act != Act.NONE) {
+                notDeleted = null;
+                files.download(model);
+            }
+        }).value(() -> modelState(model) + " " + caption.get()).enabledWhen(() -> act(model) != Act.NONE)
+                .button(delete, () -> files.state(model) == OfflineModelFiles.State.PARTIAL
+                        && !host.offlineModelInUse(model), askToDelete)
+                .block(new EngineBlocks.Model(() -> modelState(model), caption,
+                        () -> files.state(model) == OfflineModelFiles.State.DOWNLOADING ? percent(model) : -1));
+    }
+
+    private int percent(OfflineModel model) {
+        return (int) Math.min(100L, files.bytes(model) * 100L / model.expectedBytes());
+    }
+
+    private String modelState(OfflineModel model) {
+        String all = size(model.expectedBytes());
+        switch (files.state(model)) {
+            case ABSENT:
+                return tr(OFFLINE + "absent", all);
+            case PARTIAL:
+                return tr(OFFLINE + "partial", percent(model) + "%", all);
+            case DOWNLOADING:
+                if (files.stopping(model)) {
+                    return tr(OFFLINE + "stopping");
+                }
+                return files.bytes(model) >= model.expectedBytes() ? tr(OFFLINE + "checking")
+                        : tr(OFFLINE + "downloading", percent(model) + "%", size(files.bytes(model)), all);
+            default:
+                return tr(OFFLINE + (host.offlineModelInUse(model) ? "in_use" : "installed"),
+                        size(files.bytes(model)));
+        }
+    }
+
+    private static String size(long bytes) {
+        return bytes < 1_000_000_000L ? bytes / 1_000_000L + " MB"
+                : String.format(Locale.ROOT, "%.1f GB", Double.valueOf(bytes / 1.0E9D));
+    }
+
+    private String offlineProblem() {
+        if (notDeleted != null) {
+            return tr(OFFLINE + "delete_failed", notDeleted.displayName());
+        }
+        for (OfflineModel model : OfflineModel.values()) {
+            if (!files.failure(model).isEmpty()) {
+                return tr(OFFLINE + "download_failed", model.displayName(), files.failure(model));
+            }
+        }
+        return "";
+    }
+
+    /** Whether the chosen model is there or will be downloaded when it is needed. */
+    private boolean offlineReady() {
+        return draft.offlineAutoDownload()
+                || files.state(draft.offlineModel()) == OfflineModelFiles.State.INSTALLED;
+    }
+
+    // ------------------------------------------------------------------ a service the player added
+
+    private String customName(String service) {
+        String name = draft.customValue(service, CustomService.NAME).trim();
+        return name.isEmpty() ? tr(CUSTOM + "default", CustomService.number(service)) : name;
+    }
+
+    private CustomService.Protocol protocol() {
+        return draft.customProtocol(provider());
+    }
+
+    /** Where a value of the selected service is stored; only asked while it is an added one. */
+    private Supplier<String> customKey(final String value) {
+        return () -> CustomService.key(provider(), value);
+    }
+
+    private List<UiRow> custom() {
+        final CustomService.Protocol[] choices = CustomService.Protocol.values();
+        String[] names = new String[choices.length];
+        for (int index = 0; index < choices.length; index++) {
+            names[index] = tr(CUSTOM + choices[index].configName());
+        }
+        final String needed = tr(FIELD + "needed");
+        final String optional = tr(FIELD + "optional");
+        final String official = tr(CUSTOM + "official");
+        // Relays and programs on this computer have an address of their own and often need no key.
+        final BooleanSupplier openAi = () -> protocol() == CustomService.Protocol.OPENAI;
+        return Arrays.asList(
+                textRow(CUSTOM_NAME, customKey(CustomService.NAME), tr(CUSTOM + "name"), ServiceField.Kind.TEXT,
+                        CustomService.NAME_MAX_CHARS, () -> false, this::serviceName).columns(2),
+                UiRow.choice("custom-protocol", tr(CUSTOM + "protocol"), names, () -> protocol().ordinal(),
+                        index -> draft.setServiceValue(CustomService.key(provider(), CustomService.PROTOCOL),
+                                choices[index].configName())).columns(2),
+                textRow(CUSTOM_ENDPOINT, customKey(CustomService.ENDPOINT), tr(FIELD + "endpoint"),
+                        ServiceField.Kind.TEXT, UiLimits.ENDPOINT_MAX_CHARS, openAi,
+                        () -> openAi.getAsBoolean() ? "https://example.com/v1" : official),
+                textRow(CUSTOM_KEY, customKey(CustomService.KEY), tr(FIELD + "key"), ServiceField.Kind.SECRET,
+                        UiLimits.SECRET_MAX_CHARS, () -> !openAi.getAsBoolean(),
+                        () -> openAi.getAsBoolean() ? optional : needed),
+                textRow(CUSTOM_MODEL, customKey(CustomService.MODEL), tr(FIELD + "model"), ServiceField.Kind.MODEL,
+                        UiLimits.MODEL_ID_MAX_CHARS, () -> true, () -> needed));
+    }
+
+    private List<UiRow> protocols() {
+        List<UiRow> rows = new ArrayList<UiRow>();
+        rows.add(UiRow.info("custom-note", SettingsPages.constant(tr(CUSTOM + "note"))));
+        for (final CustomService.Protocol protocol : CustomService.Protocol.values()) {
+            String name = protocol.configName();
+            rows.add(UiRow.action("custom-add-" + name, tr(CUSTOM + name), () -> choose(draft.addCustomService(protocol,
+                    tr(CUSTOM + "default", CustomService.number(CustomService.free(draft.customServices()))))))
+                    .block(new EngineBlocks.Entry(() -> false, name, tr(CUSTOM + name + "_info"))));
+        }
+        return rows;
+    }
+
+    private void askToDeleteService() {
+        final String service = provider();
+        ask(tr(CUSTOM + "delete"), tr(CUSTOM + "delete_text", customName(service)), () -> {
+            draft.removeCustomService(service);
+            boolean kept = CustomService.isId(previous) ? draft.customServices().contains(previous)
+                    : !previous.isEmpty();
+            select(kept ? previous : OFFLINE_ID);
+            previous = "";
+            view = View.SERVICES;
+        });
     }
 
     private void startTest() {
@@ -393,11 +654,12 @@ final class EnginePage {
         List<UiRow> local = new ArrayList<UiRow>();
         List<UiRow> ai = new ArrayList<UiRow>();
         List<UiRow> plain = new ArrayList<UiRow>();
-        for (final String id : TranslationProviderCatalog.values()) {
-            UiRow row = UiRow.action("service-" + id, host.optionName(SettingsSelectionList.Kind.PROVIDER, id),
-                    () -> choose(id)).columns(3)
-                    .block(new EngineBlocks.Entry(() -> id.equalsIgnoreCase(draft.provider())));
-            ("offline".equals(id) ? local : TranslationProviderCatalog.usesPrompt(id) ? ai : plain).add(row);
+        for (String id : TranslationProviderCatalog.values()) {
+            if (TranslationProviderCatalog.OPENAI_COMPATIBLE.equals(id)) {
+                continue;
+            }
+            UiRow row = serviceCard(id, host.optionName(SettingsSelectionList.Kind.PROVIDER, id), id);
+            (OFFLINE_ID.equals(id) ? local : TranslationProviderCatalog.usesPrompt(id) ? ai : plain).add(row);
         }
         List<UiRow> rows = new ArrayList<UiRow>();
         rows.add(heading("local"));
@@ -406,7 +668,29 @@ final class EnginePage {
         rows.addAll(ai);
         rows.add(heading("service"));
         rows.addAll(plain);
+        rows.add(heading("custom"));
         return rows;
+    }
+
+    private UiRow serviceCard(final String id, String name, String logo) {
+        return UiRow.action("service-" + id, name, () -> choose(id)).columns(3)
+                .block(new EngineBlocks.Entry(() -> id.equalsIgnoreCase(draft.provider()), logo, ""));
+    }
+
+    /** Every service that can be chosen, with the added ones and the way to add another at the end. */
+    private List<UiRow> serviceCards() {
+        if (cards == null || cardsRevision != draft.serviceRevision()) {
+            cards = new ArrayList<UiRow>(services);
+            List<String> added = draft.customServices();
+            for (String id : added) {
+                cards.add(serviceCard(id, customName(id), draft.customProtocol(id).configName()));
+            }
+            if (added.size() < CustomService.LIMIT) {
+                cards.add(add);
+            }
+            cardsRevision = draft.serviceRevision();
+        }
+        return cards;
     }
 
     private UiRow heading(String group) {
@@ -415,10 +699,21 @@ final class EnginePage {
 
     private void choose(String provider) {
         if (!provider.equalsIgnoreCase(draft.provider())) {
-            draft.selectService(provider);
-            section = Section.CONNECTION;
+            previous = provider();
+            select(provider);
         }
         view = View.SETTINGS;
+    }
+
+    private void select(String provider) {
+        draft.selectService(provider);
+        section = Section.CONNECTION;
+        if (CustomService.isId(provider)) {
+            // The same boxes serve every added service.
+            for (String box : Arrays.asList(CUSTOM_NAME, CUSTOM_ENDPOINT, CUSTOM_KEY, CUSTOM_MODEL)) {
+                host.refreshField(box);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ choosing a model
@@ -481,6 +776,9 @@ final class EnginePage {
     }
 
     private String modelKey() {
+        if (CustomService.isId(draft.provider())) {
+            return CustomService.key(provider(), CustomService.MODEL);
+        }
         for (ServiceField field : ServiceField.of(draft.provider())) {
             if (field.kind() == ServiceField.Kind.MODEL) {
                 return field.key();
@@ -491,7 +789,7 @@ final class EnginePage {
 
     private void chooseModel(String name) {
         draft.setServiceValue(modelKey(), name);
-        host.refreshField(modelKey());
+        host.refreshField(CustomService.isId(draft.provider()) ? CUSTOM_MODEL : modelKey());
         view = View.SETTINGS;
     }
 
@@ -513,7 +811,7 @@ final class EnginePage {
 
         @Override
         public int height(int width, int height) {
-            int wantedHeight = view == View.SERVICES ? BAR : view == View.MODELS ? BAR + UiPanelLayout.ROW_HEIGHT
+            int wantedHeight = view == View.MODELS ? BAR + UiPanelLayout.ROW_HEIGHT : view != View.SETTINGS ? BAR
                     : draft.isOfflineProvider() ? 4 + CARD + 4 : 4 + CARD + 4 + TABS + 2;
             return width < MIN_WIDTH || height - wantedHeight < MIN_ROWS ? 0 : wantedHeight;
         }
@@ -538,12 +836,12 @@ final class EnginePage {
             UiMetrics metrics = stage.metrics;
             stage.canvas.roundFill(card.left, card.top, card.right, card.bottom, 5, theme.control);
             String name = serviceName();
-            UiRect icon = new UiRect(card.left + 5, card.top + 5, card.left + 5 + ICON, card.top + 5 + ICON);
-            stage.canvas.roundFill(icon.left, icon.top, icon.right, icon.bottom, 5, theme.accent);
-            if (!name.isEmpty()) {
-                String initial = name.substring(0, Character.charCount(name.codePointAt(0)));
-                stage.canvas.text(initial, icon.left + (ICON - metrics.width(initial) + 1) / 2, icon.top + 7,
-                        theme.onAccent);
+            int left = card.left + 7;
+            boolean added = CustomService.isId(draft.provider());
+            // A provider set by hand in the configuration file may be none of them.
+            if (added || serviceRows.containsKey(provider())) {
+                UiControls.logo(stage, added ? protocol().configName() : provider(), card.left + 5, card.top + 5, ICON);
+                left = card.left + 5 + ICON + 7;
             }
 
             UiRow service = pinned.get(0);
@@ -563,7 +861,6 @@ final class EnginePage {
                     theme.onAccent);
             stage.click(button, service.action);
 
-            int left = icon.right + 7;
             int room = button.left - 6 - left;
             String state = state();
             int pill = Math.min(metrics.width(state) + 10, room / 2);
@@ -606,15 +903,19 @@ final class EnginePage {
             }
         }
 
+        private String barTitle() {
+            return view == View.CONFIRM ? confirmTitle : tr(view == View.ADD ? CUSTOM + "add_title"
+                    : ENGINE + (view == View.MODELS ? "models_title" : "services_title"));
+        }
+
         private void drawBar(UiPanel.Stage stage, UiRect area) {
             UiTheme theme = stage.theme;
             int width = UiControls.buttonWidth(stage.metrics, back.label, area.width() / 3);
             UiRect button = new UiRect(area.left + EDGE + 2, area.top + 4, area.left + EDGE + 2 + width, area.top + 18);
             stage.place(back, button);
             UiControls.button(stage, button, back.label, true, stage.focused(back.id), back.action);
-            stage.canvas.text(UiText.ellipsize(stage.metrics,
-                    tr(ENGINE + (view == View.MODELS ? "models_title" : "services_title")),
-                    area.right - EDGE - button.right - 8), button.right + 8, area.top + 7, theme.text);
+            stage.canvas.text(UiText.ellipsize(stage.metrics, barTitle(), area.right - EDGE - button.right - 8),
+                    button.right + 8, area.top + 7, theme.text);
             if (view == View.MODELS) {
                 stage.fieldLine(search, new UiRect(area.left + EDGE + 2, area.top + BAR + 1,
                         area.right - EDGE - 2, area.bottom - 4));

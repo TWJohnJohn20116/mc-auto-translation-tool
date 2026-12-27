@@ -926,6 +926,6 @@ public abstract class FabricTranslationRuntimeBase {
                 ? new HomeQuickSettingsState(false, true, TargetLanguage.SIMPLIFIED_CHINESE)
                 : new HomeQuickSettingsState(
                         config.enabled, config.translateVanilla, config.targetLanguage,
-                        config.hudIndicatorSettings(), config.provider);
+                        config.hudIndicatorSettings(), config.providerLabel());
     }
 }

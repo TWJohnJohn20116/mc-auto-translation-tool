@@ -1,5 +1,6 @@
 package org.universaltranslator.core.provider;
 
+import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.TranslationProvider;
 import org.universaltranslator.core.TranslationProviderCatalog;
 import org.universaltranslator.core.TranslationPrompt;
@@ -51,6 +52,9 @@ public final class ProviderSelfTest {
         reportsRefusedLocalServicesWithoutRetrying();
         createsEveryConfiguredProviderWithoutNetworkTraffic();
         namesTheFieldsEveryProviderReads();
+        createsTheServicesThePlayerAdds();
+        completesTheAddressesOfRelays();
+        managesTheOfflineModelsOnDisk();
         cyclesTheCompleteProviderCatalog();
         keepsLlmEditorCredentialsProviderSpecific();
         doesNotLeakVolcengineSecretsIntoHeaders();
@@ -1962,6 +1966,126 @@ public final class ProviderSelfTest {
         }
         assertTrue(ServiceField.of("unknown").isEmpty());
         assertTrue(ServiceField.of(null).isEmpty());
+    }
+
+    private static void createsTheServicesThePlayerAdds() throws Exception {
+        Properties values = new Properties();
+        values.setProperty("custom-service-2-name", "Private relay");
+        values.setProperty("custom-service-2-protocol", "anthropic");
+        values.setProperty("custom-service-2-endpoint", "https://relay.example.com");
+        values.setProperty("custom-service-2-api-key", "key");
+        values.setProperty("custom-service-2-model", "model");
+        values.setProperty("custom-service-10-protocol", "gemini");
+        values.setProperty("custom-service-10-api-key", "key");
+        values.setProperty("custom-service-10-model", "model");
+        values.setProperty("custom-service-11-endpoint", "http://127.0.0.1:11434/v1");
+        values.setProperty("custom-service-11-model", "model");
+        // Emptied values are how a service is deleted, and anything else of that name is not ours.
+        values.setProperty("custom-service-3-name", " ");
+        values.setProperty("custom-service-0-name", "zero");
+        values.setProperty("custom-service-4-other", "value");
+        OnlineProviderConfig config = OnlineProviderConfig.from(values);
+        Properties written = new Properties();
+        config.writeTo(written);
+        assertEquals(Arrays.asList("custom-service-2", "custom-service-10", "custom-service-11"),
+                CustomService.ids(written.stringPropertyNames()));
+        assertEquals("Private relay", config.serviceValues().get("custom-service-2-name"));
+        for (String key : new String[] {"custom-service-3-name", "custom-service-0-name", "custom-service-4-other"}) {
+            assertTrue(!written.containsKey(key));
+        }
+        String[][] expected = {{"custom-service-2", "claude"}, {"custom-service-10", "gemini"},
+                {"custom-service-11", "openai-compatible"}};
+        for (String[] service : expected) {
+            TranslationProvider provider = config.create(service[0]);
+            assertTrue(provider.id().startsWith(service[1]));
+            assertTrue(!provider.id().contains("Private relay"));
+            if (provider instanceof AutoCloseable) {
+                ((AutoCloseable) provider).close();
+            }
+        }
+        assertThrows(() -> config.create("custom-service-3"));
+        assertEquals("custom-service-1", CustomService.free(Arrays.asList("custom-service-2")));
+        assertEquals("custom-service-3", CustomService.free(Arrays.asList("custom-service-1", "custom-service-2")));
+        assertEquals(12, CustomService.number(" Custom-Service-12 "));
+        assertEquals(0, CustomService.number("custom-http-json"));
+        assertTrue(!CustomService.isId("custom-service-01") && !CustomService.isId("custom-service-1-name"));
+        assertTrue(TranslationProviderCatalog.usesPrompt("custom-service-1"));
+        assertEquals(CustomService.Protocol.OPENAI, CustomService.Protocol.fromConfig("unknown"));
+    }
+
+    private static void completesTheAddressesOfRelays() {
+        assertEquals(ClaudeTranslationProvider.DEFAULT_ENDPOINT, ClaudeTranslationProvider.normalizeEndpoint(" "));
+        for (String address : new String[] {"https://relay.example.com", "https://relay.example.com/",
+                "https://relay.example.com/v1", "https://relay.example.com/v1/messages"}) {
+            assertEquals("https://relay.example.com/v1/messages", ClaudeTranslationProvider.normalizeEndpoint(address));
+        }
+        assertEquals("https://relay.example.com/claude",
+                ClaudeTranslationProvider.normalizeEndpoint("https://relay.example.com/claude"));
+    }
+
+    private static void managesTheOfflineModelsOnDisk() throws Exception {
+        Path root = Files.createTempDirectory("offline-model-files");
+        final OfflineModel model = OfflineModel.QUALITY;
+        final Path partial = model.file(root).resolveSibling(model.modelFile() + ".part");
+        final java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+        final AtomicInteger runs = new AtomicInteger();
+        OfflineModelFiles files = new OfflineModelFiles(root, (wanted, progress, cancelled) -> {
+            assertEquals(model, wanted);
+            if (runs.incrementAndGet() > 1) {
+                throw new IOException("mirror down");
+            }
+            Files.createDirectories(partial.getParent());
+            Files.write(partial, new byte[] {1, 2, 3});
+            progress.onProgress(3L, model.expectedBytes());
+            started.countDown();
+            while (!cancelled.isCancelled()) {
+                Thread.sleep(5L);
+            }
+            throw new InterruptedException();
+        });
+        try {
+            assertEquals(OfflineModelFiles.State.ABSENT, files.state(model));
+            files.download(model);
+            files.download(model);
+            assertTrue(started.await(10L, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(OfflineModelFiles.State.DOWNLOADING, files.state(model));
+            assertEquals(3L, files.bytes(model));
+            assertEquals(OfflineModelFiles.State.ABSENT, files.state(OfflineModel.LITE));
+            assertTrue(!files.delete(model));
+            // Whoever opens the screen next, and the engine, see the same download.
+            assertEquals(OfflineModelFiles.State.DOWNLOADING, new OfflineModelFiles(root).state(model));
+            assertTrue(OfflineModelFiles.downloading(model.file(root.toAbsolutePath().normalize())));
+            files.cancel(model);
+            waitForTheDownload(files, model);
+            assertEquals(1, runs.get());
+            assertEquals("", files.failure(model));
+            assertEquals(OfflineModelFiles.State.PARTIAL, files.state(model));
+            assertEquals(3L, files.bytes(model));
+
+            files.download(model);
+            waitForTheDownload(files, model);
+            assertEquals("mirror down", files.failure(model));
+            assertTrue(files.delete(model));
+            assertEquals("", files.failure(model));
+            assertEquals(OfflineModelFiles.State.ABSENT, files.state(model));
+            assertTrue(!Files.exists(partial));
+            assertTrue(Files.isDirectory(files.folder()));
+        } finally {
+            Files.deleteIfExists(partial);
+            Files.deleteIfExists(partial.getParent());
+            Files.deleteIfExists(root.resolve(OfflineModel.DIRECTORY));
+            Files.deleteIfExists(root);
+        }
+    }
+
+    private static void waitForTheDownload(OfflineModelFiles files, OfflineModel model) throws Exception {
+        for (int attempt = 0; attempt < 2000; attempt++) {
+            if (files.state(model) != OfflineModelFiles.State.DOWNLOADING) {
+                return;
+            }
+            Thread.sleep(5L);
+        }
+        throw new AssertionError("The download did not end");
     }
 
     private static void closeAfterCreating(Properties values, String name) throws Exception {

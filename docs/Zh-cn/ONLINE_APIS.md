@@ -139,6 +139,24 @@ llm-api-model=模型名
 本机兼容服务可以使用 `http://127.0.0.1:端口/v1/chat/completions` 并留空密钥。
 模组只调用 Chat Completions 文本接口，不会执行工具调用，也不会向模型开放本机文件或游戏控制权。
 
+### 自定义服务商（Fabric 26.4／26.4.1）
+
+引擎分页的服务列表最下方可以新增最多 20 个自己的服务商，各自有名称、接口、地址、密钥和模型。
+接口有三种：`openai`（OpenAI 兼容）、`anthropic`（Claude 使用的接口）和 `gemini`。`anthropic` 与
+`gemini` 的地址留空则使用官方地址；填写中转站地址时可以只填域名，路径会自动补上。
+
+```properties
+provider=custom-service-1
+custom-service-1-name=我的中转站
+custom-service-1-protocol=openai
+custom-service-1-endpoint=https://example.com/v1
+custom-service-1-api-key=
+custom-service-1-model=模型名
+```
+
+原有的“OpenAI 兼容”设置在打开设置页时会自动转成一个自定义服务商，点击保存后写入文件。其他版本仍使用
+`openai-compatible` 与 `llm-api-*`。
+
 ## 原生服务：Azure OpenAI、DeepL、Gemini、Claude
 
 这四个服务使用各自的原生协议，而不是 OpenAI 兼容接口，因此需要各自的配置键。

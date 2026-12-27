@@ -28,3 +28,21 @@ api-min-request-interval-ms=60
 ```
 
 只有網路錯誤、逾時、限流及伺服器錯誤會重試；鑑權與請求格式錯誤會立即停止。
+
+## 自訂服務商（Fabric 26.4／26.4.1）
+
+引擎分頁的服務清單最下方可以新增最多 20 個自己的服務商，各自有名稱、介面、位址、金鑰與模型。
+介面有三種：`openai`（OpenAI 相容）、`anthropic`（Claude 使用的介面）與 `gemini`。`anthropic` 與
+`gemini` 的位址留空就用官方位址；填中轉站位址時可以只填網域，路徑會自動補上。
+
+```properties
+provider=custom-service-1
+custom-service-1-name=我的中轉站
+custom-service-1-protocol=openai
+custom-service-1-endpoint=https://example.com/v1
+custom-service-1-api-key=
+custom-service-1-model=模型名稱
+```
+
+原本的「OpenAI 相容」設定在開啟設定頁時會自動轉成一個自訂服務商，按下儲存後寫入檔案。其他版本仍使用
+`openai-compatible` 與 `llm-api-*`。

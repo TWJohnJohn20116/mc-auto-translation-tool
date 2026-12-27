@@ -176,6 +176,11 @@ sourceSets {
                 } else {
                     java.srcDir layerDir
                 }
+                // Logos of the translation services; only the layer with the self-drawn screens has any.
+                def layerResources = new File(sharedRoot, "${layer}/src/client/resources")
+                if (layerResources.directory) {
+                    resources.srcDir layerResources
+                }
             } else if (!sharedFlagLayers.contains(layer)) {
                 throw new GradleException(
                         "Source layer '${layer}' of ${gameVersion} has no directory under ${sharedRoot}" +

@@ -42,7 +42,7 @@
 - **自繪設定介面的共用核心是 `translator-core` 的 `core.ui`**：`UiPanel` 負責版面、點擊、捲動、下拉選單與
   鍵盤焦點，`SettingsPages` 定義每個分頁有哪些列並對應到 `SettingsDraft`，配色只寫在 `UiTheme`／`UiAccent`
   （狀態文字傳 `UiTone`，不要傳色碼）。平台只提供
-  `UiCanvas`（填矩形、畫文字）、`UiMetrics`（量字寬）、文字框與執行環境動作；目前只有 Fabric 26.4／26.4.1
+  `UiCanvas`（填矩形、畫文字、畫服務標誌）、`UiMetrics`（量字寬）、文字框與執行環境動作；目前只有 Fabric 26.4／26.4.1
   （`SelfDrawnScreen`）接上，其餘平台仍用按鈕畫面。新增或調整設定項時，兩邊都要改，直到按鈕畫面移除為止。
   滑鼠左鍵要跟 `InputConstants.MOUSE_BUTTON_LEFT` 比對：26.3 起它是 `1`，寫死 `0` 會讓所有點擊失效，而
   自測只測共用層，抓不到這種錯。
@@ -53,6 +53,11 @@
   引擎分頁由 `EnginePage` 負責，各服務的欄位只宣告在 `ServiceField`：新增服務或設定鍵時改這張表，不要在畫面
   另外列欄位；`ProviderSelfTest` 會比對它與 `OnlineProviderConfig.create` 是否一致。金鑰欄位一律用
   `Kind.SECRET`，已儲存的內容不得傳給畫面。
+  玩家自己新增的服務由 `CustomService` 定義鍵名（`custom-service-<編號>-*`），所有值清空就等於刪除；它們不在
+  `TranslationProviderCatalog` 的清單裡，判斷時用 `CustomService.isId`。服務標誌必須是該公司的真實圖檔
+  （64×64 PNG，檔名是服務 id 或介面名稱），放在 26.4 層的 `textures/gui/services/`，來源寫進 `notice.txt`；
+  不要自己畫替代圖。離線模型的狀態、下載與刪除只走 `OfflineModelFiles`，模型路徑一律用
+  `OfflineModel.file(...)`，不要自行拼接。
 - **Fabric 新增模組自己的畫面時要實作 `TranslatorSubScreen`**：共用層的 `isTranslatorScreen` 靠它排除翻譯，
   漏掉的畫面會把自己的標籤與玩家輸入的內容送去翻譯；設定與診斷畫面由共用層直接指名，不必實作。
 - **`TargetLanguage.displayName()` 保持各語言的自稱**（简体中文／繁體中文／日本語）：`TranslationPrompt`

@@ -145,8 +145,11 @@ public final class OnlineProviderConfig {
                 }
             }
             for (String key : source.stringPropertyNames()) {
-                if (key.startsWith(CUSTOM_HEADER_PREFIX)) {
-                    copy.setProperty(key, source.getProperty(key, ""));
+                String value = source.getProperty(key, "");
+                // An emptied value of an added service is dropped, which is how such a service goes away.
+                if (key.startsWith(CUSTOM_HEADER_PREFIX)
+                        || CustomService.isKey(key) && !value.trim().isEmpty()) {
+                    copy.setProperty(key, value);
                 }
             }
         }
@@ -256,17 +259,25 @@ public final class OnlineProviderConfig {
             target.setProperty(key, values.getProperty(key, ""));
         }
         for (String key : values.stringPropertyNames()) {
-            if (key.startsWith(CUSTOM_HEADER_PREFIX)) {
+            if (key.startsWith(CUSTOM_HEADER_PREFIX) || CustomService.isKey(key)) {
                 target.setProperty(key, values.getProperty(key, ""));
             }
         }
     }
 
-    /** The value of every {@link ServiceField}, exactly as stored, by configuration key. */
+    /**
+     * The value of every {@link ServiceField} and of every {@link CustomService}, exactly as stored,
+     * by configuration key.
+     */
     public Map<String, String> serviceValues() {
         Map<String, String> fields = new LinkedHashMap<String, String>();
         for (String key : ServiceField.keys()) {
             fields.put(key, rawValue(key));
+        }
+        for (String key : values.stringPropertyNames()) {
+            if (CustomService.isKey(key)) {
+                fields.put(key, rawValue(key));
+            }
         }
         return fields;
     }
@@ -706,6 +717,8 @@ public final class OnlineProviderConfig {
                     value("claude-model"), http, promptSettings(), tuning());
         } else if ("custom-http-json".equals(selected)) {
             raw = custom(http);
+        } else if (CustomService.isId(selected)) {
+            raw = added(selected, http);
         } else {
             throw new IllegalArgumentException("Unsupported online translation provider: " + provider);
         }
@@ -739,6 +752,23 @@ public final class OnlineProviderConfig {
         return new OpenAiChatTranslationProvider(
                 value(endpointKey), apiKey, value(modelKey), providerId, http, promptSettings(),
                 tuning());
+    }
+
+    /** The ids below are those of the protocols, so what a player named a service stays out of logs. */
+    private TranslationProvider added(String service, HttpJsonClient http) {
+        String[] keys = llmEditorKeys(service);
+        CustomService.Protocol protocol = CustomService.Protocol.fromConfig(
+                value(CustomService.key(service, CustomService.PROTOCOL)));
+        switch (protocol) {
+            case ANTHROPIC:
+                return new ClaudeTranslationProvider(value(keys[0]), value(keys[1]), value(keys[2]), http,
+                        promptSettings(), tuning());
+            case GEMINI:
+                return new GeminiTranslationProvider(value(keys[0]), value(keys[1]), value(keys[2]), http,
+                        promptSettings(), tuning());
+            default:
+                return openAi(protocol.provider(), keys[0], keys[1], keys[2], http);
+        }
     }
 
     private TranslationProvider custom(HttpJsonClient http) {
@@ -814,6 +844,11 @@ public final class OnlineProviderConfig {
         }
         if ("claude".equals(selected)) {
             return new String[]{"claude-endpoint", "claude-api-key", "claude-model"};
+        }
+        if (CustomService.isId(selected)) {
+            return new String[]{CustomService.key(selected, CustomService.ENDPOINT),
+                    CustomService.key(selected, CustomService.KEY),
+                    CustomService.key(selected, CustomService.MODEL)};
         }
         // Keep the historical generic values available while offline or another provider is selected.
         return new String[]{"llm-api-endpoint", "llm-api-key", "llm-api-model"};

@@ -139,6 +139,11 @@ language. The models and engine are stored in:
 config/universal-translator-offline/
 ```
 
+On Fabric 26.4 and 26.4.1 the Engine tab shows for both models whether they are downloaded and how much
+space they take up. You can download, stop, continue and delete them there or open their folder. Closing
+the settings does not interrupt a download. A model in use cannot be deleted; choose another model or
+service and save first.
+
 The mod starts a local child process that listens only on `127.0.0.1`. It stops the process when the
 game exits or the configuration is reapplied. Its runtime log is
 `config/universal-translator-offline/llama-server.log`.

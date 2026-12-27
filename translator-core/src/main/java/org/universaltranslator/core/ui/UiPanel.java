@@ -46,6 +46,8 @@ public final class UiPanel {
     /** Follows the id of a row in {@link #focusedRow} while the button beside its field is focused. */
     private static final String BUTTON = "#button";
     private static final int COLUMN_GAP = 4;
+    /** Narrower than this, a label and its control get a line to themselves. */
+    private static final int COLUMN_MINIMUM = 120;
 
     private enum Zone { NONE, TABS, ROW, THEME, ACCENT, CANCEL, PRIMARY }
 
@@ -99,6 +101,11 @@ public final class UiPanel {
 
         boolean focused(String id) {
             return zone == Zone.ROW && id.equals(focusedRow);
+        }
+
+        /** Whether the keyboard is on the second button of {@code row}. */
+        boolean buttonFocused(UiRow row) {
+            return focused(row.id + BUTTON);
         }
 
         boolean over(UiRect area) {
@@ -387,16 +394,21 @@ public final class UiPanel {
                 continue;
             }
             List<UiRow> last = lines.isEmpty() ? null : lines.get(lines.size() - 1);
-            if (last != null && row.columns > 1 && last.get(0).columns == row.columns
-                    && last.size() < row.columns) {
+            int columns = columns(row);
+            if (last != null && columns > 1 && columns(last.get(0)) == columns && last.size() < columns) {
                 last.add(row);
             } else {
-                List<UiRow> line = new ArrayList<UiRow>(row.columns);
+                List<UiRow> line = new ArrayList<UiRow>(columns);
                 line.add(row);
                 lines.add(line);
             }
         }
         return lines;
+    }
+
+    /** A label and its control do not share a line with others where that leaves them no room. */
+    private int columns(UiRow row) {
+        return row.block == null && body.width() / row.columns < COLUMN_MINIMUM ? 1 : row.columns;
     }
 
     /** @return the row under the pointer, or null */
@@ -415,7 +427,7 @@ public final class UiPanel {
                 // would be clickable outside the area it is shown in.
                 break;
             }
-            int columns = line.get(0).columns;
+            int columns = columns(line.get(0));
             for (int column = 0; column < line.size(); column++) {
                 UiRow row = line.get(column);
                 UiRect area = new UiRect(body.left, y, right, y + height);
@@ -1007,7 +1019,7 @@ public final class UiPanel {
                 if (adjusted == null) {
                     return false;
                 }
-                if (adjusted.columns > 1) {
+                if (adjusted.kind == UiRow.Kind.ACTION && columns(adjusted) > 1) {
                     moveFocus(key == UiKey.RIGHT ? 1 : -1);
                     return true;
                 }

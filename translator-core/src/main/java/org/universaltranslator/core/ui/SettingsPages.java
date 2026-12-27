@@ -6,13 +6,16 @@ import org.universaltranslator.core.HudIndicatorCorner;
 import org.universaltranslator.core.HudIndicatorSettings;
 import org.universaltranslator.core.HudIndicatorVisibility;
 import org.universaltranslator.core.HudLabelCache;
+import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.SettingsDraft;
 import org.universaltranslator.core.SettingsSelectionList;
 import org.universaltranslator.core.TranslationDisplayMode;
 import org.universaltranslator.core.TranslationTextColor;
 import org.universaltranslator.core.UiLimits;
 import org.universaltranslator.core.UiTextKeys;
+import org.universaltranslator.core.provider.OfflineModelFiles;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -70,6 +73,15 @@ public final class SettingsPages {
         void fetchModels(BiConsumer<List<String>, String> done);
 
         void openDiagnostics();
+
+        /** The models on disk; asked for once. */
+        OfflineModelFiles offlineModels();
+
+        /** Whether the running translation uses {@code model}, whose file is open then. */
+        boolean offlineModelInUse(OfflineModel model);
+
+        /** Shows a directory in the file manager of the system. */
+        void openFolder(Path directory);
     }
 
     private final SettingsDraft draft;

@@ -90,6 +90,8 @@ public final class CoreSelfTest {
         keepsSettingsDraftRulesInCore();
         keepsSharedConfigRulesInCore();
         savesTheFieldsOfEveryService();
+        savesTheServicesThePlayerAdds();
+        findsTheOfflineModelWhereItIsDownloaded();
         roundTripsHotkeyNames();
         exportsSecretFreeDiagnostics();
         reportsOfflineStartupDiagnostics();
@@ -2584,6 +2586,7 @@ public final class CoreSelfTest {
         try {
             String genericKey = "0123456789abcdef0123456789abcdef";
             Files.write(configFile, ("llm-api-key=" + genericKey
+                    + "\ncustom-service-1-api-key=" + genericKey
                     + "\nllm-api-endpoint=https://api.example.com/v1\n")
                     .getBytes(StandardCharsets.UTF_8));
             Files.write(logFile, ("Authorization: Bearer sk-abcdefghijklmnopqrstuvwxyz012345\n")
@@ -2717,6 +2720,78 @@ public final class CoreSelfTest {
 
         draft.clearSecret("deepseek-api-key");
         assertEquals("", before.withDraft(draft).properties().getProperty("deepseek-api-key"));
+    }
+
+    private static void savesTheServicesThePlayerAdds() {
+        Properties stored = ConfigSnapshot.defaults();
+        stored.setProperty("provider", "openai-compatible");
+        stored.setProperty("api-fallback-provider", "openai-compatible");
+        stored.setProperty("llm-api-endpoint", "https://relay.example.com/v1");
+        stored.setProperty("llm-api-key", "old-key");
+        stored.setProperty("llm-api-model", "old-model");
+        Path file = java.nio.file.Paths.get("services", ConfigSnapshot.FILE_NAME);
+        ConfigSnapshot before = ConfigSnapshot.of(stored, file, file, null);
+        assertEquals("openai-compatible", before.providerLabel());
+
+        // The one service of the older screens becomes an added one, once.
+        SettingsDraft draft = before.toDraft();
+        draft.convertOpenAiCompatible("Relay");
+        ConfigSnapshot converted = before.withDraft(draft);
+        Properties after = converted.properties();
+        assertEquals("custom-service-1", after.getProperty("provider"));
+        assertEquals("custom-service-1", after.getProperty("api-fallback-provider"));
+        assertEquals("Relay", converted.providerLabel());
+        assertEquals("https://relay.example.com/v1", after.getProperty("custom-service-1-endpoint"));
+        assertEquals("old-key", after.getProperty("custom-service-1-api-key"));
+        assertEquals("old-model", after.getProperty("custom-service-1-model"));
+        assertEquals("", after.getProperty("llm-api-key"));
+        draft = converted.toDraft();
+        draft.convertOpenAiCompatible("Relay");
+        assertEquals(1, draft.customServices().size());
+        assertTrue(draft.serviceEdits().isEmpty());
+
+        String second = draft.addCustomService(org.universaltranslator.core.provider.CustomService.Protocol.GEMINI,
+                "Second");
+        assertEquals("custom-service-2", second);
+        assertEquals("custom-service-1", draft.provider());
+        draft.selectService(second);
+        draft.setTypedSecret("custom-service-2-api-key", "second-key");
+        draft.removeCustomService("custom-service-1");
+        assertEquals("gemini", draft.providerProtocol());
+        after = converted.withDraft(draft).properties();
+        assertEquals("custom-service-2", after.getProperty("provider"));
+        assertEquals("second-key", after.getProperty("custom-service-2-api-key"));
+        assertEquals("libretranslate", after.getProperty("api-fallback-provider"));
+        for (String key : after.stringPropertyNames()) {
+            assertTrue(!key.startsWith("custom-service-1-"), key);
+        }
+    }
+
+    private static void findsTheOfflineModelWhereItIsDownloaded() throws Exception {
+        Path directory = Files.createTempDirectory("offline-model-check");
+        Path file = directory.resolve(ConfigSnapshot.FILE_NAME);
+        Properties stored = ConfigSnapshot.defaults();
+        stored.setProperty("provider", "offline");
+        stored.setProperty("offline-auto-download", "false");
+        ConfigSnapshot config = ConfigSnapshot.of(stored, file, file, null);
+        Path model = config.offlineModel.file(config.offlineDirectory);
+        try {
+            boolean refused = false;
+            try {
+                config.validateProviderConfiguration();
+            } catch (java.io.IOException missing) {
+                refused = true;
+            }
+            assertTrue(refused);
+            Files.createDirectories(model.getParent());
+            Files.write(model, new byte[] {1});
+            config.validateProviderConfiguration();
+        } finally {
+            Files.deleteIfExists(model);
+            for (Path parent = model.getParent(); !parent.equals(directory.getParent()); parent = parent.getParent()) {
+                Files.deleteIfExists(parent);
+            }
+        }
     }
 
     private static void keepsSharedConfigRulesInCore() throws Exception {

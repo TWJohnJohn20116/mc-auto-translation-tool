@@ -4,14 +4,17 @@ package org.universaltranslator.fabric;
 // of vanilla buttons; api/26.1-26.3 still carries the button version. Fabric's shared.gradle
 // excludes that copy when building 26.4 and 26.4.1.
 
+import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.SettingsDraft;
 import org.universaltranslator.core.SettingsSelectionList;
 import org.universaltranslator.core.SettingsUiAnimation;
 import org.universaltranslator.core.TranslationStatusLocalizer;
+import org.universaltranslator.core.provider.OfflineModelFiles;
 import org.universaltranslator.core.provider.OnlineProviderConfig;
 import org.universaltranslator.core.provider.OpenAiModelCatalog;
 import org.universaltranslator.core.provider.ServiceCheck;
@@ -20,6 +23,7 @@ import org.universaltranslator.core.ui.UiAccent;
 import org.universaltranslator.core.ui.UiPanel;
 import org.universaltranslator.core.ui.UiTone;
 
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -186,8 +190,8 @@ final class UniversalTranslatorConfigScreen extends SelfDrawnScreen {
     // ------------------------------------------------------------------ engine tab
 
     private void fetchModels(BiConsumer<List<String>, String> done) {
-        final String provider = form.provider();
-        String[] keys = OnlineProviderConfig.llmEditorKeys(provider);
+        final String provider = form.providerProtocol();
+        String[] keys = OnlineProviderConfig.llmEditorKeys(form.provider());
         final String endpoint = form.serviceValue(keys[0]).trim();
         final String key = form.serviceValue(keys[1]).trim();
         ScreenWorkerPool.execute(() -> {
@@ -278,6 +282,22 @@ final class UniversalTranslatorConfigScreen extends SelfDrawnScreen {
         public void openDiagnostics() {
             FabricScreenOpener.open(minecraft,
                     new UniversalTranslatorDiagnosticsScreen(UniversalTranslatorConfigScreen.this));
+        }
+
+        @Override
+        public OfflineModelFiles offlineModels() {
+            return new OfflineModelFiles(original.offlineDirectory);
+        }
+
+        @Override
+        public boolean offlineModelInUse(OfflineModel model) {
+            FabricConfig live = writeBackBase();
+            return "offline".equalsIgnoreCase(live.provider) && live.offlineModel == model;
+        }
+
+        @Override
+        public void openFolder(Path directory) {
+            Blaze3D.openPath(directory);
         }
     }
 }

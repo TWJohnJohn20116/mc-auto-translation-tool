@@ -96,6 +96,13 @@ final class UiControls {
         }
     }
 
+    /** The logo of a service on a white tile, which every logo was made to be readable on. */
+    static void logo(UiPanel.Stage stage, String name, int left, int top, int size) {
+        int inset = Math.max(1, size / 8);
+        stage.canvas.roundFill(left, top, left + size, top + size, size / 5, 0xFFFFFFFF);
+        stage.canvas.logo(name, left + inset, top + inset, size - inset * 2);
+    }
+
     static int cardText(UiTheme theme, boolean chosen, boolean over, boolean enabled) {
         return !enabled ? theme.textDisabled : chosen || over ? theme.text : theme.textMuted;
     }
