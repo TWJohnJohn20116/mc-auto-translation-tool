@@ -1,178 +1,292 @@
-![MC Auto Translation Tool：像素方塊與多語言對話框](../readme-hero.svg)
+<div align="center">
 
-<h1 align="center">MC 自動翻譯工具</h1>
-<p align="center"><strong>讓每一句遊戲文字，都成為你熟悉的語言。</strong><br>公益 · 開源 · 純用戶端 · Minecraft Java 版全介面翻譯</p>
+[![按下 F8 前後的對比：港口的燈逐盞亮起，任務板、聊天、計分板和角色名牌從英文變成中文](../readme/hero-zh-tw.webp)](https://twjohnjohn20116.github.io/mc-auto-translation-tool/)
 
-<p align="center">
-  <a href="https://github.com/TWJohnJohn20116/mc-auto-translation-tool/actions/workflows/build.yml"><img src="https://github.com/TWJohnJohn20116/mc-auto-translation-tool/actions/workflows/build.yml/badge.svg" alt="主要建置"></a>
-  <a href="https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases"><img src="https://img.shields.io/github/v/release/TWJohnJohn20116/mc-auto-translation-tool?include_prereleases&amp;label=release&amp;style=flat-square&amp;color=14b8a6" alt="最新版本"></a>
-  <img src="https://img.shields.io/badge/license-MIT-22c55e?style=flat-square" alt="MIT License">
-  <img src="https://img.shields.io/badge/Minecraft-Java-0ea5e9?style=flat-square" alt="Minecraft Java">
-</p>
+# MC 自動翻譯工具
+
+**Minecraft Java 版的全介面翻譯模組**<br>
+聊天、任務書、物品說明、告示牌和模組選單，都換成你看得懂的文字。<br>
+只裝在自己電腦上，伺服器不用動。
+
+[![建置狀態](https://img.shields.io/github/actions/workflow/status/TWJohnJohn20116/mc-auto-translation-tool/build.yml?branch=main&label=build&style=for-the-badge&labelColor=2a1e18)](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/actions/workflows/build.yml) [![最新版本](https://img.shields.io/github/v/release/TWJohnJohn20116/mc-auto-translation-tool?include_prereleases&label=release&style=for-the-badge&labelColor=2a1e18&color=ffc65c)](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) [![下載次數](https://img.shields.io/github/downloads/TWJohnJohn20116/mc-auto-translation-tool/total?label=downloads&style=for-the-badge&labelColor=2a1e18&color=38a9a3)](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) [![MIT License](https://img.shields.io/badge/license-MIT-d9604f?style=for-the-badge&labelColor=2a1e18)](../../LICENSE)
+
+[![選版本下載](../readme/button-get-zh-tw.svg)](#下載) [![三步裝好](../readme/button-install-zh-tw.svg)](#安裝) [![試按 F8](../readme/button-try-zh-tw.svg)](https://twjohnjohn20116.github.io/mc-auto-translation-tool/)
 
 [简体中文](../Zh-cn/README.md) · [繁體中文](README.md) · [English](../en/README.md) · [儲存庫首頁](../../README.md)
 
-**MC Auto Translation Tool** 是一款公益、開源、純用戶端的 Minecraft Java 版全介面翻譯模組。伺服器無需安裝，也不會收到額外的模組資料封包；從聊天、任務書、模組選單到物品說明與告示牌，玩家看得見的文字，都可以用熟悉的語言閱讀。
+<sub>畫面為示意。點「試按 F8」可以在官網親手開關翻譯。</sub>
 
-> **維護說明：** 模組權限已轉給瓜瓜，原作者小張不再負責日常維護；原作者與現維護者資訊見文末。
+</div>
 
-[⬇️ 前往 Releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) · [📖 安裝與使用](USER_GUIDE.md) · [🧭 相容性矩陣](COMPATIBILITY.md) · [📝 更新記錄](../../CHANGELOG.md)
+## 它能做什麼
 
-> [!NOTE]
-> 本頁下載連結對應 **v1.4.1-beta4（測試版）**。最新版本與發佈日期以 [GitHub Releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) 為準；請只使用與你的 Minecraft 版本及模組載入器相符的 JAR。
+<table>
+<tr>
+<td width="33%" align="center" valign="top">
 
-## 為什麼使用它
+![對話氣泡](../readme/icon-speech.svg)
 
-| | 能力 | 你可以期待什麼 |
-| :---: | --- | --- |
-| 🌐 | **全介面翻譯** | 涵蓋聊天、任務／配方介面、模組選單、計分板、Tab、標題、Boss Bar、容器、物品名稱與 Lore、書、告示牌、全息文字等。 |
-| 🖥️ | **純用戶端** | Minecraft 伺服器無需安裝模組，也不會收到額外的模組資料封包。 |
-| 📴 | **本機離線** | 建議使用內建離線模式，不需要 API Key；首次使用會下載平台引擎與所選模型，模型與翻譯內容留在你的電腦上。 |
-| 🔌 | **多種服務** | 內建多家機器翻譯與 LLM 服務，也支援 LibreTranslate、OpenAI 相容與自訂 HTTP JSON API。 |
-| ⚡ | **流暢穩定** | 翻譯在背景執行；尚未完成或服務異常時繼續顯示原文，不阻塞渲染執行緒。 |
-| 🛡️ | **隱私保護** | 玩家名稱預設在本機分離，也可主動開啟玩家名稱翻譯；伺服器位址、網址、數字與格式碼始終保持原樣。 |
-| 🚫 | **屏蔽關鍵詞** | 自訂不翻譯關鍵詞；符合的整段文字保持原樣，不會進入離線模型或線上 API。 |
-| 🎚️ | **停用內容面** | 在「聊天內容」與「其他介面」之下再按內容面細分；填 `chat`、`titles`、`sign` 等名稱即可單獨關閉該內容面。 |
-| ♻️ | **本機快取** | 合併相同請求並快取譯文，降低重複翻譯的延遲與線上服務費用。 |
-| 💬 | **可選傳送翻譯** | 可將一般聊天翻譯後依序傳送；此功能預設關閉，指令始終保持原樣。 |
+**看得見的字都能翻**
 
-## 快速開始
+聊天、任務書、配方、模組選單、計分板、Tab、標題、Boss Bar、物品名稱與 Lore、書、告示牌、全息文字
 
-1. 確認實例使用的 **Minecraft 版本、模組載入器與 Java 版本**。
-2. 開啟 [Releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases)，依下方[下載與版本選擇](#下載與版本選擇)挑選對應的 JAR。
-3. 從該實例的 `mods` 資料夾移除所有舊版 `MCAutoTranslationTool-*`（萬用字元涵蓋全部舊版，不分版本號），只放入一個與 Minecraft 版本及載入器完全相符的 JAR。Fabric 還需安裝對應版本的 Fabric API。
-4. 啟動遊戲。按 `F8` 開關自動翻譯，按 `U` 開啟設定；也可以點主畫面右上角「翻譯設定」，或在已安裝 Mod Menu 時從模組清單進入同一設定頁。
-5. 首次使用建議選擇 **「離線」** 與 **「僅譯文」**。完整步驟見[安裝與使用指南](USER_GUIDE.md)。
+</td>
+<td width="33%" align="center" valign="top">
 
-| 快捷操作 | 預設按鍵 |
-| --- | :---: |
-| 開啟／關閉自動翻譯 | `F8` |
-| 開啟翻譯設定 | `U` |
+![電腦螢幕](../readme/icon-screen.svg)
 
-> [!TIP]
-> Fabric、Forge 與 NeoForge 都可以按 `U` 開啟圖形設定，直接編輯屏蔽詞、玩家名稱翻譯等選項。
->
-> Fabric 1.0–1.13.2 沒有按鍵設定 API；若你自行從原始碼建置這些早期目標，可在遊戲實例的 `config/universal-translator.properties` 用 `settings-key`／`toggle-key` 改鍵，例如 `F7`、`J`。
+**只裝用戶端**
 
-## 下載與版本選擇
+伺服器不用安裝任何東西，也不會收到額外的模組資料封包
 
-先確認載入器，再依 Minecraft 版本挑選 JAR。本次發佈把 **54 個建置產物**整理為 **25 個可直接安裝的 JAR**；發佈新版本時，這些連結會隨 README 一併更新。
+</td>
+<td width="33%" align="center" valign="top">
 
-原始碼中另有 Ornithe／早期 Fabric 目標，未打入目前 GitHub 發佈包，詳見下文 Fabric 說明。
+![提燈](../readme/icon-lamp.svg)
 
-| 載入器 | 怎麼選 | 覆蓋範圍 |
-| --- | --- | --- |
-| **Fabric** | 一顆全版本 JAR | 53 個精確版本實作 |
-| **Forge** | 依 Minecraft 版本選族群 JAR | 13 顆，僅限下表逐項列出的版本 |
-| **NeoForge** | 依 Minecraft 版本選已驗證相容的族群 JAR | 11 顆，涵蓋 22 個版本（1.20.x 三版與 26.2、26.3 各自獨立） |
+**離線也能翻**
 
-### Fabric：一顆 JAR，涵蓋全版本
+預設使用本機模型，不需要 API Key，翻譯在你的電腦上完成
 
-這顆 JAR 內含 **53 個精確版本實作**，涵蓋：1.13、1.13.1、1.13.2；1.14–1.14.4、1.15–1.15.2；1.16–1.16.5；1.17、1.17.1、1.18、1.18.1、1.18.2；1.19–1.19.4；1.20–1.20.6；1.21–1.21.11；26.1、26.1.1、26.1.2、26.2、26.3、26.4、26.4.1。清單以外的版本不會載入任何實作。
+</td>
+</tr>
+<tr>
+<td width="33%" align="center" valign="top">
 
-**[⬇️ 下載 Fabric 全版本 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar)**
+![一疊書](../readme/icon-books.svg)
+
+**也能接線上服務**
+
+百度、騰訊雲、DeepL、DeepSeek、Gemini、Claude 等，也支援 OpenAI 相容介面和自訂 HTTP JSON
+
+</td>
+<td width="33%" align="center" valign="top">
+
+![盾牌](../readme/icon-shield.svg)
+
+**名字和位址不外流**
+
+玩家名稱預設留在本機，伺服器位址、網址、數字和格式碼始終不動
+
+</td>
+<td width="33%" align="center" valign="top">
+
+![箱子](../readme/icon-chest.svg)
+
+**翻過的會記住**
+
+相同的文字只翻一次，譯文存在本機，省時間也省線上服務的費用
+
+</td>
+</tr>
+</table>
+
+翻譯在背景進行。還沒翻好，或是服務出錯時，遊戲會繼續顯示原文，不會卡住畫面。
+
+<details>
+<summary><b>還能怎麼調</b></summary>
+
+<br>
+
+- **屏蔽關鍵詞**：包含關鍵詞的整段文字保持原樣，不會交給任何翻譯服務。
+- **停用內容面**：填 `chat`、`titles`、`sign` 等名稱，就能單獨關掉那一類文字。
+- **顯示方式**：只看譯文，或是原文和譯文一起看；譯文顏色也可以換。
+- **傳送翻譯**：把你要發的聊天先翻譯再送出。預設關閉，指令永遠不翻譯。
+- **玩家名稱翻譯**：預設關閉，需要時可以自己打開。
+
+</details>
+
+## 下載
+
+![倉庫櫃檯後的店員問：你玩哪一版？](../readme/download-zh-tw.webp)
+
+找到你的 Minecraft 版本，再選你用的載入器，**只需要下載一個檔案**。
+
+| Minecraft | Java | ![Fabric](../readme/loader-fabric.svg)<br>Fabric | ![Forge](../readme/loader-forge.svg)<br>Forge | ![NeoForge](../readme/loader-neoforge.svg)<br>NeoForge |
+| :--- | :---: | :---: | :---: | :---: |
+| **26.4–26.4.1** | 25 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.4-26.4.1-forge.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.4-26.4.1-neoforge.jar) |
+| **26.3** | 25 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.3-forge.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.3-neoforge.jar) |
+| **26.2** | 25 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.2-forge.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.2-neoforge.jar) |
+| **26.1–26.1.2** | 25 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.1-26.1.2-forge.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.1-26.1.2-neoforge.jar) |
+| **1.21.9–1.21.11** | 21 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.9-1.21.11-forge.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.9-1.21.11-neoforge.jar) |
+| **1.21.6–1.21.8** | 21 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.6-1.21.8-forge.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.6-1.21.8-neoforge.jar) |
+| **1.21.3–1.21.5** | 21 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21-1.21.5-forge.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.2-1.21.5-neoforge.jar) |
+| **1.21.2** | 21 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | — | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.2-1.21.5-neoforge.jar) |
+| **1.21–1.21.1** | 21 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21-1.21.5-forge.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21-1.21.1-neoforge.jar) |
+| **1.20.6** | 21 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | — | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.6-neoforge.jar) |
+| **1.20.4** | 17 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | — | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.4-neoforge.jar) |
+| **1.20.1** | 17 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.1-forge.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.1-neoforge.jar) |
+| **1.19.2** | 17 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.19.2-forge.jar) | — |
+| **1.18.2** | 17 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.18.2-forge.jar) | — |
+| **1.16.5** | 8 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.16.5-forge.jar) | — |
+| 1.13–1.20.5 的其他版本 | 8 / 17 / 21 | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | — | — |
+| **1.12.2** | 8 | — | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.12.2-forge.jar) | — |
+| **1.8.9** | 8 | — | [下載](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.8.9-forge.jar) | — |
+
+「—」表示這一版沒有對應的檔案。載入器或版本對不上的 JAR 不能混用。
 
 > [!IMPORTANT]
-> **Fabric Loader 下限為 0.19.3。** bundle 的 `fabric.mod.json` 宣告 `fabricloader >= 0.19.3`。Loader 低於 0.19.3 的實例（例如 1.13.2 常見的 Legacy Fabric 0.16.10，或仍停在 0.18.1 的 1.20.1／1.21.11 啟動器）會在載入階段回報 `requires fabric loader 0.19.3 or later`，整個模組不會載入，請先把該實例的 Loader 升到 0.19.3 以上。
+> **Fabric 玩家請先確認兩件事：**
 >
-> **Minecraft 26.4 與 26.4.1 的內嵌成員要求 Fabric Loader ≥ 0.20.1**；bundle 外層的 0.19.3 下限只涵蓋較舊成員。
+> 1. Fabric Loader 要 **0.19.3 或更新**；Minecraft 26.4 與 26.4.1 要 **0.20.1 或更新**。版本太舊時，模組不會載入。
+> 2. 另外安裝對應遊戲版本的 **Fabric API**。
+>
+> Forge 與 NeoForge 不需要另裝其他模組。
 
-Java 隨遊戲為 8、17、21 或 25。1.14–1.14.2 因 Yarn 無法 remap，僅提供引導實作；完整設定頁從 1.14.3 起。
+> [!NOTE]
+> 上面的連結對應 **v1.4.1-beta4（測試版）**。其他版本見 [Releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases)，本版的變更見[更新說明](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v1.4.1-beta4)，檔案校驗見 [SHA256SUMS.txt](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/SHA256SUMS.txt)。
 
-1.3.1–1.12.2（Fabric / Ornithe）未隨本版提供：1.3.1–1.8.8 共 26 個版本、1.8.9–1.12.2 共 15 個版本可自原始碼建置；1.0.0–1.2.5、1.6.2、1.7.3、1.7.5、1.7.7 沒有目標目錄。請不要把 `fabric-all` 用在未列出的遊戲版本上。
+<details>
+<summary><b>Fabric 為什麼每個版本都是同一個檔案</b></summary>
 
-### Forge：依 Minecraft 版本選擇
+<br>
 
-Forge 只在已驗證相容的相鄰版本間共用 JAR，沒有 Fabric 那種多實作巢狀選版。族群 JAR 的 `mods.toml` 以逗號分隔的精確 restriction 聯集宣告（例如 `[1.21,1.21],[1.21.1,1.21.1],[1.21.3,1.21.3]`），只列真正有實作的版本：**1.21.2 不在其中，Forge 會直接以相依錯誤拒絕載入**，而不是放行後才缺實作。只有下表逐項列出的版本才是實際支援範圍。
+這顆 JAR 內含 **53 個精確版本實作**，啟動時由 Fabric Loader 挑出對應的那一個。
 
-| Minecraft | Java | 下載 |
-| --- | ---: | :---: |
-| 1.8.9 | 8 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.8.9-forge.jar) |
-| 1.12.2 | 8 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.12.2-forge.jar) |
-| 1.16.5 | 8 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.16.5-forge.jar) |
-| 1.18.2 | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.18.2-forge.jar) |
-| 1.19.2 | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.19.2-forge.jar) |
-| 1.20.1 | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.1-forge.jar) |
-| 1.21、1.21.1、1.21.3–1.21.5 | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21-1.21.5-forge.jar) |
-| 1.21.6–1.21.8 | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.6-1.21.8-forge.jar) |
-| 1.21.9–1.21.11 | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.9-1.21.11-forge.jar) |
-| 26.1–26.1.2 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.1-26.1.2-forge.jar) |
-| 26.2 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.2-forge.jar) |
-| 26.3 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.3-forge.jar) |
-| 26.4–26.4.1 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.4-26.4.1-forge.jar) |
+涵蓋：1.13、1.13.1、1.13.2；1.14–1.14.4、1.15–1.15.2；1.16–1.16.5；1.17、1.17.1、1.18、1.18.1、1.18.2；1.19–1.19.4；1.20–1.20.6；1.21–1.21.11；26.1、26.1.1、26.1.2、26.2、26.3、26.4、26.4.1。清單以外的版本不會載入任何實作。
 
-### NeoForge：依已驗證相容的版本族群選擇
+- 1.14–1.14.2 只有引導實作，沒有完整設定頁，建議改用 1.14.3 以上。
+- 1.3.1–1.12.2 的 Fabric／Ornithe 沒有隨本版提供，其中 41 個版本可以自行從原始碼建置，見[建置指南](BUILDING.md)。
 
-NeoForge / FML **不能**像 Fabric Loader 那樣，在同一個 JAR 裡巢狀多套同 `modId` 實作再依遊戲版本只啟用一套：重複 `modId` 會無法載入，Jar-in-Jar 只用來嵌入相依函式庫。但每個版本各一顆並非唯一做法：同一份編譯產物在排除 `neoforge.mods.toml` 後逐 entry 相同時，可以共用一顆 JAR，並在 metadata 裡以逗號分隔的精確 restriction 聯集只宣告真正有實作的版本。`neoforge` 相依範圍取各成員原始範圍的聯集，`loaderVersion` 取各成員下限的最小值；Minecraft 版本不符或 API 不相容的版本會被相依檢查拒絕，不會被放行。
+</details>
 
-因此本版把 22 個 NeoForge 版本整理為 **11 顆**可安裝 JAR：1.20.1、1.20.4、1.20.6、26.2、26.3 各自獨立；其餘版本依 payload 是否相同合併為下列族群。只有下表這 22 個版本受支援；1.20.2 的座標無法解析，1.20.3 與 1.20.5 沒有對應目標，三者均不提供下載。
+<details>
+<summary><b>Forge 與 NeoForge 為什麼要分這麼多個</b></summary>
 
-| Minecraft | NeoForge | Java | 下載 |
-| --- | --- | ---: | :---: |
-| 1.20.1 | 47.1.106–47.1.x | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.1-neoforge.jar) |
-| 1.20.4 | 20.4.251 | 17 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.4-neoforge.jar) |
-| 1.20.6 | 20.6.139 | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.6-neoforge.jar) |
-| 1.21–1.21.1 | 族群 JAR（1.21＝21.0.167、1.21.1＝21.1.248） | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21-1.21.1-neoforge.jar) |
-| 1.21.2–1.21.5 | 族群 JAR（1.21.2＝21.2.1-beta、1.21.3＝21.3.97、1.21.4＝21.4.157、1.21.5＝21.5.98） | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.2-1.21.5-neoforge.jar) |
-| 1.21.6–1.21.8 | 族群 JAR（1.21.6＝21.6.20-beta、1.21.7＝21.7.25-beta、1.21.8＝21.8.54） | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.6-1.21.8-neoforge.jar) |
-| 1.21.9–1.21.11 | 族群 JAR（1.21.9＝21.9.16-beta、1.21.10＝21.10.64、1.21.11＝21.11.45） | 21 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.9-1.21.11-neoforge.jar) |
-| 26.1–26.1.2 | 族群 JAR（26.1＝26.1.0.19-beta、26.1.1＝26.1.1.15-beta、26.1.2＝26.1.2.95） | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.1-26.1.2-neoforge.jar) |
-| 26.2 | 26.2.0.59 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.2-neoforge.jar) |
-| 26.3 | 26.3.0.115 | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.3-neoforge.jar) |
-| 26.4–26.4.1 | 族群 JAR（26.4＝26.4.0.2-beta、26.4.1＝26.4.1.5-beta） | 25 | [⬇️ 下載 JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.4-26.4.1-neoforge.jar) |
+<br>
 
-> [!WARNING]
-> **不要跨載入器，也不要超出檔名標示的版本範圍混用 JAR。** 相鄰 Minecraft 版本的渲染 API 與 Mixin 目標可能不同；只有完成驗證的版本才會寫入發佈 metadata。
+這兩個載入器不能像 Fabric 那樣，在一個 JAR 裡放多套實作再自動挑選。只有編譯內容完全相同的相鄰版本才會合成一顆，並且只宣告真正支援的版本，其他版本會在啟動時直接拒絕載入。
 
-[查看本版 Release](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v1.4.1-beta4) · [查看所有版本](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) · [查看實際驗證範圍](COMPATIBILITY.md)
+- **Forge** 共 13 顆，沒有 1.21.2。
+- **NeoForge** 共 11 顆，涵蓋 22 個版本，沒有 1.20.2、1.20.3 與 1.20.5。
 
-## 翻譯方式與隱私
+本次發佈把 **54 個建置產物**整理為 **25 個可直接安裝的 JAR**。每顆 JAR 對應的載入器版本列在[安裝與使用指南](USER_GUIDE.md)。
 
-| 方式 | 需要 API Key | 文字是否離開本機 | 適合情境 |
+</details>
+
+## 安裝
+
+<table>
+<tr>
+<td width="33%" align="center" valign="top">
+
+![箱子裡放著寫有「文」字的方塊](../readme/step-1.webp)
+
+**1. 放進 `mods` 資料夾**
+
+先刪掉所有舊的 `MCAutoTranslationTool-*`，再放新的。不用解壓縮，也不用改名
+
+</td>
+<td width="33%" align="center" valign="top">
+
+![寫著 U 的大按鍵](../readme/step-2.webp)
+
+**2. 進遊戲按 <kbd>U</kbd>**
+
+選好你要的語言，儲存並套用。之後隨時按 <kbd>F8</kbd> 開關翻譯
+
+</td>
+<td width="33%" align="center" valign="top">
+
+![快要填滿的發光進度格](../readme/step-3.webp)
+
+**3. 等模型下載完**
+
+第一次會在背景下載約 502 MB。照常玩就好，下載完之前先顯示原文
+
+</td>
+</tr>
+</table>
+
+| 按鍵 | 作用 |
+| :---: | --- |
+| <kbd>F8</kbd> | 開啟或關閉翻譯 |
+| <kbd>U</kbd> | 開啟翻譯設定 |
+
+兩個按鍵都能在遊戲的按鍵設定裡更改（Fabric 1.13–1.13.2 要改 `config/universal-translator.properties` 裡的 `settings-key` 與 `toggle-key`）。主畫面右上角的「翻譯設定」也能開啟同一頁；裝了 Mod Menu 的話，從模組清單也能進去。
+
+## 隱私
+
+![一句歡迎訊息被拆開：玩家名稱和伺服器位址原樣留下，只有其餘文字拿去翻譯，最後再拼回來](../readme/privacy-zh-tw.webp)
+
+文字會先在你的電腦上拆開，玩家名稱和伺服器位址留在原地，剩下的句子才會拿去翻譯。要不要讓這些句子離開電腦，由你選的翻譯方式決定：
+
+| 翻譯方式 | 文字會離開電腦嗎 | 要 API Key 嗎 | 說明 |
 | --- | :---: | :---: | --- |
-| 離線 Lite / Quality | 否 | 否 | 建議；首次使用會下載平台引擎與所選模型 |
-| 本機 LibreTranslate | 視服務設定 | 否 | 已在本機執行 LibreTranslate 的使用者 |
-| 遠端 LibreTranslate | 視服務設定 | 是 | 使用可信任的 HTTPS 翻譯服務 |
-| 本機 OpenAI 相容 API | 視服務設定 | 否 | 自行執行 llama.cpp、Ollama 等相容服務 |
-| 線上 OpenAI 相容 API | 通常需要 | 是 | 使用者自行選擇的 HTTPS LLM 服務 |
-| 專用機器翻譯／LLM API | 通常需要 | 是 | 百度、騰訊雲、阿里雲、有道、火山引擎、訊飛、華為雲、DeepSeek、通義千問、智譜等 |
-| 自訂 HTTP JSON API | 視服務設定 | 視端點而定 | 自行設定安全請求範本、鑑權標頭及巢狀回應路徑 |
-| 騰訊相容介面 | 是 | 是 | 僅用於相容舊設定 |
+| **離線模型 Lite** | 不會 | 不用 | 預設選項，模型約 491 MB |
+| **離線模型 Quality** | 不會 | 不用 | 品質更好，模型約 1.1 GB，建議有 4 GB 可用記憶體 |
+| **自己執行的服務** | 不會 | 看服務設定 | 本機的 LibreTranslate、llama.cpp、Ollama 等 |
+| **線上機器翻譯** | 會 | 通常要 | 百度、騰訊雲、阿里雲、有道、火山引擎、訊飛、華為雲、DeepL 等 |
+| **線上大模型** | 會 | 通常要 | DeepSeek、通義千問、火山方舟、智譜、Gemini、Claude、Azure OpenAI 等 |
+| **自訂 HTTP JSON** | 看你填的位址 | 看服務設定 | 自己設定請求內容、請求標頭和回應路徑 |
 
-- 離線模式只在本機回環位址上執行；伺服器、模組與整合包文字不會傳送到專案方。
-- 使用遠端 API 時，獲准翻譯的可見文字會傳送到使用者設定的服務；專案不會代管金鑰。
-- API Key 只儲存在目前遊戲實例的設定檔中。遠端端點必須使用 HTTPS。
-- 可以分別關閉聊天內容、其他介面與玩家主動傳送翻譯；傳送翻譯預設關閉。
-- 快取鍵使用 SHA-256，原文不會以明文形式寫入快取檔案。
-- 命中屏蔽關鍵詞的文字會留在本機，不會傳送到翻譯服務。
+- 專案方不會收到你的遊戲文字，也不會代管金鑰。API Key 只存在目前遊戲實例的設定檔裡。
+- 遠端服務必須使用 HTTPS。
+- 快取檔案的鍵是 SHA-256，不會寫入原文。
 
-騰訊雲金鑰等進階選項仍可寫在遊戲實例的 `config/universal-translator.properties`。完整線上服務與自訂請求設定見[線上翻譯 API 設定](ONLINE_APIS.md)；其餘設定、模型下載說明與常見問題見[安裝與使用指南](USER_GUIDE.md)。
+各家服務的設定方法見[線上翻譯 API 設定](ONLINE_APIS.md)。
 
-## 目前驗證狀態
+## 常見問題
 
-本版包含 54 個建置目標，並整理為 **25 個可直接安裝的 JAR**：Fabric 全版本 JAR 內含 **53 個精確版本實作**，Forge 依上表提供 13 顆族群 JAR，NeoForge 把 payload 逐 entry 相同的 22 個版本整理為 11 顆。`v1.4.1-beta4` 已作為測試版發佈；[Release](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v1.4.1-beta4)共提供 26 個資產。
+<details>
+<summary><b>文字一直沒有翻譯</b></summary>
 
-建置、發佈驗證、實際啟動與伺服器內人工回歸會分別記錄；**「能夠建置」不等於「已完成遊戲內人工回歸」**。目前 NeoForge 1.20.1 已記錄實際用戶端啟動與模組初始化，其餘版本的驗證進度與層級以[相容性矩陣](COMPATIBILITY.md)為準。
+<br>
+
+先按 <kbd>F8</kbd> 確認翻譯已經開啟，再按 <kbd>U</kbd> 開啟「翻譯診斷」看模型是否下載完成。下載中斷也沒關係，下次會接著下載。第一次出現的句子會先顯示原文，翻好之後再換成譯文。
+
+</details>
+
+<details>
+<summary><b>更新之後遊戲打不開</b></summary>
+
+<br>
+
+多半是 `mods` 裡同時留著新舊兩個檔案。刪掉所有 `MCAutoTranslationTool-*`，只放回一個和遊戲版本、載入器都相符的 JAR。Fabric 還要檢查 Loader 版本。
+
+</details>
+
+<details>
+<summary><b>有些文字翻不了</b></summary>
+
+<br>
+
+做成圖片的文字，以及繞過遊戲原版字型自行繪製的模組介面，目前抓不到。遇到漏翻的介面，歡迎到 QQ 交流群 `1054795488` 告訴我們 Minecraft 版本、載入器版本和介面位置。附上日誌前，請先確認裡面沒有 API Key 或私人聊天。
+
+</details>
+
+<details>
+<summary><b>我的版本實際測試過嗎</b></summary>
+
+<br>
+
+所有檔案都通過了自動建置與發佈檢查，但**能建置不等於已經在遊戲裡逐項測過**。每個版本測到哪一步，都如實寫在[相容性矩陣](COMPATIBILITY.md)裡。
+
+</details>
 
 ## 文件
 
-| 想了解什麼 | 推薦文件 |
+| 想做什麼 | 看這裡 |
 | --- | --- |
-| 安裝、首次設定、離線模型與常見問題 | [安裝與使用指南](USER_GUIDE.md) |
-| 各 Minecraft／載入器目標的實際驗證層級 | [相容性矩陣](COMPATIBILITY.md) |
-| 開發環境、Gradle 任務與發佈 JAR 驗證 | [建置指南](BUILDING.md) |
-| 內建服務、自訂 HTTP JSON、逾時、重試與安全限制 | [線上翻譯 API 設定](ONLINE_APIS.md) |
-| 共用核心、平台適配、翻譯與快取流程 | [架構說明](ARCHITECTURE.md) |
-| 連接使用者自行執行的本機翻譯服務 | [第三方離線服務](THIRD_PARTY_OFFLINE.md) |
-| 正式版與測試版變更 | [更新記錄](../../CHANGELOG.md) |
-| 简体中文、繁體中文與 English 文件入口 | [多語言文件目錄](../README.md) |
+| 安裝、設定、離線模型與排錯 | [安裝與使用指南](USER_GUIDE.md) |
+| 接上線上翻譯服務 | [線上翻譯 API 設定](ONLINE_APIS.md) |
+| 查某個版本的測試進度 | [相容性矩陣](COMPATIBILITY.md) |
+| 了解離線引擎與模型的來源和授權 | [離線翻譯第三方元件](THIRD_PARTY_OFFLINE.md) |
+| 了解內部怎麼運作 | [架構說明](ARCHITECTURE.md) |
+| 從原始碼建置 | [建置指南](BUILDING.md) |
+| 看每一版改了什麼 | [更新記錄](../../CHANGELOG.md) |
+| 回報安全問題 | [安全政策](../../SECURITY.md) |
+| 換一種語言看文件 | [多語言文件目錄](../README.md) |
 
-## 交流、作者與授權
+## 作者與授權
 
+- **原作者**：[我小张7272635](https://space.bilibili.com/3546631091783712)（B 站）
+- **現維護者**：[瓜瓜](https://space.bilibili.com/3546554256328745)（B 站）
 - **QQ 交流群**：`1054795488`
-- **愛發電**：[支持「我小张7272635」](https://afdian.com/a/XiaoZhangGG)
-- **原作者**：[Bilibili「我小张7272635」](https://space.bilibili.com/3546631091783712)
-- **現維護者**：[Bilibili 主頁](https://space.bilibili.com/3546554256328745)
-- **授權條款**：[MIT License](../../LICENSE)
+- **贊助原作者**：[愛發電](https://afdian.com/a/XiaoZhangGG)，完全自願
 
-> 贊助完全自願；本專案會繼續維持公益、開源與免費下載。轉載、再次發佈或改作時，請保留原作者署名與 MIT License 版權聲明。
+模組權限已由小張轉給瓜瓜，小張不再負責日常維護。
+
+本專案以 [MIT License](../../LICENSE) 開源，會一直公益、免費。轉載、再發佈或改編時，請保留原作者署名與授權聲明。
+
+<sub>本專案不隸屬於 Mojang Studios 或 Microsoft。Minecraft 是 Mojang Studios 的商標。Fabric、Forge、NeoForge 標誌歸各自專案所有。</sub>

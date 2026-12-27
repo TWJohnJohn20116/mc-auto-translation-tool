@@ -1,178 +1,290 @@
-![MC Auto Translation Tool: a pixel cube with multilingual speech bubbles](../readme-hero.svg)
+<div align="center">
 
-<h1 align="center">MC Auto Translation Tool</h1>
-<p align="center"><strong>Every in-game word, in the language you know best.</strong><br>Public-benefit · Open source · Client-side · Full-interface translation for Minecraft: Java Edition</p>
+[![Before and after pressing F8: harbour lamps light up one by one while the quest board, chat, scoreboard and name tag change from Chinese to English](../readme/hero-en.webp)](https://twjohnjohn20116.github.io/mc-auto-translation-tool/)
 
-<p align="center">
-  <a href="https://github.com/TWJohnJohn20116/mc-auto-translation-tool/actions/workflows/build.yml"><img src="https://github.com/TWJohnJohn20116/mc-auto-translation-tool/actions/workflows/build.yml/badge.svg" alt="Build"></a>
-  <a href="https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases"><img src="https://img.shields.io/github/v/release/TWJohnJohn20116/mc-auto-translation-tool?include_prereleases&amp;label=release&amp;style=flat-square&amp;color=14b8a6" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/license-MIT-22c55e?style=flat-square" alt="MIT License">
-  <img src="https://img.shields.io/badge/Minecraft-Java-0ea5e9?style=flat-square" alt="Minecraft Java">
-</p>
+# MC Auto Translation Tool
+
+**Full-interface translation for Minecraft: Java Edition**<br>
+Chat, quest books, item descriptions, signs and mod menus in a language you can read.<br>
+It runs on your computer only; the server needs nothing.
+
+[![Build status](https://img.shields.io/github/actions/workflow/status/TWJohnJohn20116/mc-auto-translation-tool/build.yml?branch=main&label=build&style=for-the-badge&labelColor=2a1e18)](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/actions/workflows/build.yml) [![Latest release](https://img.shields.io/github/v/release/TWJohnJohn20116/mc-auto-translation-tool?include_prereleases&label=release&style=for-the-badge&labelColor=2a1e18&color=ffc65c)](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) [![Downloads](https://img.shields.io/github/downloads/TWJohnJohn20116/mc-auto-translation-tool/total?label=downloads&style=for-the-badge&labelColor=2a1e18&color=38a9a3)](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) [![MIT License](https://img.shields.io/badge/license-MIT-d9604f?style=for-the-badge&labelColor=2a1e18)](../../LICENSE)
+
+[![Get the mod](../readme/button-get-en.svg)](#download) [![Install in 3 steps](../readme/button-install-en.svg)](#install) [![Try F8](../readme/button-try-en.svg)](https://twjohnjohn20116.github.io/mc-auto-translation-tool/)
 
 [简体中文](../Zh-cn/README.md) · [繁體中文](../Zh-tw/README.md) · [English](README.md) · [Repository home](../../README.md)
 
-**MC Auto Translation Tool** is a public-benefit, open-source, client-only full-interface translation mod for Minecraft: Java Edition. Servers do not need to install it and receive no extra mod packets. From chat and quest books to mod menus, item descriptions, and signs, the text players see can be read in a language they know.
+<sub>Illustration. Choose “Try F8” to switch translation on and off yourself on the website.</sub>
 
-> **Maintenance note:** Project permissions for the mod have been transferred to 瓜瓜 (Guagua). 小张 (Xiao Zhang), the original author, no longer handles day-to-day maintenance; links for the original author and current maintainer are at the end of this page.
+</div>
 
-[⬇️ Browse Releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) · [📖 Install and use](USER_GUIDE.md) · [🧭 Compatibility matrix](COMPATIBILITY.md) · [📝 Changelog](../../CHANGELOG.md)
+## What it does
 
-> [!NOTE]
-> The download links on this page point to **v1.4.1-beta4 (pre-release)**. See [GitHub Releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) for the latest version and publication date, and use only the JAR that matches your Minecraft version and mod loader.
+<table>
+<tr>
+<td width="33%" align="center" valign="top">
 
-## Why use it
+![Speech bubbles](../readme/icon-speech.svg)
 
-| | Feature | What it gives you |
-| :---: | --- | --- |
-| 🌐 | **Full-interface translation** | Covers chat, quest and recipe screens, mod menus, scoreboards, Tab, titles, boss bars, containers, item names and lore, books, signs, holograms, and more. |
-| 🖥️ | **Client-only** | Minecraft servers do not need the mod and receive no extra mod packets. |
-| 📴 | **Local offline mode** | The recommended built-in offline mode needs no API key. The first run downloads the platform engine and selected model; the model and translations stay on your computer. |
-| 🔌 | **Multiple providers** | Built-in machine-translation and LLM services, plus LibreTranslate, OpenAI-compatible, and custom HTTP JSON APIs. |
-| ⚡ | **Smooth and resilient** | Translation runs in the background; unfinished requests and service failures keep the original text without blocking rendering. |
-| 🛡️ | **Privacy protection** | Player names are separated locally by default and can be translated only when you explicitly enable it. Server addresses, URLs, numbers, and formatting codes always remain unchanged. |
-| 🚫 | **Blocked keywords** | Add your own skip-translation keywords; a matching passage stays unchanged and never reaches the offline model or an online API. |
-| 🎚️ | **Per-surface switches** | Narrow “Chat” and “Other UI” down to individual surfaces; naming `chat`, `titles`, or `sign` turns that surface off on its own. |
-| ♻️ | **Local cache** | Coalesces identical requests and caches translations to reduce repeated latency and remote-service costs. |
-| 💬 | **Optional outgoing translation** | Translate ordinary chat and send it in order; this is off by default and commands always remain unchanged. |
+**Translates the text you see**
 
-## Quick start
+Chat, quest books, recipes, mod menus, scoreboards, Tab, titles, boss bars, item names and lore, books, signs and holograms
 
-1. Check the **Minecraft version, mod loader, and Java version** of the instance.
-2. Open [Releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) and pick the matching JAR from [Downloads and version selection](#downloads-and-version-selection) below.
-3. Remove every older `MCAutoTranslationTool-*` copy from that instance's `mods` folder (the wildcard covers all older releases, whatever their version number), then add exactly one JAR matching your Minecraft version and loader. Fabric also needs the matching Fabric API.
-4. Launch the game. Press `F8` to toggle automatic translation and `U` to open settings. You can also use the “Translation settings” button at the top-right of the title screen, or open the same screen from the mods list when Mod Menu is installed.
-5. On first use, choose **Offline** and **Translated only**. See the [installation and usage guide](USER_GUIDE.md) for the full walkthrough.
+</td>
+<td width="33%" align="center" valign="top">
 
-| Shortcut | Default key |
-| --- | :---: |
-| Turn automatic translation on or off | `F8` |
-| Open translation settings | `U` |
+![Computer screen](../readme/icon-screen.svg)
 
-> [!TIP]
-> Fabric, Forge, and NeoForge all open graphical settings with `U`, where you can edit blocked keywords, player-name translation, and more.
->
-> Fabric 1.0–1.13.2 has no key-binding API. If you build one of those early targets from source, set `settings-key` and `toggle-key` in the instance's `config/universal-translator.properties`, for example to `F7` and `J`.
+**Client only**
 
-## Downloads and version selection
+Servers install nothing and receive no extra mod packets
 
-Pick your loader first, then the JAR for your Minecraft version. This release packages **54 build artifacts** into **25 directly installable JARs**. These links are updated here whenever a new release is published.
+</td>
+<td width="33%" align="center" valign="top">
 
-The source tree also contains Ornithe and early Fabric targets that are not included in the current GitHub release; see the Fabric notes below.
+![Lantern](../readme/icon-lamp.svg)
 
-| Loader | How to choose | Coverage |
-| --- | --- | --- |
-| **Fabric** | One all-version JAR | 53 exact-version implementations |
-| **Forge** | Pick a family JAR by Minecraft version | 13 JARs, limited to the versions listed individually below |
-| **NeoForge** | Pick a verified-compatible family JAR by Minecraft version | 11 JARs covering 22 versions (1.20.x, 26.2, and 26.3 ship separately) |
+**Works offline**
 
-### Fabric: one JAR for every listed version
+Uses a local model by default. No API key, and translation happens on your computer
 
-This JAR embeds **53 exact-version implementations**: 1.13, 1.13.1, 1.13.2; 1.14–1.14.4, 1.15–1.15.2; 1.16–1.16.5; 1.17, 1.17.1, 1.18, 1.18.1, 1.18.2; 1.19–1.19.4; 1.20–1.20.6; 1.21–1.21.11; 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1. A game version outside that list has no implementation to select.
+</td>
+</tr>
+<tr>
+<td width="33%" align="center" valign="top">
 
-**[⬇️ Download the Fabric JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar)**
+![Stack of books](../readme/icon-books.svg)
+
+**Online services too**
+
+Baidu, Tencent Cloud, DeepL, DeepSeek, Gemini, Claude and more, plus OpenAI-compatible and custom HTTP JSON APIs
+
+</td>
+<td width="33%" align="center" valign="top">
+
+![Shield](../readme/icon-shield.svg)
+
+**Names and addresses stay put**
+
+Player names stay local by default; server addresses, links, numbers and formatting codes are never touched
+
+</td>
+<td width="33%" align="center" valign="top">
+
+![Chest](../readme/icon-chest.svg)
+
+**Remembers its work**
+
+Repeated text is translated once and cached on your computer, saving time and API costs
+
+</td>
+</tr>
+</table>
+
+Translation runs in the background. While it is unfinished, or if a service fails, the game keeps showing the original text and never freezes the screen.
+
+<details>
+<summary><b>More you can adjust</b></summary>
+
+<br>
+
+- **Blocked keywords:** any passage containing one stays as it is and never reaches a translation service.
+- **Per-surface switches:** enter names such as `chat`, `titles` or `sign` to turn off just that kind of text.
+- **Display:** show the translation alone or alongside the original, and choose its color.
+- **Outgoing translation:** translate your own chat before it is sent. Off by default; commands are never translated.
+- **Player-name translation:** off by default, available if you want it.
+
+</details>
+
+## Download
+
+![A shopkeeper behind the storehouse counter asks: which version?](../readme/download-en.webp)
+
+Find your Minecraft version, then your loader. **You only need one file.**
+
+| Minecraft | Java | ![Fabric](../readme/loader-fabric.svg)<br>Fabric | ![Forge](../readme/loader-forge.svg)<br>Forge | ![NeoForge](../readme/loader-neoforge.svg)<br>NeoForge |
+| :--- | :---: | :---: | :---: | :---: |
+| **26.4–26.4.1** | 25 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.4-26.4.1-forge.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.4-26.4.1-neoforge.jar) |
+| **26.3** | 25 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.3-forge.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.3-neoforge.jar) |
+| **26.2** | 25 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.2-forge.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.2-neoforge.jar) |
+| **26.1–26.1.2** | 25 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.1-26.1.2-forge.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.1-26.1.2-neoforge.jar) |
+| **1.21.9–1.21.11** | 21 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.9-1.21.11-forge.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.9-1.21.11-neoforge.jar) |
+| **1.21.6–1.21.8** | 21 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.6-1.21.8-forge.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.6-1.21.8-neoforge.jar) |
+| **1.21.3–1.21.5** | 21 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21-1.21.5-forge.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.2-1.21.5-neoforge.jar) |
+| **1.21.2** | 21 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | — | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.2-1.21.5-neoforge.jar) |
+| **1.21–1.21.1** | 21 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21-1.21.5-forge.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21-1.21.1-neoforge.jar) |
+| **1.20.6** | 21 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | — | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.6-neoforge.jar) |
+| **1.20.4** | 17 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | — | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.4-neoforge.jar) |
+| **1.20.1** | 17 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.1-forge.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.1-neoforge.jar) |
+| **1.19.2** | 17 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.19.2-forge.jar) | — |
+| **1.18.2** | 17 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.18.2-forge.jar) | — |
+| **1.16.5** | 8 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.16.5-forge.jar) | — |
+| Every other version in 1.13–1.20.5 | 8 / 17 / 21 | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-fabric-all.jar) | — | — |
+| **1.12.2** | 8 | — | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.12.2-forge.jar) | — |
+| **1.8.9** | 8 | — | [Download](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.8.9-forge.jar) | — |
+
+“—” means there is no file for that combination. Do not use a JAR made for another loader or version.
 
 > [!IMPORTANT]
-> **Fabric Loader 0.19.3 or newer is required.** The bundle's `fabric.mod.json` declares `fabricloader >= 0.19.3`. On an older Loader (for example Legacy Fabric 0.16.10 as commonly used on 1.13.2, or a launcher still pinned to 0.18.1 on 1.20.1 or 1.21.11), the whole mod fails to load with `requires fabric loader 0.19.3 or later`. Raise that instance's Loader to 0.19.3 or newer first.
+> **On Fabric, check two things first:**
 >
-> **The embedded members for Minecraft 26.4 and 26.4.1 require Fabric Loader 0.20.1 or newer**; the bundle-level 0.19.3 floor only covers the older members.
+> 1. You need Fabric Loader **0.19.3 or newer**, or **0.20.1 or newer** for Minecraft 26.4 and 26.4.1. The mod will not load on an older Loader.
+> 2. Install the **Fabric API** build for your game version as well.
+>
+> Forge and NeoForge need no other mods.
 
-Java follows the game: 8, 17, 21, or 25. Minecraft 1.14–1.14.2 ships only a bootstrap implementation because Yarn cannot remap those versions; the full settings UI starts at 1.14.3.
+> [!NOTE]
+> These links point to **v1.4.1-beta4 (pre-release)**. See [Releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) for other versions, the [release notes](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v1.4.1-beta4) for changes, and [SHA256SUMS.txt](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/SHA256SUMS.txt) for checksums.
 
-Fabric / Ornithe for 1.3.1–1.12.2 is not shipped in this release: the 26 versions in 1.3.1–1.8.8 and the 15 versions in 1.8.9–1.12.2 can be built from source, while 1.0.0–1.2.5, 1.6.2, 1.7.3, 1.7.5, and 1.7.7 have no target project at all. Do not use `fabric-all` on a game version that is not listed as included.
+<details>
+<summary><b>Why Fabric uses the same file for every version</b></summary>
 
-### Forge: choose by Minecraft version
+<br>
 
-Forge shares a JAR only between adjacent versions with verified compatibility; it has no Fabric-style nested implementation selection. A family JAR declares a comma-separated union of exact version restrictions in `mods.toml` (for example `[1.21,1.21],[1.21.1,1.21.1],[1.21.3,1.21.3]`) and lists only the versions that actually have an implementation: **1.21.2 is not in that union, so Forge refuses to load the JAR with a dependency error** instead of loading it without an implementation. Only the versions listed individually below are supported.
+This JAR contains **53 exact-version implementations**: 1.13, 1.13.1, 1.13.2; 1.14–1.14.4, 1.15–1.15.2; 1.16–1.16.5; 1.17, 1.17.1, 1.18, 1.18.1, 1.18.2; 1.19–1.19.4; 1.20–1.20.6; 1.21–1.21.11; 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1. A game version outside that list has no implementation to load. Fabric Loader picks the matching one at startup.
 
-| Minecraft | Java | Download |
-| --- | ---: | :---: |
-| 1.8.9 | 8 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.8.9-forge.jar) |
-| 1.12.2 | 8 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.12.2-forge.jar) |
-| 1.16.5 | 8 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.16.5-forge.jar) |
-| 1.18.2 | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.18.2-forge.jar) |
-| 1.19.2 | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.19.2-forge.jar) |
-| 1.20.1 | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.1-forge.jar) |
-| 1.21、1.21.1、1.21.3–1.21.5 | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21-1.21.5-forge.jar) |
-| 1.21.6–1.21.8 | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.6-1.21.8-forge.jar) |
-| 1.21.9–1.21.11 | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.9-1.21.11-forge.jar) |
-| 26.1–26.1.2 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.1-26.1.2-forge.jar) |
-| 26.2 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.2-forge.jar) |
-| 26.3 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.3-forge.jar) |
-| 26.4–26.4.1 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.4-26.4.1-forge.jar) |
+- 1.14–1.14.2 has only a bootstrap implementation without the full settings screen. Use 1.14.3 or newer if you can.
+- Fabric / Ornithe for 1.3.1–1.12.2 is not part of this release. You can build 41 of those versions from source; see the [building guide](BUILDING.md).
 
-### NeoForge: choose a family for verified-compatible versions
+</details>
 
-NeoForge / FML **cannot** nest several implementations that share the same `modId` and enable only the one matching the current game, the way Fabric Loader does: duplicate mod IDs fail to load, and Jar-in-Jar is for embedding libraries. Shipping one JAR per version is not the only option, however: when the compiled payload is byte-identical entry by entry after excluding `neoforge.mods.toml`, several versions can share one JAR whose metadata declares only the versions that actually have an implementation, as a comma-separated union of exact restrictions. The `neoforge` dependency range is the union of every member's original range, and `loaderVersion` takes the smallest lower bound. A Minecraft version outside that declaration, or one with an incompatible API, is rejected by the dependency check rather than allowed through.
+<details>
+<summary><b>Why Forge and NeoForge have so many files</b></summary>
 
-This release therefore packages 22 NeoForge versions into **11** installable JARs: 1.20.1, 1.20.4, 1.20.6, 26.2, and 26.3 stay separate, while the other versions form the families below only where their payloads match. Only the 22 versions in the table below are supported. 1.20.2 cannot resolve its coordinates, and 1.20.3 and 1.20.5 have no target; none of the three is available for download.
+<br>
 
-| Minecraft | NeoForge | Java | Download |
-| --- | --- | ---: | :---: |
-| 1.20.1 | 47.1.106–47.1.x | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.1-neoforge.jar) |
-| 1.20.4 | 20.4.251 | 17 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.4-neoforge.jar) |
-| 1.20.6 | 20.6.139 | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.20.6-neoforge.jar) |
-| 1.21–1.21.1 | family JAR (1.21＝21.0.167, 1.21.1＝21.1.248) | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21-1.21.1-neoforge.jar) |
-| 1.21.2–1.21.5 | family JAR (1.21.2＝21.2.1-beta, 1.21.3＝21.3.97, 1.21.4＝21.4.157, 1.21.5＝21.5.98) | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.2-1.21.5-neoforge.jar) |
-| 1.21.6–1.21.8 | family JAR (1.21.6＝21.6.20-beta, 1.21.7＝21.7.25-beta, 1.21.8＝21.8.54) | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.6-1.21.8-neoforge.jar) |
-| 1.21.9–1.21.11 | family JAR (1.21.9＝21.9.16-beta, 1.21.10＝21.10.64, 1.21.11＝21.11.45) | 21 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc1.21.9-1.21.11-neoforge.jar) |
-| 26.1–26.1.2 | family JAR (26.1＝26.1.0.19-beta, 26.1.1＝26.1.1.15-beta, 26.1.2＝26.1.2.95) | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.1-26.1.2-neoforge.jar) |
-| 26.2 | 26.2.0.59 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.2-neoforge.jar) |
-| 26.3 | 26.3.0.115 | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.3-neoforge.jar) |
-| 26.4–26.4.1 | family JAR (26.4＝26.4.0.2-beta, 26.4.1＝26.4.1.5-beta) | 25 | [⬇️ Download JAR](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/download/v1.4.1-beta4/MCAutoTranslationTool-1.4.1-beta4-mc26.4-26.4.1-neoforge.jar) |
+Unlike Fabric, these loaders cannot hold several implementations in one JAR and pick the right one. Adjacent versions share a file only when their compiled contents are identical. Each file declares only the versions it really supports, and the loader rejects any other version at startup.
 
-> [!WARNING]
-> **Do not mix loaders or use a JAR outside the range shown in its filename.** Adjacent Minecraft releases may change rendering APIs and Mixin targets. Release metadata includes only versions that completed validation.
+- **Forge** has 13 files. There is none for 1.21.2.
+- **NeoForge** has 11 files covering 22 versions. There is none for 1.20.2, 1.20.3 or 1.20.5.
 
-[View this release](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v1.4.1-beta4) · [View all releases](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases) · [View actual validation coverage](COMPATIBILITY.md)
+This release packages **54 build artifacts** into **25 directly installable JARs**. The [installation and usage guide](USER_GUIDE.md) lists the loader version for each file.
 
-## Translation methods and privacy
+</details>
 
-| Method | API key required | Text leaves the computer | Best for |
+## Install
+
+<table>
+<tr>
+<td width="33%" align="center" valign="top">
+
+![A chest holding a block marked with the character 文](../readme/step-1.webp)
+
+**1. Put it in your `mods` folder**
+
+Delete every older `MCAutoTranslationTool-*` first. No unzipping, no renaming
+
+</td>
+<td width="33%" align="center" valign="top">
+
+![A large key marked U](../readme/step-2.webp)
+
+**2. Press <kbd>U</kbd> in game**
+
+Pick your language, then save and apply. After that, <kbd>F8</kbd> turns translation on and off
+
+</td>
+<td width="33%" align="center" valign="top">
+
+![A glowing progress grid, almost full](../readme/step-3.webp)
+
+**3. Let the model download**
+
+The first run downloads about 502 MB in the background. Keep playing; you will see the original text until it is ready
+
+</td>
+</tr>
+</table>
+
+| Key | Action |
+| :---: | --- |
+| <kbd>F8</kbd> | Turn translation on or off |
+| <kbd>U</kbd> | Open translation settings |
+
+You can change both keys in the game's key-binding settings (on Fabric 1.13–1.13.2, edit `settings-key` and `toggle-key` in `config/universal-translator.properties`). The “Translation settings” button at the top right of the title screen opens the same page, and so does the mods list if you have Mod Menu.
+
+## Privacy
+
+![A welcome message is split up: the player name and server address stay as they are, only the remaining words are translated, and the pieces are joined again](../readme/privacy-en.webp)
+
+Text is split on your computer first. Player names and server addresses stay where they are, and only the remaining words are translated. Whether those words leave your computer depends on the method you choose:
+
+| Method | Text leaves your computer | API key | Notes |
 | --- | :---: | :---: | --- |
-| Offline Lite / Quality | No | No | Recommended; downloads the platform engine and selected model on first use |
-| Local LibreTranslate | Depends on service | No | Users already running LibreTranslate locally |
-| Remote LibreTranslate | Depends on service | Yes | A trusted HTTPS translation service |
-| Local OpenAI-compatible API | Depends on service | No | A compatible service you run yourself, such as llama.cpp or Ollama |
-| Online OpenAI-compatible API | Usually | Yes | A user-selected HTTPS LLM service |
-| Dedicated MT / LLM APIs | Usually | Yes | Baidu, Tencent Cloud, Alibaba Cloud, Youdao, Volcengine, iFlytek, Huawei Cloud, DeepSeek, Qwen, Zhipu, and others |
-| Custom HTTP JSON API | Depends on service | Depends on endpoint | User-defined safe request templates, authentication headers, and nested response paths |
-| Tencent-compatible interface | Yes | Yes | Legacy configuration compatibility only |
+| **Offline model: Lite** | No | No | The default; the model is about 491 MB |
+| **Offline model: Quality** | No | No | Better results; about 1.1 GB, with 4 GB of free memory recommended |
+| **A service you run yourself** | No | Depends on the service | LibreTranslate, llama.cpp, Ollama and others on your own computer |
+| **Online machine translation** | Yes | Usually | Baidu, Tencent Cloud, Alibaba Cloud, Youdao, Volcengine, iFlytek, Huawei Cloud, DeepL and others |
+| **Online language models** | Yes | Usually | DeepSeek, Qwen, Volcengine Ark, Zhipu, Gemini, Claude, Azure OpenAI and others |
+| **Custom HTTP JSON** | Depends on the address | Depends on the service | You define the request body, headers and response path |
 
-- Offline mode runs only on a loopback address; server, mod, and modpack text is not sent to the project.
-- With a remote API, visible text allowed for translation is sent to the user-configured service. The project does not hold API keys.
-- API keys are stored only in the current game instance's configuration file. Remote endpoints must use HTTPS.
-- Chat content, other interfaces, and player-initiated outgoing translation can be disabled separately. Outgoing translation is off by default.
-- Cache keys use SHA-256; original text is not written to the cache file in plaintext.
-- Blocked keywords keep matching text on the local computer; it is never sent to a translation service.
+- The project never receives your game text and does not hold your keys. API keys are stored only in the current game instance's configuration file.
+- Remote services must use HTTPS.
+- Cache files use SHA-256 keys and never contain the original text.
 
-Tencent Cloud credentials and other advanced options can still be set in the instance's `config/universal-translator.properties`. See [online API configuration](ONLINE_APIS.md) for built-in services and custom requests, and the [installation and usage guide](USER_GUIDE.md) for other settings, model downloads, and troubleshooting.
+See [online API configuration](ONLINE_APIS.md) to set up a service.
 
-## Current validation status
+## Troubleshooting
 
-This release contains 54 build targets packaged as **25 directly installable JARs**: the all-version Fabric JAR embeds **53 exact-version implementations**, Forge ships the 13 family and standalone JARs listed above, and NeoForge groups the 22 versions with entry-identical payloads into 11 JARs. `v1.4.1-beta4` has been published as a pre-release; the [Release](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/releases/tag/v1.4.1-beta4) provides 26 assets.
+<details>
+<summary><b>Nothing is being translated</b></summary>
 
-Build, release validation, client launch, and in-game manual regression are recorded separately; **“it builds” does not mean “in-game manual regression is complete.”** NeoForge 1.20.1 currently has a recorded client launch and mod initialization; see the [compatibility matrix](COMPATIBILITY.md) for the validation level and progress of every version.
+<br>
+
+Press <kbd>F8</kbd> to make sure translation is on, then press <kbd>U</kbd> and open “Translation diagnostics” to see whether the model has finished downloading. An interrupted download resumes next time. A sentence you see for the first time appears in the original language until its translation is ready.
+
+</details>
+
+<details>
+<summary><b>The game will not start after an update</b></summary>
+
+<br>
+
+The usual cause is having both the old and new files in `mods`. Delete every `MCAutoTranslationTool-*` file and put back the one JAR that matches your game version and loader. On Fabric, check the Loader version too.
+
+</details>
+
+<details>
+<summary><b>Some text stays untranslated</b></summary>
+
+<br>
+
+Text drawn as an image, and mod screens that bypass the game's own font renderer, cannot be captured at the moment. If you find a screen we missed, tell us in the QQ group `1054795488` with your Minecraft version, loader version and where the screen is. Check that any log you share contains no API keys or private chat.
+
+</details>
+
+<details>
+<summary><b>Has my version been tested in game?</b></summary>
+
+<br>
+
+Every file passed the automated build and release checks, but **a successful build is not the same as a full in-game test**. The [compatibility matrix](COMPATIBILITY.md) records how far each version has been tested.
+
+</details>
 
 ## Documentation
 
 | What you need | Start here |
 | --- | --- |
-| Installation, first-run setup, offline models, and troubleshooting | [Installation and usage guide](USER_GUIDE.md) |
-| Actual validation level for each Minecraft and loader target | [Compatibility matrix](COMPATIBILITY.md) |
-| Development environment, Gradle tasks, and release JAR validation | [Building guide](BUILDING.md) |
-| Built-in services, custom HTTP JSON, timeouts, retries, and security limits | [Online API configuration](ONLINE_APIS.md) |
-| Shared core, platform adapters, translation flow, and caching | [Architecture](ARCHITECTURE.md) |
-| Connecting a local translation service you run yourself | [Third-party offline services](THIRD_PARTY_OFFLINE.md) |
-| Stable and test release changes | [Changelog](../../CHANGELOG.md) |
-| Simplified Chinese, Traditional Chinese, and English documentation | [Multilingual documentation index](../README.md) |
+| Installation, settings, offline models and troubleshooting | [Installation and usage guide](USER_GUIDE.md) |
+| Connecting an online translation service | [Online API configuration](ONLINE_APIS.md) |
+| Test progress for a specific version | [Compatibility matrix](COMPATIBILITY.md) |
+| Sources and licenses of the offline engine and models | [Third-party offline components](THIRD_PARTY_OFFLINE.md) |
+| How it works inside | [Architecture](ARCHITECTURE.md) |
+| Building from source | [Building guide](BUILDING.md) |
+| Changes in each version | [Changelog](../../CHANGELOG.md) |
+| Reporting a security problem | [Security policy](../../SECURITY.md) |
+| Documentation in another language | [Multilingual documentation index](../README.md) |
 
-## Community, authorship, and license
+## Credits and license
 
-- **QQ community group:** `1054795488`
-- **Afdian:** [Support “我小张7272635”](https://afdian.com/a/XiaoZhangGG)
-- **Original author:** [Bilibili “我小张7272635”](https://space.bilibili.com/3546631091783712)
-- **Current maintainer:** [Bilibili profile](https://space.bilibili.com/3546554256328745)
-- **License:** [MIT License](../../LICENSE)
+- **Original author**: [我小张7272635](https://space.bilibili.com/3546631091783712) (Bilibili)
+- **Current maintainer**: [瓜瓜 (Guagua)](https://space.bilibili.com/3546554256328745) (Bilibili)
+- **QQ group**: `1054795488`
+- **Support the original author**: [Afdian](https://afdian.com/a/XiaoZhangGG), entirely optional
 
-> Sponsorship is entirely optional. The project will remain public-benefit, open source, and free to download. When redistributing, republishing, or adapting it, please retain the original author attribution and the MIT License copyright notice.
+小张 (Xiao Zhang) has transferred the mod's permissions to 瓜瓜 (Guagua) and no longer handles day-to-day maintenance.
+
+The project is open source under the [MIT License](../../LICENSE) and will stay free. When redistributing, republishing or adapting it, please keep the original author attribution and the license notice.
+
+<sub>Not affiliated with Mojang Studios or Microsoft. Minecraft is a trademark of Mojang Studios. The Fabric, Forge and NeoForge logos belong to their projects.</sub>
