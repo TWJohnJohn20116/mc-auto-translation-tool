@@ -1485,7 +1485,7 @@ public final class CoreSelfTest {
         assertEquals(20, hud.hudIndicatorOffsetY());
         hud.dragHudTo(10000.0D, 10000.0D, 0.2D, 4, 4,
                 HudPreviewGeometry.SCREEN_WIDTH, HudPreviewGeometry.SCREEN_HEIGHT);
-        assertEquals(310, hud.hudIndicatorOffsetX());
+        assertEquals(HudIndicatorSettings.MAX_OFFSET, hud.hudIndicatorOffsetX());
         assertEquals(230, hud.hudIndicatorOffsetY());
         hud.dragHudTo(-10000.0D, -10000.0D, 0.2D, 4, 4,
                 HudPreviewGeometry.SCREEN_WIDTH, HudPreviewGeometry.SCREEN_HEIGHT);
