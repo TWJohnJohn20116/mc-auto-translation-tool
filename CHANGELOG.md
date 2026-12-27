@@ -1,8 +1,33 @@
 # 更新记录
 
-## 待發布
+## 1.4.1 - 2026-12-27
 
-- **33 個版本的發布說明全面改寫並補齊三語**：每版最上方有和 README 相同的語言按鈕，點了會打開該語言的獨立文件（`docs/releases/{zh-cn,zh-tw,en}/`）；CI 會檢查三語是否對齊、文件是否過期，寫法見 `docs/agent/CHANGELOG.md`；每版加上港口橫幅（正式版亮燈、測試版未亮燈）、一句重點與白話更新內容，下載改為依載入器分組的一張表，原本的技術紀錄收進摺疊區；來源放在 `docs/releases/source/`，由 `scripts/ci/release_notes.py` 組合，發布流程改用同一支腳本
+**1.4.1 正式版整合 v1.4 回歸修復、Minecraft 26.3／26.4／26.4.1 支援與新的發布管線**：維持 54 個建置目標與 25 顆可直接安裝 JAR（Fabric 1、Forge 13、NeoForge 11），`fabric-all` 內含 53 個精確實作；設定鍵與介面不變，取代有已知問題的 v1.4。建置、合併與檔案校驗由本次 release CI 執行；遊戲內人工回歸仍依相容性矩陣逐項記錄，未實測者維持待驗證。
+
+### 修復：v1.4 回歸與翻譯正確性
+
+- **設定無法保存**：`toProperties` 先 `writeTo` 再保留提示詞，40 個 `setProperty` 漏掉品質模式、自訂提示詞與除錯開關；改由 `ownedPromptKeys` 統一寫入。
+- **中斷請求後批次執行緒不退場**：`serveBatch` 捕獲 `InterruptedException` 後未移除 `pendingBatch`，後續 `sleep` 立即失敗；改為移除待處理批次並退出。
+- **毒鍵與截斷譯文**：快取只在 `requireDisplaySafe` 通過後寫入，失敗時清掉 `__UT_0__`；串流只認真正的完成訊號（OpenAI `[DONE]`／`finish_reason`、Gemini `message_stop`／`finishReason`），收不到就退回非串流且不落快取。
+- **快取併發、格式與服務隔離**：讀取失敗標記 `loadFailed`，以路徑級靜態鎖與 UUID 暫存檔序列化寫入；快取格式升到 v7，新增 `VALIDATION_RULES_VERSION` 與 `ProviderCacheKey`，切換服務或端點不再共用舊譯文。從 v1.4 升級後第一次啟動快取全 miss，屬一次性行為。
+- **外觀未知值 fallback**：`TranslationTextColor`／`TranslationDisplayMode` 的 `fromConfig` 對未知值退回預設，不再使翻譯全停或設定頁無法開啟。
+- **翻譯正確性與網路**：gzip 先判斷 magic bytes 再解壓；CJK 短譯文改依實際顯示寬度與字元類別判定；zh-TW 簡繁轉換在生產路徑生效；阻塞讀取加上總時限並清理孤兒 `.part` 檔。
+
+### 平台、介面與支援範圍
+
+- **Minecraft 26.3**：新增 Forge 66.1.0 與 NeoForge 26.3.0.115 目標，並帶入 26.3 的按鍵常數轉接層；Fabric 自 1.3.11 起已支援。
+- **Minecraft 26.4／26.4.1**：Fabric、Forge、NeoForge 皆提供目標；26.4 使用 Forge 67.0.0、NeoForge 26.4.0.2-beta，26.4.1 使用 Forge 68.0.2、NeoForge 26.4.1.5-beta，三者皆以 Java 25 編譯。Fabric 26.4／26.4.1 需要 Loader 0.20.1 以上，26.4.1 的 Fabric API 為 `0.170.1+26.4.1`。
+- **介面與相容性**：20 顆 NeoForge JAR 補齊語言檔；10 份 LLM 設定畫面在縮放後保留 API 金鑰，模型清單分頁不再空白，窄視窗隱私提示不再被儲存列遮住；服務名稱改走三語語言鍵。Fabric 1.0–1.13.2 補上可設定的快捷鍵（未隨本次發布）；1.18.2 開啟設定頁不再暫停單人世界。
+- **已知限制**：Minecraft 1.19–1.19.2 的未簽名聊天確認流程仍不支援；沒有 NeoForge 1.20.2、1.20.3、1.20.5 的下載。
+
+### 發布清單與資產交接
+
+- **發布階段合併相容家族**：新增 NeoForge 族群合併並補上 Forge 26.4–26.4.1；只在排除載入器 metadata 後 payload 逐 entry 相同、其餘 metadata 逐字一致時才合併。NeoForge 由 22 顆減為 11 顆、Forge 由 14 顆減為 13 顆，加上 Fabric 通用版共 25 顆可安裝 JAR（加 `SHA256SUMS.txt` 共 26 個 Release 資產），54 個建置目標與支援版本不變。
+- **交接與驗證**：`prepare-release.yml` 建置完整 54 個目標、產生完整 JAR 的 `SHA256SUMS.txt` 並執行 `verify_release_jars.py`，上傳保留 30 天的 `prepared-release-1.4.1` artifact；PR 只提交 `downloads/1.4.1/release-assets.txt`。`publish-release.yml` 下載同一 artifact、兩次比對清單、驗證原始與可安裝 JAR 後才上架；同一版本的正式 Release 走 assets、已存在 Release 的 push 只更新說明。
+
+### 文件、網站與內部整理
+
+- **34 個版本的發布說明全面改寫並補齊三語**：每版最上方有和 README 相同的語言按鈕，點了會打開該語言的獨立文件（`docs/releases/{zh-cn,zh-tw,en}/`）；CI 會檢查三語是否對齊、文件是否過期，寫法見 `docs/agent/CHANGELOG.md`；每版加上港口橫幅（正式版亮燈、測試版未亮燈）、一句重點與白話更新內容，下載改為依載入器分組的一張表，原本的技術紀錄收進摺疊區；來源放在 `docs/releases/source/`，由 `scripts/ci/release_notes.py` 組合，發布流程改用同一支腳本
 - **四份 README 全面重寫**：主視覺改為與官網相同的方塊港口動畫，示範按 F8 前後的遊戲文字；三張下載表合併成一張「Minecraft 版本 × 載入器」對照表，每個組合只給一個檔案；安裝改為三步圖解，隱私說明改為訊息拆分圖，並補上常見問題。版本清單與數量宣告維持原有的 CI 同步規則，圖片放在 `docs/readme/`，圖中不含版本號，發版時不必重做。
 - **發布二進位產物移出版控（#229）**：`downloads/` 不再追蹤 JAR 與 600 KiB 分片，只保留目前版本的 `release-assets.txt` 清單；`.gitignore` 擋下 `downloads/**/*.jar`、`downloads/**/*.jar.part-*` 與 `*.jar.part-*`，並從 HEAD 移除 97 個已入庫的二進位檔（歷史仍保留，瘦身評估見 `docs/agent/RELEASE.md`）。`prepare-release.yml` 改在 `build/prepared-release/<version>` 組裝、產生完整 JAR 的 `SHA256SUMS.txt` 並用 `verify_release_jars.py` 驗證，上傳保留 30 天的 `prepared-release-<version>` Actions artifact，PR 只提交清單；非 `main` 分支只驗證不開 PR。`publish-release.yml` 從最新未過期的 artifact 取回原始 JAR，兩次比對版控清單（artifact 內與實際縮減後），驗證後才把 25 顆可安裝 JAR 與 checksum 上傳 GitHub Releases；push 遇到已存在的 Release 只更新說明，`workflow_dispatch` 才重建，新增 `dry_run` 供分支乾跑。`build.yml` 的 `release-assets` job 改為在 runner 還原 artifact 後執行原有 Gradle 驗證；下載連結、發布目標與可安裝檔名不變。
 - **官網改為遊戲現場**：首頁重做成一座夜晚的方塊港口，按 F8 時燈逐盞亮起、旁邊的遊戲文字跟著換成中文，雲、水面與帆船會緩慢移動；緊接著是版本查找器，選 Minecraft 版本與載入器就只給一個檔案，並列出需要的 Java、Fabric Loader 與 Fabric API，沒有檔案時建議可用的載入器。安裝、隱私與全部檔案清單各留一段，其餘段落移除，頁尾不再放原作者連結（LICENSE 與 README 的署名不變）。新增簡中、繁中、英文三語，依瀏覽器語言自動選擇並記住使用者的選擇；`1.4.1-beta4` 的說法改為「測試版」，與 GitHub Release 的 prerelease 一致。社群預覽圖與分頁圖示同步更新。網站測試新增逐版本比對（查找器清單對 `settings.gradle` 與 `TARGETS_JSON`）、三語文案一致、語言判斷與互動元素齊全等檢查，並補回 `sectionKicker` 版本標示，修正 `main` 的版本一致性檢查失敗。

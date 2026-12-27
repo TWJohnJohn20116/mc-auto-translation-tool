@@ -2,10 +2,11 @@
 // 標題與按鈕用的像素字型只收錄這裡出現過的字；新增用字時會先退回系統字型。
 export const LANGS = ["zh-CN", "zh-TW", "en"];
 export const DEFAULT_LANG = "zh-CN";
+const channel = (rel, preview, stable) => (rel.includes("-") ? preview : stable);
 
 export const COPY = {
   "zh-CN": {
-    title: (rel) => `MC 自动翻译工具｜${rel} 测试版`,
+    title: (rel) => `MC 自动翻译工具｜${rel} ${channel(rel, "测试版", "正式版")}`,
     skip: "跳到下载",
     brand: "MC 自动翻译工具",
     navDl: "下载",
@@ -23,7 +24,7 @@ export const COPY = {
     vLab: "Minecraft 版本",
     lLab: "模组加载器",
     dl: "下载这一个文件",
-    beta: (rel) => `${rel} 测试版，免费开源`,
+    beta: (rel) => `${rel} ${channel(rel, "测试版", "正式版")}，免费开源`,
     java: (v) => `Java ${v}`,
     api: (v) => `另装 ${v} 的 Fabric API`,
     ldr: (v) => `Fabric Loader ${v} 或更新`,
@@ -59,7 +60,7 @@ export const COPY = {
     undone: "已换回原文",
   },
   "zh-TW": {
-    title: (rel) => `MC 自動翻譯工具｜${rel} 測試版`,
+    title: (rel) => `MC 自動翻譯工具｜${rel} ${channel(rel, "測試版", "正式版")}`,
     skip: "跳到下載",
     brand: "MC 自動翻譯工具",
     navDl: "下載",
@@ -77,7 +78,7 @@ export const COPY = {
     vLab: "Minecraft 版本",
     lLab: "模組載入器",
     dl: "下載這一個檔案",
-    beta: (rel) => `${rel} 測試版，免費開源`,
+    beta: (rel) => `${rel} ${channel(rel, "測試版", "正式版")}，免費開源`,
     java: (v) => `Java ${v}`,
     api: (v) => `另裝 ${v} 的 Fabric API`,
     ldr: (v) => `Fabric Loader ${v} 或更新`,
@@ -113,7 +114,7 @@ export const COPY = {
     undone: "已換回原文",
   },
   en: {
-    title: (rel) => `MC Auto Translation Tool | ${rel} beta`,
+    title: (rel) => `MC Auto Translation Tool | ${rel} ${channel(rel, "beta", "stable release")}`,
     skip: "Skip to download",
     brand: "MC Auto Translation Tool",
     navDl: "Download",
@@ -131,7 +132,7 @@ export const COPY = {
     vLab: "Minecraft version",
     lLab: "Mod loader",
     dl: "Download this file",
-    beta: (rel) => `${rel} beta, free and open source`,
+    beta: (rel) => `${rel} ${channel(rel, "beta", "stable release")}, free and open source`,
     java: (v) => `Java ${v}`,
     api: (v) => `Also needs Fabric API for ${v}`,
     ldr: (v) => `Fabric Loader ${v} or newer`,

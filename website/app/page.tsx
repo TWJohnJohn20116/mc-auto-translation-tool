@@ -9,16 +9,16 @@ import { SiteRuntime } from "./site-runtime";
 // Single source of truth for the released version. Every mention on the page
 // (title, description, buttons) derives from it, so a bump cannot leave one of
 // them behind; the CI version check reads this exact declaration.
-const releaseVersion = "1.4.1-beta4";
+const releaseVersion = "1.4.1";
 
 // 權威是 settings.gradle 宣告的 Fabric 版本專案數；測試會拿它與這個常數、
 // 下方 fabric-all 的版本清單，以及四份 README 的同一句互比。
 const fabricImplementations = 53;
 
 export const metadata: Metadata = {
-  title: `MC 自动翻译工具｜${releaseVersion} 测试版`,
+  title: `MC 自动翻译工具｜${releaseVersion} 正式版`,
   description:
-    `MC 自动翻译工具 ${releaseVersion} 测试版，共 25 个可直接安装的 JAR，按 Fabric／Forge／NeoForge 分组；Fabric 单一 JAR 内含 ${fabricImplementations} 个精确版本实现（1.13–1.13.2、1.14–1.15.2、1.16–1.16.5、1.17–1.18.2、1.19–1.19.4、1.20–1.20.6、1.21–1.21.11、26.1–26.4.1），要求 Fabric Loader 0.19.3 或更新；Forge 覆盖 1.8.9、1.12.2、1.16.5、1.18.2、1.19.2、1.20.1、1.21／1.21.1／1.21.3–1.21.5、1.21.6–1.21.8、1.21.9–1.21.11、26.1–26.1.2、26.2、26.3、26.4–26.4.1；NeoForge 共 11 颗兼容族群 JAR，覆盖 22 个版本（1.20.1、1.20.4、1.20.6、26.2、26.3 各自独立，其余版本在 payload 逐 entry 相同时合并为 1.21–1.21.1、1.21.2–1.21.5、1.21.6–1.21.8、1.21.9–1.21.11、26.1–26.1.2、26.4–26.4.1），没有 1.20.2、1.20.3 与 1.20.5。1.3.1–1.12.2 的 Fabric／Ornithe 目标未随本版发布：1.3.1–1.8.8 共 26 个版本、1.8.9–1.12.2 共 15 个版本可自源码构建。`,
+    `MC 自动翻译工具 ${releaseVersion} 正式版，共 25 个可直接安装的 JAR，按 Fabric／Forge／NeoForge 分组；Fabric 单一 JAR 内含 ${fabricImplementations} 个精确版本实现（1.13–1.13.2、1.14–1.15.2、1.16–1.16.5、1.17–1.18.2、1.19–1.19.4、1.20–1.20.6、1.21–1.21.11、26.1–26.4.1），要求 Fabric Loader 0.19.3 或更新；Forge 覆盖 1.8.9、1.12.2、1.16.5、1.18.2、1.19.2、1.20.1、1.21／1.21.1／1.21.3–1.21.5、1.21.6–1.21.8、1.21.9–1.21.11、26.1–26.1.2、26.2、26.3、26.4–26.4.1；NeoForge 共 11 颗兼容族群 JAR，覆盖 22 个版本（1.20.1、1.20.4、1.20.6、26.2、26.3 各自独立，其余版本在 payload 逐 entry 相同时合并为 1.21–1.21.1、1.21.2–1.21.5、1.21.6–1.21.8、1.21.9–1.21.11、26.1–26.1.2、26.4–26.4.1），没有 1.20.2、1.20.3 与 1.20.5。1.3.1–1.12.2 的 Fabric／Ornithe 目标未随本版发布：1.3.1–1.8.8 共 26 个版本、1.8.9–1.12.2 共 15 个版本可自源码构建。`,
 };
 
 const repository = "https://github.com/TWJohnJohn20116/mc-auto-translation-tool";
