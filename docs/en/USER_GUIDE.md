@@ -5,7 +5,7 @@
 ## Choose the correct file
 
 Each Minecraft version requires its matching JAR. Do not mix them. The table below is the complete
-set of 25 directly installable 1.4.1 JARs: one row per file or shared family JAR.
+set of 25 directly installable 1.4.1.1 JARs: one row per file or shared family JAR.
 
 | Minecraft | Mod loader | Java | Also required |
 | --- | --- | --- | --- |
@@ -426,7 +426,7 @@ chat verification may impose their own restrictions, which is why the feature is
 
 ## Current version
 
-This guide covers the `1.4.1` release. Fifty-four release build targets are packaged into 25
+This guide covers the `1.4.1.1` release. Fifty-four release build targets are packaged into 25
 installable JARs. Every target must pass clean builds, shared-core tests, and release-structure checks;
 the Fabric bundles also run real Loader selection checks, while Forge and NeoForge family JARs verify
 that member payloads are identical entry by entry and that metadata declares only member versions. Minecraft 26.4 for Fabric, Forge 67.0.0, and
