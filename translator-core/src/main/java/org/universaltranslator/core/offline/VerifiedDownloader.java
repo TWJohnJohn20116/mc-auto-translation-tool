@@ -13,6 +13,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
+import java.util.concurrent.TimeUnit;
 import org.universaltranslator.core.UserAgent;
 import org.universaltranslator.core.net.CryptoSupport;
 
@@ -22,7 +23,7 @@ public final class VerifiedDownloader {
     /** Smallest progress step reported to the caller; the final byte is always reported. */
     private static final long PROGRESS_STEP_BYTES = 1024L * 1024L;
     /** Window in which a mirror has to deliver {@link #MINIMUM_WINDOW_BYTES}, or it is stalled. */
-    private static final long MINIMUM_THROUGHPUT_WINDOW_NANOS = 60L * 1000L * 1000L;
+    private static final long MINIMUM_THROUGHPUT_WINDOW_NANOS = TimeUnit.SECONDS.toNanos(60L);
     /**
      * Fewest bytes one window above must deliver.
      *
@@ -288,11 +289,11 @@ public final class VerifiedDownloader {
                 // A read timeout bounds one read, never the transfer: a mirror sending a few
                 // kilobytes just inside it keeps this thread forever. The bytes one window
                 // actually delivered is the bound that ends a trickle.
+                if (stalled(now - windowStartedNanos, windowBytes)) {
+                    throw new IOException("Download stalled at " + total + "/" + expectedSize
+                            + " bytes; it will resume automatically next time");
+                }
                 if (now - windowStartedNanos > MINIMUM_THROUGHPUT_WINDOW_NANOS) {
-                    if (windowBytes < MINIMUM_WINDOW_BYTES) {
-                        throw new IOException("Download stalled at " + total + "/" + expectedSize
-                                + " bytes; it will resume automatically next time");
-                    }
                     windowStartedNanos = now;
                     windowBytes = 0L;
                 }
@@ -338,6 +339,11 @@ public final class VerifiedDownloader {
         ModelVerificationCache.forget(partial);
         ModelVerificationCache.remember(destination, expectedSha256);
         return destination;
+    }
+
+    /** Whether a window of that length delivered too little. Visible for the dependency-free tests. */
+    public static boolean stalled(long windowNanos, long windowBytes) {
+        return windowNanos > MINIMUM_THROUGHPUT_WINDOW_NANOS && windowBytes < MINIMUM_WINDOW_BYTES;
     }
 
     /**

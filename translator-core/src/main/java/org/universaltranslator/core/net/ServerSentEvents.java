@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Reads a {@code text/event-stream} response and hands every {@code data:} payload to a callback.
@@ -59,7 +60,7 @@ public final class ServerSentEvents {
      * stayed failed for its whole length. The floor is the transport's own minimum window, so the two
      * layers still agree on one setting.
      */
-    private static final long MINIMUM_STALL_WINDOW_NANOS = 60 * 1000L * 1000L;
+    private static final long MINIMUM_STALL_WINDOW_NANOS = TimeUnit.SECONDS.toNanos(60L);
     private static final int READ_BUFFER_BYTES = 4096;
 
     /** Receives every {@code data:} payload until it asks to stop. */
