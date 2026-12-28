@@ -56,7 +56,7 @@ class ReleaseBannerTest(unittest.TestCase):
             self.assertEqual(3, len(release_banner.check("2.1", "2027-01-09", root)))
 
     def test_text_that_cannot_be_drawn_is_rejected(self):
-        for version in ("1.4測", "1.4.1-" + "beta" * 20):
+        for version in ("1.4龘", "1.4.1-" + "beta" * 20):
             with self.subTest(version), self.assertRaises(SystemExit):
                 release_banner.render(version, "2026-12-28", "en")
 
