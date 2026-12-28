@@ -3,6 +3,7 @@ package org.universaltranslator.core;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -236,6 +237,8 @@ public final class TranslationOutputValidator {
      * and the next attempt came thirty seconds later. A blank line or a note marker ends the
      * translation. An answer that opens with a label ("Here is the translation:") is returned as it
      * came, so the check for several lines still rejects it: which part is the translation is a guess.
+     * So is one that goes on with prompt wording, including the phrases too short for the detector
+     * below, which only ever arrived as a line of their own.
      */
     private static String unwrapLines(String source, String output) {
         if (output.indexOf('\n') < 0 && output.indexOf('\r') < 0) {
@@ -251,6 +254,8 @@ public final class TranslationOutputValidator {
                 if (endsWithColon(text) && !endsWithColon(source.trim())) {
                     return output;
                 }
+            } else if (containsHistoricalInstruction(text)) {
+                return output;
             } else if (joined.charAt(joined.length() - 1) < FIRST_WIDE_CHARACTER
                     || text.charAt(0) < FIRST_WIDE_CHARACTER) {
                 // Chinese and Japanese run on without a space; everything else needs one.
@@ -259,6 +264,16 @@ public final class TranslationOutputValidator {
             joined.append(text);
         }
         return joined.toString();
+    }
+
+    private static boolean containsHistoricalInstruction(String line) {
+        String folded = line.toLowerCase(Locale.ROOT);
+        for (String fragment : HISTORICAL_INSTRUCTION_FRAGMENTS) {
+            if (folded.contains(fragment.toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean endsWithColon(String text) {
