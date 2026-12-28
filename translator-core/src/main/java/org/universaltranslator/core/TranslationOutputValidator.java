@@ -155,6 +155,13 @@ public final class TranslationOutputValidator {
     private static final int MAXIMUM_OUTPUT_GROWTH = 6;
     /** Smallest ceiling {@link #maximumOutputLength(String)} allows, for very short sources. */
     private static final int MINIMUM_OUTPUT_CEILING = 96;
+    private static final Pattern LINE_BREAK = Pattern.compile("\\r\\n|\\r|\\n");
+    /** How a remark under a translation starts: "Note:", "(Note:", "註：" and the like. */
+    private static final Pattern NOTE = Pattern.compile(
+            "^[(\\uFF08\\[*]*(?:note|explanation|\u8A3B|\u6CE8|\u5099\u8A3B|\u5907\u6CE8|\u8AAA\u660E|\u8BF4\u660E|\u89E3\u91CB|\u89E3\u91CA)\\**\\s*[:\\uFF1A]",
+            Pattern.CASE_INSENSITIVE);
+    /** The CJK blocks, their punctuation and the full-width forms all start at or after this one. */
+    private static final char FIRST_WIDE_CHARACTER = '\u2E80';
     /** Slack added past the growth allowance, so a short source keeps room for a whole sentence. */
     private static final int OUTPUT_CEILING_SLACK = 48;
 
@@ -175,7 +182,10 @@ public final class TranslationOutputValidator {
         if (source == null || translated == null || translated.trim().isEmpty()) {
             throw new IllegalArgumentException("Translation output is empty");
         }
-        String output = unwrapQuotes(source, translated.trim());
+        String answer = translated.trim();
+        // Lines first: a note under a quoted translation hides its closing quote.
+        String output = unwrapQuotes(source,
+                source.contains("\n") ? answer : unwrapLines(source, answer));
         if (output.isEmpty()) {
             throw new IllegalArgumentException("Translation output is empty");
         }
@@ -205,7 +215,7 @@ public final class TranslationOutputValidator {
         // good and retried every thirty seconds.
         int sourceLines = lineCount(source.trim());
         if (sourceLines > 1 && lineCount(output) < sourceLines) {
-            throw new IllegalArgumentException("Translation output dropped a line");
+            throw new DroppedLineException("Translation output dropped a line");
         }
         // A whole answer that is one of the ambiguous sentences is a translation, not an echo; a longer
         // answer that carries one is still rejected here.
@@ -216,6 +226,43 @@ public final class TranslationOutputValidator {
             throw new IllegalArgumentException("Translation output changed or reordered protected tokens");
         }
         return output;
+    }
+
+    /**
+     * Puts the answer to a one-line source back on one line.
+     *
+     * <p>Models wrap a long sentence, or add a note under it, although the prompt asks for neither.
+     * Rejecting that answer threw away a usable translation: the line stayed in its original language
+     * and the next attempt came thirty seconds later. A blank line or a note marker ends the
+     * translation. An answer that opens with a label ("Here is the translation:") is returned as it
+     * came, so the check for several lines still rejects it: which part is the translation is a guess.
+     */
+    private static String unwrapLines(String source, String output) {
+        if (output.indexOf('\n') < 0 && output.indexOf('\r') < 0) {
+            return output;
+        }
+        StringBuilder joined = new StringBuilder(output.length());
+        for (String line : LINE_BREAK.split(output)) {
+            String text = line.trim();
+            if (text.isEmpty() || (joined.length() > 0 && NOTE.matcher(text).find())) {
+                break;
+            }
+            if (joined.length() == 0) {
+                if (endsWithColon(text) && !endsWithColon(source.trim())) {
+                    return output;
+                }
+            } else if (joined.charAt(joined.length() - 1) < FIRST_WIDE_CHARACTER
+                    || text.charAt(0) < FIRST_WIDE_CHARACTER) {
+                // Chinese and Japanese run on without a space; everything else needs one.
+                joined.append(' ');
+            }
+            joined.append(text);
+        }
+        return joined.toString();
+    }
+
+    private static boolean endsWithColon(String text) {
+        return text.endsWith(":") || text.endsWith("\uFF1A");
     }
 
     /**
@@ -582,6 +629,20 @@ public final class TranslationOutputValidator {
         private static final long serialVersionUID = 1L;
 
         UnchangedOutputException(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * An answer that merged or lost lines of a text with several lines.
+     *
+     * <p>A type of its own because it is the one rejection with a better answer than "try again
+     * later": the coordinator asks for the same text line by line.
+     */
+    static final class DroppedLineException extends IllegalArgumentException {
+        private static final long serialVersionUID = 1L;
+
+        DroppedLineException(String message) {
             super(message);
         }
     }

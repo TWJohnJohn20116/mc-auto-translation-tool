@@ -279,6 +279,24 @@ public final class PersistentTranslationCache implements TranslationStore {
         }
     }
 
+    @Override
+    public String peek(String key) {
+        synchronized (this) {
+            // The deferred read belongs to a worker; the render thread never starts it and never
+            // waits for it.
+            if (!loaded || loading) {
+                return null;
+            }
+        }
+        if (isStoreStateKey(key)) {
+            return null;
+        }
+        String hashed = hash(key);
+        synchronized (this) {
+            return entries.get(hashed);
+        }
+    }
+
     /**
      * Reads one {@link #isStoreStateKey(String) store record}.
      *

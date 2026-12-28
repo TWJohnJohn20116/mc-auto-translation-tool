@@ -2,6 +2,7 @@ package org.universaltranslator.fabric;
 
 import org.universaltranslator.core.DebugLog;
 import org.universaltranslator.core.TextKind;
+import org.universaltranslator.core.UnchangedTexts;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -60,16 +61,16 @@ public final class TranslationRenderContext {
      * Inputs this frame already rendered unchanged. See {@link #rememberUnchanged}.
      *
      * <p>Kept apart from {@link #TRANSLATED_RESULTS} because the answer differs: an entry here says
-     * "the right output for this string is the string itself", which holds for every surface, so no
-     * key has to be built and nothing is allocated to look one up. The modern context has had this
+     * "the right output for this string is the string itself". That holds for every style but only
+     * for the surface it was drawn on; see {@link UnchangedTexts}. The modern context has had this
      * set from the start; without it the 1.0–1.13 trees ran the whole guard chain twice per line for
      * every line that stays as it is, which is most of them.
      */
-    private static final ThreadLocal<Set<String>> UNCHANGED_INPUTS =
-            new ThreadLocal<Set<String>>() {
+    private static final ThreadLocal<UnchangedTexts> UNCHANGED_INPUTS =
+            new ThreadLocal<UnchangedTexts>() {
                 @Override
-                protected Set<String> initialValue() {
-                    return new HashSet<String>();
+                protected UnchangedTexts initialValue() {
+                    return new UnchangedTexts();
                 }
             };
     private static final AtomicBoolean LEAK_REPORTED = new AtomicBoolean();
@@ -193,19 +194,17 @@ public final class TranslationRenderContext {
      * guard chains and two lookups per frame. See the copy in {@code shared/common}.
      */
     static void rememberUnchanged(String original) {
-        if (original == null) {
+        // Text next to a text field is never translated there, which says nothing about the same
+        // words anywhere else.
+        if (original == null || isTextInput()) {
             return;
         }
-        Set<String> unchanged = UNCHANGED_INPUTS.get();
-        if (unchanged.size() >= MAX_FRAME_TRANSLATIONS) {
-            unchanged.clear();
-        }
-        unchanged.add(original);
+        UNCHANGED_INPUTS.get().remember(current(), original);
     }
 
-    /** True when {@code original} already rendered as itself earlier in the same frame. */
+    /** True when {@code original} already rendered as itself on this surface earlier in the tick. */
     static boolean isUnchangedResult(String original) {
-        return original != null && UNCHANGED_INPUTS.get().contains(original);
+        return original != null && UNCHANGED_INPUTS.get().contains(current(), original);
     }
 
     private static boolean isLeaked(long latchedSince) {
