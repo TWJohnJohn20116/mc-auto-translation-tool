@@ -558,7 +558,7 @@ public final class UiPanelSelfTest {
             equal(OfflineModel.QUALITY, fixture.draft.offlineModel());
             check(!fixture.panel.listOpen(), "a model in use stays");
             fixture.draw();
-            fixture.canvas.find("offline.in_use: Lite");
+            fixture.canvas.exactly("offline.in_use: Lite");
             fixture.inUse = false;
             fixture.press("Lite");
             equal(OfflineModel.LITE, fixture.draft.offlineModel());
@@ -575,7 +575,9 @@ public final class UiPanelSelfTest {
 
             fixture.press("engine.delete");
             fixture.draw();
-            check(!fixture.canvas.has("offline.in_use"), "the reason is gone");
+            // Compared in full: the cut state on a card may begin like the reason.
+            check(fixture.canvas.texts.stream().noneMatch(text -> text.value.startsWith("offline.in_use")),
+                    "the reason is gone");
             fixture.draw();
             fixture.canvas.find("offline.delete_title: Lite");
             check(Files.exists(lite), "asks first");
