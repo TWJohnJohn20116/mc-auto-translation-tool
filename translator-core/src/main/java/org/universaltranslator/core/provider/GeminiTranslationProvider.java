@@ -15,6 +15,7 @@ import org.universaltranslator.core.net.ServerSentEvents;
 
 import java.io.IOException;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -371,8 +372,7 @@ public final class GeminiTranslationProvider implements TranslationProvider {
                 // One parse per event: the fragments and the finish reason are fields of the same
                 // document, and looking them up separately rebuilt the tree once per field.
                 Object event = JsonTree.parseOrNull(payload);
-                String fragment = ProviderJson.joinField(event,
-                        "candidates[0].content.parts", "text");
+                String fragment = answerText(event);
                 if (fragment != null && !fragment.isEmpty()) {
                     accumulated.append(fragment);
                     // One callback per PARTIAL_TEXT_STEP_CHARS instead of one per delta: every
@@ -486,7 +486,7 @@ public final class GeminiTranslationProvider implements TranslationProvider {
             throw new IllegalStateException(
                     ProviderJson.describeMissingContent("Gemini", response));
         }
-        String answer = ProviderJson.joinField(root, "candidates[0].content.parts", "text");
+        String answer = answerText(root);
         if (answer == null || answer.trim().isEmpty()) {
             throw new IllegalStateException(
                     ProviderJson.describeMissingContent("Gemini", response));
@@ -516,7 +516,31 @@ public final class GeminiTranslationProvider implements TranslationProvider {
         if (response == null || response.trim().isEmpty()) {
             return null;
         }
-        return ProviderJson.joinField(root, "candidates[0].content.parts", "text");
+        return answerText(root);
+    }
+
+    /**
+     * Joins the answer's fragments and leaves out the model's reasoning.
+     *
+     * <p>A thinking model may put its chain of thought in the same {@code parts} array, marked
+     * {@code "thought": true}. Gemma 4 does so without being asked, and joining every part handed the
+     * whole reasoning to the length check, so every line failed as "unexpectedly long".
+     *
+     * @param root one parsed reply or stream event, or {@code null}
+     * @return the joined answer, or {@code null} when the reply carried none
+     */
+    private static String answerText(Object root) {
+        Object parts = JsonTree.valueAt(root, "candidates[0].content.parts");
+        if (!(parts instanceof List)) {
+            return null;
+        }
+        List<Object> answer = new ArrayList<Object>();
+        for (Object part : (List<?>) parts) {
+            if (!Boolean.TRUE.equals(JsonTree.valueAt(part, "thought"))) {
+                answer.add(part);
+            }
+        }
+        return ProviderJson.joinField(Collections.singletonMap("parts", answer), "parts", "text");
     }
 
     /**
@@ -639,6 +663,11 @@ public final class GeminiTranslationProvider implements TranslationProvider {
                 .append(",\"generationConfig\":{\"temperature\":0,\"maxOutputTokens\":")
                 .append(maximumTokens)
                 .append(jsonObject ? ",\"responseMimeType\":\"application/json\"" : "")
+                // Gemma 4 reasons before every answer unless told otherwise, which spends the output
+                // budget and several seconds on each line. "minimal" is its documented off switch; the
+                // Gemini models accept different levels, and some refuse this one, so they keep theirs.
+                .append(model.startsWith("gemma-4-")
+                        ? ",\"thinkingConfig\":{\"thinkingLevel\":\"minimal\"}" : "")
                 .append('}');
         return body.append('}').toString();
     }

@@ -76,12 +76,23 @@ public final class ProtectedText {
      */
     private static final String BULLET_CORE = "^[ \\u3000]*(?:" + FORMAT_CODE
             + "[ \\u3000]*)*[\\p{S}\\p{P}]+(?:[ \\u3000]+|(?=\\n)|$|(?=[^\\x00-\\x7F]))";
+    /**
+     * The sender in front of a chat line: {@code <Steve>}, {@code <[VIP] Steve>}.
+     *
+     * <p>Only names in the tab list are protected as such, and a sender may have left, or come from
+     * another server or a command block. A small model rewrote those to {@code Steve:} or dropped
+     * them, after which nobody could tell who had said the line. Only at the start of a line with
+     * text behind it, so that a label in angle brackets is still translated.
+     */
+    private static final String SENDER_CORE = "^[ \\u3000]*(?:" + FORMAT_CODE + ")*"
+            + "<(?:\\[[^\\[\\]<>\\n]{1,24}\\] ?)?[^\\s<>]{1,40}>(?=(?:" + FORMAT_CODE + ")*[ \\u3000]+\\S)";
     // The bullet branch sits before the bare FORMAT_CODE branch on purpose. Java takes the first
     // alternative that matches at the leftmost position, so a formatting code in front of a bullet
     // was consumed on its own and the bullet behind it was never at the start of a line any more,
     // which is the shape every scoreboard and tab list uses ("§7◆ §f<name>").
     private static final String PROTECTED_SOURCE =
-            "(?:" + FORMATTED_VALUE_SOURCE + ")" +
+            "(?:" + SENDER_CORE + ")" +
+            "|(?:" + FORMATTED_VALUE_SOURCE + ")" +
             "|(?:" + BULLET_CORE + ")" +
             "|(?:" + FORMAT_CODE + ")" +
             "|(?:https?://\\S+|www\\.\\S+)" +
@@ -260,6 +271,38 @@ public final class ProtectedText {
     }
 
     /**
+     * Whether {@link #parse(String, Iterable, boolean)} can answer for this snapshot without walking
+     * it or compiling its pattern, so that the render thread may call it.
+     */
+    static boolean isPrepared(Iterable<String> protectedLiterals, boolean preserveHanText) {
+        if (protectedLiterals == null
+                || (protectedLiterals instanceof List && ((List<String>) protectedLiterals).isEmpty())) {
+            return true;
+        }
+        PreparedLiterals[] current = preparedLiterals;
+        for (int index = 0; index < current.length; index++) {
+            PreparedLiterals entry = current[index];
+            if (entry != null && entry.matches(protectedLiterals, preserveHanText)) {
+                return entry.literals.isEmpty() || compiledPattern(entry) != null;
+            }
+        }
+        return false;
+    }
+
+    /** The pattern already compiled for {@code prepared}, or {@code null}. */
+    private static Pattern compiledPattern(PreparedLiterals prepared) {
+        PatternCacheEntry[] current = patternCache;
+        for (int index = 0; index < current.length; index++) {
+            PatternCacheEntry entry = current[index];
+            if (entry != null && entry.matches(
+                    prepared.signature, prepared.preserveHanText, prepared.literals)) {
+                return entry.pattern;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Filters, deduplicates and orders the raw literals.
      *
      * <p>Both bounds are part of the contract rather than an implementation detail: an entry longer
@@ -378,28 +421,20 @@ public final class ProtectedText {
      * collision can never hand back a pattern built from different literals.
      */
     private static Pattern cachedPattern(PreparedLiterals prepared) {
-        PatternCacheEntry[] current = patternCache;
-        for (int index = 0; index < current.length; index++) {
-            PatternCacheEntry entry = current[index];
-            if (entry != null && entry.matches(
-                    prepared.signature, prepared.preserveHanText, prepared.literals)) {
-                return entry.pattern;
-            }
+        Pattern ready = compiledPattern(prepared);
+        if (ready != null) {
+            return ready;
         }
         synchronized (PATTERN_CACHE_LOCK) {
             // Re-scan under the lock: a worker that missed outside may have been beaten to the
             // compilation by another thread, and compiling twice for one snapshot is the cost this
             // section exists to avoid.
-            current = patternCache;
-            for (int index = 0; index < current.length; index++) {
-                PatternCacheEntry entry = current[index];
-                if (entry != null && entry.matches(
-                        prepared.signature, prepared.preserveHanText, prepared.literals)) {
-                    return entry.pattern;
-                }
+            ready = compiledPattern(prepared);
+            if (ready != null) {
+                return ready;
             }
             Pattern compiled = compilePattern(prepared.literals, prepared.preserveHanText);
-            PatternCacheEntry[] next = current.clone();
+            PatternCacheEntry[] next = patternCache.clone();
             next[patternCacheCursor] = new PatternCacheEntry(
                     prepared.signature, prepared.preserveHanText, prepared.literals, compiled);
             patternCacheCursor = (patternCacheCursor + 1) % next.length;

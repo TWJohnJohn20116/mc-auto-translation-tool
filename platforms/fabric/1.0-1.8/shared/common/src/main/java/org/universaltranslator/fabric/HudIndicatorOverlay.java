@@ -1,4 +1,4 @@
-package org.universaltranslator.fabric.mixin;
+package org.universaltranslator.fabric;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiElement;
@@ -11,9 +11,6 @@ import org.universaltranslator.core.HudIndicatorSettings;
 import org.universaltranslator.core.HudIndicatorVisibility;
 import org.universaltranslator.core.OutgoingTranslationPreview;
 import org.universaltranslator.core.TranslationActivity;
-import org.universaltranslator.fabric.FabricTranslationRuntime;
-import org.universaltranslator.fabric.OrnitheClientAccess;
-import org.universaltranslator.fabric.TranslationRenderContext;
 /**
  * Draws the translation status indicator on the HUD.
  *
@@ -23,11 +20,11 @@ import org.universaltranslator.fabric.TranslationRenderContext;
  * platforms/fabric/1.8-1.12/shared/common instead - editing this file has no effect on 1.8.x.
  * Nothing here touches mixin members, so it is an ordinary class.
  */
-final class HudIndicatorOverlay {
+public final class HudIndicatorOverlay {
     private HudIndicatorOverlay() {
     }
 
-    static void render(int windowWidth, int windowHeight) {
+    public static void render(int windowWidth, int windowHeight) {
         // Read the settings first: a disabled indicator draws nothing at all.
         // One read per frame: the runtime publishes a finished snapshot, and this method needs
         // four different fields off the same one.

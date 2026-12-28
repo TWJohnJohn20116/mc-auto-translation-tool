@@ -1,4 +1,4 @@
-package org.universaltranslator.fabric.mixin;
+package org.universaltranslator.fabric;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -11,8 +11,6 @@ import org.universaltranslator.core.HudIndicatorSettings;
 import org.universaltranslator.core.HudLabelCache;
 import org.universaltranslator.core.OutgoingTranslationPreview;
 import org.universaltranslator.core.TranslationActivity;
-import org.universaltranslator.fabric.FabricTranslationRuntime;
-import org.universaltranslator.fabric.TranslationRenderContext;
 
 /**
  * The HUD translation indicator's painting, shared by every 26.x API layer.
@@ -23,11 +21,12 @@ import org.universaltranslator.fabric.TranslationRenderContext;
  * byte-identical apart from a javadoc line. The body lives here once; a mixin keeps just its
  * {@code @Inject} skeleton.
  *
- * <p>It is not a mixin: it must not be listed in {@code universal-translator.fabric.mixins.json},
- * and it deliberately holds no state, because a mixin that declares fields risks colliding with
- * members of the class it targets.
+ * <p>It is not a mixin, so it must stay out of the {@code mixin} package: Mixin refuses to load a
+ * plain class from there and the client crashes on the first HUD frame. It is public because the
+ * injected body that calls it runs inside a Minecraft class. The caches live here rather than in the
+ * mixins, because a mixin that declares fields risks colliding with members of the class it targets.
  */
-final class HudIndicatorPainter {
+public final class HudIndicatorPainter {
     // The refresh interval and the activity key live in HudLabelCache so this cache and its
     // siblings cannot drift apart; only the translation call differs per generation.
     //
@@ -121,7 +120,7 @@ final class HudIndicatorPainter {
     }
 
     /** Draws the indicator square, the outgoing preview and the optional label for this frame. */
-    static void paint(GuiGraphicsExtractor graphics, boolean hudHidden) {
+    public static void paint(GuiGraphicsExtractor graphics, boolean hudHidden) {
         // The injection sits at the RETURN of the HUD render, which still runs while F1 hides the
         // HUD: without this the square and its label stayed on an otherwise empty screen and were
         // painted over the chat and the hotbar, because RETURN is the last thing that happens.

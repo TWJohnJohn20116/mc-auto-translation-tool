@@ -155,6 +155,25 @@ tasks.register("validateMixinConfigs") {
             }
         }
 
+        // Mixin owns every class under a config's package and refuses to load a plain one from there:
+        // the first call from the injected body throws IllegalClassLoadError. The Fabric HUD indicator
+        // helpers lived in org.universaltranslator.fabric.mixin: 26.x and 1.3.1-1.7.10 crashed on the
+        // first HUD frame, right after joining a world, and the versions in between as soon as the
+        // indicator showed text, while every build stayed green. A helper
+        // belongs one package up, public, because the injected body runs inside a Minecraft class.
+        def declaresMixin = ~/(?m)^\s*@Mixin\b/
+        def plainClassesInMixinPackages = fileTree("platforms") {
+            include "**/src/**/org/universaltranslator/*/mixin/**/*.java"
+            exclude "**/build/**"
+            exclude "**/.gradle/**"
+        }.findAll { !declaresMixin.matcher(it.getText("UTF-8")).find() }
+        if (!plainClassesInMixinPackages.isEmpty()) {
+            throw new GradleException(
+                    "These classes sit in a Mixin package without being mixins, so the client crashes when " +
+                            "they are first used; move them to the parent package and make them public:\n" +
+                            plainClassesInMixinPackages.collect { relativePath(it) }.sort().join("\n"))
+        }
+
         // 1.19.3 and 1.19.4 moved two hooks onto hooks that no longer exist under the old name
         // (SignEditScreen became AbstractSignEditScreen, ChatHud's render moved to the DrawContext
         // generation), so the 1.19.3-1.19.4 family config lists the replacement classes while 1.19.2
@@ -796,6 +815,7 @@ tasks.register("validateSharedPlatformLayouts") {
                 // "Could not find method" inside whichever project applied it next.
                 "gradle/jar-contents.gradle",
                 "gradle/fabric-bundle-aggregate-verify.gradle",
+                "gradle/mixin-target-verify.gradle",
                 "platforms/fabric/legacy/shared.gradle",
                 "platforms/fabric/legacy/shared/common/src/main/resources/fabric.mod.json",
                 "platforms/fabric/1.0-1.8/shared.gradle",
@@ -968,9 +988,9 @@ tasks.register("validateSharedPlatformLayouts") {
         // and the refresh interval are the same value in all of them and live in HudLabelCache, which
         // is what stopped the four copies from drifting apart by 1000L at a time.
         def hudLabelCaches = [
-                "platforms/fabric/shared/hud-indicator/src/client/java/org/universaltranslator/fabric/mixin/HudLabels.java",
-                "platforms/fabric/1.20/shared/family/1.20.1/src/client/java/org/universaltranslator/fabric/mixin/HudIndicatorLabels.java",
-                "platforms/fabric/1.21/shared/common/src/client/java/org/universaltranslator/fabric/mixin/HudIndicatorLabels.java",
+                "platforms/fabric/shared/hud-indicator/src/client/java/org/universaltranslator/fabric/HudLabels.java",
+                "platforms/fabric/1.20/shared/family/1.20.1/src/client/java/org/universaltranslator/fabric/HudIndicatorLabels.java",
+                "platforms/fabric/1.21/shared/common/src/client/java/org/universaltranslator/fabric/HudIndicatorLabels.java",
                 "platforms/forge/1.21/shared/common/src/main/java/org/universaltranslator/forge/HudStatusLabels.java"
         ]
         def ownRefreshConstant = ~/(?m)^\s*(?:private|public|protected)\s+static\s+final\s+long\s+\w*REFRESH\w*\s*=\s*\d+/
@@ -1062,21 +1082,21 @@ tasks.register("validateSharedPlatformLayouts") {
                 "org.universaltranslator.forge.ScreenWorkers"             : [
                         "platforms/forge/26.x/shared/common/src/main/java/org/universaltranslator/forge/ScreenWorkers.java",
                         "platforms/forge/modern/1.16.5/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java"],
-                "org.universaltranslator.fabric.mixin.HudLabels"          : [
-                        "platforms/fabric/shared/hud-indicator/src/client/java/org/universaltranslator/fabric/mixin/HudLabels.java",
+                "org.universaltranslator.fabric.HudLabels"          : [
+                        "platforms/fabric/shared/hud-indicator/src/client/java/org/universaltranslator/fabric/HudLabels.java",
                         // The pre-1.16 trees do not mount shared/hud-indicator (that directory is wired
                         // into platforms/fabric/legacy/shared.gradle only), and each of them resolves the
                         // activity label through a different HUD API, so each keeps its own copy. No two
                         // of these share a source set: 1.13's legacy.gradle and ornithe.gradle mount
                         // shared/common or legacy-1.13.2 respectively, never both.
-                        "platforms/fabric/1.0-1.8/shared/common/src/main/java/org/universaltranslator/fabric/mixin/HudLabels.java",
-                        "platforms/fabric/1.8-1.12/shared/common/src/main/java/org/universaltranslator/fabric/mixin/HudLabels.java",
-                        "platforms/fabric/1.13/shared/common/src/main/java/org/universaltranslator/fabric/mixin/HudLabels.java",
-                        "platforms/fabric/1.13/shared/legacy-1.13.2/src/main/java/org/universaltranslator/fabric/mixin/HudLabels.java",
-                        "platforms/fabric/1.14-1.15/shared/family/1.14-1.15-common/src/client/java/org/universaltranslator/fabric/mixin/HudLabels.java"],
-                "org.universaltranslator.fabric.mixin.HudIndicatorLabels" : [
-                        "platforms/fabric/1.20/shared/family/1.20.1/src/client/java/org/universaltranslator/fabric/mixin/HudIndicatorLabels.java",
-                        "platforms/fabric/1.21/shared/common/src/client/java/org/universaltranslator/fabric/mixin/HudIndicatorLabels.java"],
+                        "platforms/fabric/1.0-1.8/shared/common/src/main/java/org/universaltranslator/fabric/HudLabels.java",
+                        "platforms/fabric/1.8-1.12/shared/common/src/main/java/org/universaltranslator/fabric/HudLabels.java",
+                        "platforms/fabric/1.13/shared/common/src/main/java/org/universaltranslator/fabric/HudLabels.java",
+                        "platforms/fabric/1.13/shared/legacy-1.13.2/src/main/java/org/universaltranslator/fabric/HudLabels.java",
+                        "platforms/fabric/1.14-1.15/shared/family/1.14-1.15-common/src/client/java/org/universaltranslator/fabric/HudLabels.java"],
+                "org.universaltranslator.fabric.HudIndicatorLabels" : [
+                        "platforms/fabric/1.20/shared/family/1.20.1/src/client/java/org/universaltranslator/fabric/HudIndicatorLabels.java",
+                        "platforms/fabric/1.21/shared/common/src/client/java/org/universaltranslator/fabric/HudIndicatorLabels.java"],
                 "org.universaltranslator.forge.HudStatusLabels"           : [
                         "platforms/forge/1.21/shared/common/src/main/java/org/universaltranslator/forge/HudStatusLabels.java"],
                 "org.universaltranslator.forge.HomeButtonGeometry"        : [

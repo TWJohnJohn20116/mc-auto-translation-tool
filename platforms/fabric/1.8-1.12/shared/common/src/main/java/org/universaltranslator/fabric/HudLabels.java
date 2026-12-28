@@ -1,22 +1,22 @@
-package org.universaltranslator.fabric.mixin;
+package org.universaltranslator.fabric;
 
 import net.minecraft.client.render.TextRenderer;
 import net.minecraft.client.resource.language.I18n;
 import org.universaltranslator.core.HudLabelCache;
 
 /**
- * Frame-to-frame caches for what the HUD indicator writes on the Ornithe 1.13.0/1.13.1 build.
+ * Frame-to-frame caches for what the HUD indicator writes on 1.8.2-1.12.2.
  *
- * <p>The indicator is painted from the RETURN of the HUD render, so every string it builds is built
+ * <p>The indicator is painted from the RETURN of a HUD render, so every string it builds is built
  * sixty times a second: the activity label cost a language-table lookup and a fresh {@code String}
  * per frame, and each label went back through {@code TextRenderer.getWidth}, which walks every
  * glyph of the string.
  *
  * <p>Its own class rather than fields on the mixin: a field the mixin adds is merged into
- * {@code GameGui} and can collide with a member of the class it targets. The 1.13.2 build has its
- * own copy because its mappings name the measuring method {@code getStringWidth}.
+ * {@code GameGui} and can collide with a member of the class it targets. The name is per tree
+ * because the renderer's measuring method differs between 1.0-1.12 and 1.13+.
  */
-final class HudLabels {
+public final class HudLabels {
     /**
      * How long a cached value stays valid.
      *
@@ -50,7 +50,7 @@ final class HudLabels {
      * <p>Compared by age only in this generation: {@code I18n.translate} is the one lookup present
      * on every version this file compiles against.
      */
-    static String activity() {
+    public static String activity() {
         long now = System.currentTimeMillis();
         String cached = cachedActivity;
         if (cached != null && now - cachedActivityAt < REFRESH_MILLIS) {
@@ -69,7 +69,7 @@ final class HudLabels {
      * measurement is the expensive half. The key is the string itself, so nothing is retained and a
      * resource reload is corrected within one refresh at most.
      */
-    static int width(TextRenderer renderer, String text) {
+    public static int width(TextRenderer renderer, String text) {
         long now = System.currentTimeMillis();
         for (int slot = 0; slot < WIDTH_SLOTS; slot++) {
             if (text != null && text.equals(widthText[slot]) && now - widthAt[slot] < REFRESH_MILLIS) {

@@ -411,3 +411,9 @@ tasks.withType(JavaCompile).configureEach {
 // it lists exists. It found this family after the fact — the committed 1.20.1/1.20.4/1.20.6 NeoForge JARs
 // carried InGameHudStatusIndicatorMixin unlisted — so the metadata layers are checked here from now on.
 apply from: rootProject.file("gradle/fabric-mixin-config-verify.gradle")
+// The 26.x modules compile the Forge 26.x mixins against their own Minecraft classes; a target that is gone
+// there would only show up as a crash in the game.
+if (project.ext.neoforgeMetadataLayer == "26.x") {
+    project.ext.mixinTargetClasspath = files({ sourceSets.main.compileClasspath })
+    apply from: rootProject.file("gradle/mixin-target-verify.gradle")
+}

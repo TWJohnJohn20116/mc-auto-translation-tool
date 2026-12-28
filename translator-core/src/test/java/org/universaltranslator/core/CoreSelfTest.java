@@ -52,10 +52,18 @@ public final class CoreSelfTest {
         completesQueuedRequestsWhenClosed();
         fallsBackToOriginalOnFailure();
         translatesHanTextForATraditionalTarget();
+        writesTraditionalCharactersOnly();
+        keepsTheSenderOfAChatLine();
         enforcesSafeEndpoints();
         handlesJsonStrings();
         updatesRenderLookupsWithoutBlocking();
+        answersKnownWordsWithinTheFrame();
+        sharesTranslationsBetweenSurfaces();
+        keepsUnchangedTextsPerSurface();
+        asksOnceForWordsTheProviderLeavesAlone();
         translatesRelatedTooltipLinesTogether();
+        translatesLinesTheProviderMerges();
+        translatesLinesTheProviderWraps();
         distinguishesHandledListsByIdentity();
         translatesOutgoingChatAsynchronously();
         publishesOutgoingTranslationWhileItIsGenerated();
@@ -98,6 +106,7 @@ public final class CoreSelfTest {
         verifiesDownloadedFileHashes();
         reportsVerifiedDownloadProgress();
         promotesCompleteVerifiedPartialDownloads();
+        toleratesSlowDownloads();
         extractsOfflineEngineArchivesSafely();
         normalizesOfflineModelSelections();
         fallsBackToDefaultsForHandEditedCosmeticSettings();
@@ -680,14 +689,51 @@ public final class CoreSelfTest {
         Path partial = directory.resolve("model.gguf.part");
         byte[] bytes = "complete-model".getBytes(StandardCharsets.UTF_8);
         Files.write(partial, bytes);
+        AtomicLong claimsSeen = new AtomicLong();
         VerifiedDownloader.download(
                 Arrays.asList(URI.create("https://example.invalid/model")),
                 destination,
                 bytes.length,
-                VerifiedDownloader.sha256(partial));
+                VerifiedDownloader.sha256(partial),
+                (current, expected) -> {
+                    checkClaimLeavesTheContentAlone(partial);
+                    claimsSeen.incrementAndGet();
+                });
+        assertEquals(1L, claimsSeen.get());
         assertTrue(Files.isRegularFile(destination));
         assertFalse(Files.exists(partial));
         assertEquals("complete-model", new String(Files.readAllBytes(destination), StandardCharsets.UTF_8));
+    }
+
+    /** The window used to be 60 milliseconds, which only a connection above 4 MB/s ever satisfied. */
+    private static void toleratesSlowDownloads() {
+        // 64 KB in a second is a slow connection, and a second is no window yet.
+        assertFalse(VerifiedDownloader.stalled(TimeUnit.SECONDS.toNanos(1L), 64L * 1024L));
+        assertFalse(VerifiedDownloader.stalled(TimeUnit.SECONDS.toNanos(59L), 0L));
+        assertFalse(VerifiedDownloader.stalled(TimeUnit.SECONDS.toNanos(61L), 60L * 64L * 1024L));
+        assertTrue(VerifiedDownloader.stalled(TimeUnit.SECONDS.toNanos(61L), 64L * 1024L));
+    }
+
+    /**
+     * Windows refuses to write what another handle has locked, also within one process, so a claim
+     * that covers the content stops its own download. Only Windows shows that; where the lock is
+     * can be checked everywhere.
+     */
+    private static void checkClaimLeavesTheContentAlone(Path partial) {
+        try (java.nio.channels.FileChannel other = java.nio.channels.FileChannel.open(
+                partial, java.nio.file.StandardOpenOption.WRITE)) {
+            // Fails with an OverlappingFileLockException when the claim covers any of it.
+            other.tryLock(0L, 1L << 40, false).release();
+            boolean refused = false;
+            try {
+                other.tryLock();
+            } catch (java.nio.channels.OverlappingFileLockException claimed) {
+                refused = true;
+            }
+            assertTrue(refused);
+        } catch (java.io.IOException failure) {
+            throw new AssertionError(failure);
+        }
     }
 
     private static void extractsOfflineEngineArchivesSafely() throws Exception {
@@ -861,6 +907,224 @@ public final class CoreSelfTest {
                 translated = session.lookup("Coins: 42", TextKind.SCOREBOARD_LINE);
             } while ("Coins: 42".equals(translated) && System.currentTimeMillis() < deadline);
             assertEquals("\u91d1\u5e01: 42", translated);
+        }
+    }
+
+    private static void writesTraditionalCharactersOnly() {
+        assertEquals("有人想要交易鑽石換鐵嗎？", TraditionalChinese.convert("有人想要交易钻石換鐵嗎？"));
+        assertEquals("戰鬥開始之後，這裡的關係複雜", TraditionalChinese.convert("战斗开始之后，这里的关系复杂"));
+        assertEquals("製作麵包，怎麼用乾草", TraditionalChinese.convert("制作面包，怎么用干草"));
+        // Text that is right already comes back as it is, with the words that only look alike.
+        for (String correct : new String[] {"皇后走了一公里，只是系統的幹部不乾淨", "控制作用與控制造成的結果",
+                "表面包含全面團結", "Steve: OK, 42%", "日本語のテキスト", ""}) {
+            assertTrue(correct == TraditionalChinese.convert(correct));
+        }
+    }
+
+    /** The small offline models rewrote "<Steve>" to "Steve:" and left other senders out. */
+    private static void keepsTheSenderOfAChatLine() throws Exception {
+        assertEquals("__UT_0__ does anyone want to trade?",
+                ProtectedText.parse("<Steve> does anyone want to trade?").getTemplate());
+        assertEquals("__UT_0__ hello", ProtectedText.parse("\u00a7f<[VIP] \u00a7aSteve> hello",
+                Arrays.asList("Alex"), true).getTemplate());
+        // A label is not a sender, and neither is a comparison within a sentence.
+        assertEquals("<Empty>", ProtectedText.parse("<Empty>").getTemplate());
+        assertEquals("<click here> to join", ProtectedText.parse("<click here> to join").getTemplate());
+        assertEquals("Use <name> to join", ProtectedText.parse("Use <name> to join").getTemplate());
+
+        final AtomicReference<String> asked = new AtomicReference<String>();
+        TranslationProvider mixing = new TranslationProvider() {
+            @Override
+            public String id() {
+                return "mixed-script-test";
+            }
+
+            @Override
+            public String translate(TranslationRequest request) {
+                asked.set(request.getText());
+                return "請在村庄见我";
+            }
+        };
+        TranslationStore store = new TranslationCache(10);
+        String line = "<Alex_2008> meet me at the village";
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                mixing, "auto", "zh-TW", store, 1)) {
+            assertEquals("<Alex_2008> 請在村莊見我", lookupUntilTranslated(session, line, TextKind.CHAT));
+            assertEquals("meet me at the village", asked.get());
+        }
+        // Entries from the store get the same treatment.
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                mixing, "auto", "zh-TW", store, 1)) {
+            assertEquals("<Alex_2008> 請在村莊見我", session.lookup(line, TextKind.CHAT));
+        }
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                mixing, "auto", "zh-CN", 10, 1)) {
+            assertEquals("<Alex_2008> 請在村庄见我", lookupUntilTranslated(session, line, TextKind.CHAT));
+        }
+    }
+
+    /** Looks {@code text} up like consecutive frames do, until it is translated or time is up. */
+    private static String lookupUntilTranslated(
+            RenderTranslationSession session, String text, TextKind kind) throws Exception {
+        long deadline = System.currentTimeMillis() + 2000L;
+        String shown = session.lookup(text, kind);
+        while (text.equals(shown) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10L);
+            shown = session.lookup(text, kind);
+        }
+        return shown;
+    }
+
+    private static java.util.List<String> lookupUntilTranslated(
+            RenderTranslationSession session, java.util.List<String> lines) throws Exception {
+        long deadline = System.currentTimeMillis() + 2000L;
+        java.util.List<String> shown = session.lookupLines(lines, TextKind.TOOLTIP);
+        // Until the last line as well: lines that are translated one by one arrive one by one.
+        while ((lines.get(0).equals(shown.get(0))
+                || lines.get(lines.size() - 1).equals(shown.get(lines.size() - 1)))
+                && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10L);
+            shown = session.lookupLines(lines, TextKind.TOOLTIP);
+        }
+        return shown;
+    }
+
+    /**
+     * A number that moves must not bring the original text back for a frame, and neither must a
+     * settings change, which replaces the session but not the store.
+     */
+    private static void answersKnownWordsWithinTheFrame() throws Exception {
+        CountingProvider provider = new CountingProvider(false);
+        TranslationStore store = new TranslationCache(100);
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                provider, "auto", "zh-CN", store, 1)) {
+            assertEquals("金币: 42",
+                    lookupUntilTranslated(session, "Coins: 42", TextKind.SCOREBOARD_LINE));
+            for (int coins = 43; coins < 63; coins++) {
+                // Apart from each other like frames are, so that no lookup runs out of its share.
+                Thread.sleep(12L);
+                assertEquals("金币: " + coins,
+                        session.lookup("Coins: " + coins, TextKind.SCOREBOARD_LINE));
+            }
+        }
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                provider, "auto", "zh-CN", store, 1)) {
+            assertEquals("金币: 42", session.lookup("Coins: 42", TextKind.SCOREBOARD_LINE));
+        }
+        assertEquals(1, provider.calls.get());
+    }
+
+    private static void sharesTranslationsBetweenSurfaces() throws Exception {
+        CountingProvider provider = new CountingProvider(false);
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                provider, "auto", "zh-CN", 100, 1)) {
+            assertEquals("金币", lookupUntilTranslated(session, "Coins", TextKind.OTHER));
+            assertEquals("金币", session.lookup("Coins", TextKind.CHAT));
+            assertEquals("金币", session.lookup("Coins", TextKind.CHAT));
+            Thread.sleep(60L);
+            assertEquals(1, provider.calls.get());
+            // A changed filter forgets the shared answer together with the others.
+            session.setBlockedKeywords("Coins");
+            assertEquals("Coins", session.lookup("Coins", TextKind.CHAT));
+        }
+    }
+
+    private static void keepsUnchangedTextsPerSurface() {
+        UnchangedTexts texts = new UnchangedTexts();
+        assertFalse(texts.contains(TextKind.OTHER, "Welcome"));
+        texts.remember(TextKind.CHAT, "Welcome");
+        assertTrue(texts.contains(TextKind.CHAT, "Welcome"));
+        // The sign with the same words is not answered by the chat line that is still waiting.
+        assertFalse(texts.contains(TextKind.SIGN, "Welcome"));
+        // The later pass that no longer knows the surface is.
+        assertTrue(texts.contains(TextKind.OTHER, "Welcome"));
+        texts.remember(TextKind.OTHER, "Coins");
+        assertFalse(texts.contains(TextKind.CHAT, "Coins"));
+        texts.remember(TextKind.CHAT, null);
+        assertFalse(texts.contains(TextKind.CHAT, null));
+    }
+
+    private static void asksOnceForWordsTheProviderLeavesAlone() throws Exception {
+        final AtomicInteger calls = new AtomicInteger();
+        TranslationProvider echo = new TranslationProvider() {
+            @Override
+            public String id() {
+                return "echo-test";
+            }
+
+            @Override
+            public String translate(TranslationRequest request) {
+                calls.incrementAndGet();
+                return request.getText();
+            }
+        };
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                echo, "auto", "zh-CN", 100, 1)) {
+            session.lookup("Java Edition 1", TextKind.OTHER);
+            long deadline = System.currentTimeMillis() + 2000L;
+            while (calls.get() == 0 && System.currentTimeMillis() < deadline) {
+                Thread.sleep(10L);
+            }
+            Thread.sleep(80L);
+            for (int number = 2; number < 5; number++) {
+                assertEquals("Java Edition " + number,
+                        session.lookup("Java Edition " + number, TextKind.OTHER));
+            }
+            Thread.sleep(80L);
+            assertEquals(1, calls.get());
+        }
+    }
+
+    /** Answers one line correctly and several lines with {@code together}. */
+    private static final class LineProvider implements TranslationProvider {
+        private final AtomicInteger calls = new AtomicInteger();
+        private final String together;
+
+        private LineProvider(String together) {
+            this.together = together;
+        }
+
+        @Override
+        public String id() {
+            return "line-test";
+        }
+
+        @Override
+        public String translate(TranslationRequest request) {
+            calls.incrementAndGet();
+            if (request.getText().indexOf('\n') >= 0) {
+                return TranslationOutputValidator.requireValid(request.getText(), together);
+            }
+            return "Special sword".equals(request.getText()) ? "特殊的剑" : "右键使用";
+        }
+    }
+
+    private static void translatesLinesTheProviderMerges() throws Exception {
+        LineProvider provider = new LineProvider("特殊的剑，右键使用");
+        java.util.List<String> lines = Arrays.asList("Special sword", "Right click to use");
+        TranslationStore store = new TranslationCache(100);
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                provider, "auto", "zh-CN", store, 1)) {
+            assertEquals(Arrays.asList("特殊的剑", "右键使用"), lookupUntilTranslated(session, lines));
+            assertEquals(3, provider.calls.get());
+        }
+        // The text as a whole is stored too, so it is not merged and taken apart once per session.
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                provider, "auto", "zh-CN", store, 1)) {
+            assertEquals(Arrays.asList("特殊的剑", "右键使用"),
+                    session.lookupLines(lines, TextKind.TOOLTIP));
+            assertEquals(3, provider.calls.get());
+        }
+    }
+
+    private static void translatesLinesTheProviderWraps() throws Exception {
+        LineProvider provider = new LineProvider("特殊的剑\n右键\n使用");
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                provider, "auto", "zh-CN", 100, 1)) {
+            java.util.List<String> shown = lookupUntilTranslated(
+                    session, Arrays.asList("Special sword", "Right click to use"));
+            assertEquals(Arrays.asList("特殊的剑", "右键使用"), shown);
+            assertReadOnly(shown);
         }
     }
 
@@ -1934,6 +2198,22 @@ public final class CoreSelfTest {
                 "line one\nline two\nline three", "第一行\n第二行"));
         assertThrows(IllegalArgumentException.class,
                 () -> TranslationOutputValidator.requireDisplaySafe("line one\nline two", "第一行"));
+        // One line in, several lines out: a wrapped sentence is joined, a remark is left out, and an
+        // answer that starts with a label is still rejected.
+        assertEquals("欢迎来到服务器", TranslationOutputValidator.requireValid(
+                "Welcome to the server", "欢迎来到\n服务器"));
+        assertEquals("Welcome to the server", TranslationOutputValidator.requireValid(
+                "欢迎来到服务器", "Welcome to\r\nthe server"));
+        assertEquals("欢迎", TranslationOutputValidator.requireValid(
+                "Welcome", "\"欢迎\"\n\nThis is a common greeting."));
+        assertEquals("欢迎", TranslationOutputValidator.requireValid(
+                "Welcome", "欢迎\n（注：常见的问候语）"));
+        assertThrows(IllegalArgumentException.class, () -> TranslationOutputValidator.requireValid(
+                "Welcome", "以下是翻译：\n欢迎"));
+        assertThrows(IllegalArgumentException.class, () -> TranslationOutputValidator.requireValid(
+                "Welcome", "欢迎\n不要解释"));
+        assertThrows(TranslationOutputValidator.DroppedLineException.class,
+                () -> TranslationOutputValidator.requireValid("line one\nline two", "第一行"));
         assertEquals("第一行\n第二行\n第三行", TranslationOutputValidator.requireValid(
                 "line one\nline two\nline three", "第一行\n第二行\n第三行"));
         // The list path joins lines with a break between them, so a list whose last item is empty

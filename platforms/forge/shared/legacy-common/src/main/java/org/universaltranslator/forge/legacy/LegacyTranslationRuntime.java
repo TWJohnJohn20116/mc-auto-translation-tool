@@ -409,7 +409,7 @@ public final class LegacyTranslationRuntime {
             snapshot = new TranslationDiagnosticsSnapshot(
                     false, "", "", "", null, false, false, -1L, -1L, "");
         } else {
-            Path modelFile = config.offlineDirectory.toPath().resolve(config.offlineModel.modelFile());
+            Path modelFile = config.offlineModel.file(config.offlineDirectory.toPath());
             snapshot = new TranslationDiagnosticsSnapshot(
                     config.enabled,
                     config.provider,

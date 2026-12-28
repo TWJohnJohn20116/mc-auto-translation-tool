@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -104,6 +105,17 @@ public final class TranslationCoordinator implements AutoCloseable {
     // by the next refresh; that turns the scan into one pass per refresh.
     private volatile LiteralsSignature literalsSignature;
     private final AtomicBoolean closed = new AtomicBoolean();
+    /** Most segments {@link #unchangedSegments} keeps before it starts over. */
+    private static final int MAXIMUM_UNCHANGED_SEGMENTS = 4_096;
+    /**
+     * Cache keys of the segments the provider handed back untouched, such as "Java Edition".
+     *
+     * <p>They have no translation to store, so a line that carries one next to a changing number was
+     * sent to the provider again for every new number.
+     */
+    private final Set<String> unchangedSegments = ConcurrentHashMap.newKeySet();
+    /** The last literal snapshot a worker has prepared; see {@link #answerFromCache}. */
+    private volatile Iterable<String> preparedLiterals;
     /** Guards the once-per-coordinator {@link #migrateStoredGeneration()} run. */
     private final AtomicBoolean cacheGenerationChecked = new AtomicBoolean();
     /**
@@ -210,6 +222,124 @@ public final class TranslationCoordinator implements AutoCloseable {
     ) {
         return translate(text, sourceLanguage, targetLanguage, kind, protectedLiterals, preserveHanText,
                 null, true, chineseTarget, traditionalTarget);
+    }
+
+    /**
+     * Answers from what is already stored, on the calling thread, or returns {@code null}.
+     *
+     * <p>For the render thread. A countdown or a score is a new text every second although none of
+     * its words changed, and the workers may be busy with a slow request, so waiting for one of them
+     * showed the original text again each time a number moved.
+     *
+     * <p>Nothing here waits: the disk is not read, no literal snapshot is walked and no pattern is
+     * compiled. A snapshot no worker has seen yet is replaced by the previous one. A name that only
+     * the new one protects then leaves a segment that is not stored, so the text takes the ordinary
+     * path and is protected there.
+     *
+     * @return the translation, "unchanged" when nothing in the text needs one, or {@code null} when
+     *         a provider has to be asked
+     */
+    TranslationResult answerFromCache(
+            String text,
+            String sourceLanguage,
+            String targetLanguage,
+            TextKind kind,
+            Iterable<String> protectedLiterals,
+            boolean preserveHanText,
+            boolean chineseTarget,
+            boolean traditionalTarget
+    ) {
+        if (closed.get()) {
+            return null;
+        }
+        boolean effectivePreserveHanText = preserveHanText && !(chineseTarget && traditionalTarget);
+        Iterable<String> literals = protectedLiterals;
+        if (ProtectedText.isPrepared(literals, effectivePreserveHanText)) {
+            preparedLiterals = literals;
+        } else {
+            literals = preparedLiterals;
+            if (literals == null || !ProtectedText.isPrepared(literals, effectivePreserveHanText)) {
+                return null;
+            }
+        }
+        ProtectedText protectedText = ProtectedText.parse(text, literals, effectivePreserveHanText);
+        if (!LanguageHeuristics.shouldTranslateToTarget(
+                protectedText.getUnprotectedTemplateText(), chineseTarget, traditionalTarget)) {
+            return TranslationResult.unchanged(text);
+        }
+        String keyPrefix = cacheKeyPrefix(provider.id(),
+                sourceLanguage == null ? TargetLanguage.AUTO : sourceLanguage.trim(), targetLanguage,
+                kind == null ? TextKind.OTHER : kind);
+        StringBuilder output = new StringBuilder(text.length() + 16);
+        int hits = 0;
+        for (ProtectedText.Segment part : protectedText.getSegments()) {
+            String segment = part.text();
+            int start = contentStart(segment);
+            int end = contentEnd(segment, start);
+            String core = segment.substring(start, end);
+            if (part.isProtectedValue() || !LanguageHeuristics.shouldTranslateToTarget(
+                    core, chineseTarget, traditionalTarget)) {
+                output.append(segment);
+                continue;
+            }
+            String cacheKey = keyPrefix + core;
+            if (unchangedSegments.contains(cacheKey)) {
+                output.append(segment);
+                continue;
+            }
+            String stored = cache.peek(cacheKey);
+            if (stored == null) {
+                return null;
+            }
+            try {
+                stored = TranslationOutputValidator.requireValid(core, stored);
+            } catch (IllegalArgumentException invalidCachedValue) {
+                return null;
+            }
+            hits++;
+            output.append(segment, 0, start)
+                    .append(traditionalTarget ? TraditionalChinese.convert(stored) : stored)
+                    .append(segment, end, segment.length());
+        }
+        String restored = output.toString();
+        if (restored.equals(text)) {
+            return TranslationResult.unchanged(text);
+        }
+        try {
+            restored = TranslationOutputValidator.requireDisplaySafe(text, restored);
+        } catch (IllegalArgumentException notDisplayable) {
+            // The ordinary path judges it again and revokes what it was built from.
+            return null;
+        }
+        TranslationStats.global().recordCacheHits(hits);
+        return TranslationResult.success(text, restored);
+    }
+
+    /** Index of the first character of {@code segment} that is not whitespace, or its length. */
+    private static int contentStart(String segment) {
+        int start = 0;
+        while (start < segment.length() && Character.isWhitespace(segment.charAt(start))) {
+            start++;
+        }
+        return start;
+    }
+
+    /** Index after the last character of {@code segment} that is not whitespace. */
+    private static int contentEnd(String segment, int start) {
+        int end = segment.length();
+        while (end > start && Character.isWhitespace(segment.charAt(end - 1))) {
+            end--;
+        }
+        return end;
+    }
+
+    /** Everything of a cache key except the segment itself. */
+    private static String cacheKeyPrefix(
+            String providerId, String sourceLanguage, String targetLanguage, TextKind kind) {
+        return CACHE_FORMAT_VERSION + '\n' + VALIDATION_RULES_VERSION
+                + '\n' + providerId
+                + '\n' + sourceLanguage + '\n' + targetLanguage
+                + '\n' + kind + '\n';
     }
 
     /**
@@ -679,13 +809,8 @@ public final class TranslationCoordinator implements AutoCloseable {
             this.providerId = providerId;
             // One builder each instead of eight string concatenations: this runs on the caller's
             // thread, which on the render path is the render thread, and the text is copied once.
-            StringBuilder prefix = new StringBuilder(text.length() + 96);
-            prefix.append(CACHE_FORMAT_VERSION).append('\n').append(VALIDATION_RULES_VERSION)
-                    .append('\n').append(providerId)
-                    .append('\n').append(sourceLanguage).append('\n').append(targetLanguage)
-                    .append('\n').append(kind).append('\n');
-            this.cacheKeyPrefix = prefix.toString();
-            StringBuilder key = new StringBuilder(prefix.length() + text.length() + 64);
+            this.cacheKeyPrefix = cacheKeyPrefix(providerId, sourceLanguage, targetLanguage, kind);
+            StringBuilder key = new StringBuilder(cacheKeyPrefix.length() + text.length() + 64);
             key.append(REQUEST_KEY_VERSION).append('\n').append(providerId).append('\n')
                     .append(sourceLanguage).append('\n').append(targetLanguage).append('\n')
                     .append(kind).append('\n').append(preserveHanText).append('\n')
@@ -782,14 +907,8 @@ public final class TranslationCoordinator implements AutoCloseable {
             StringBuilder alreadyBuilt,
             PendingCommit pendingCommit
     ) throws Exception {
-        int start = 0;
-        int end = segment.length();
-        while (start < end && Character.isWhitespace(segment.charAt(start))) {
-            start++;
-        }
-        while (end > start && Character.isWhitespace(segment.charAt(end - 1))) {
-            end--;
-        }
+        int start = contentStart(segment);
+        int end = contentEnd(segment, start);
         String core = segment.substring(start, end);
         if (!LanguageHeuristics.shouldTranslateToTarget(core, submission.chineseTarget,
                 submission.traditionalTarget)) {
@@ -797,6 +916,9 @@ public final class TranslationCoordinator implements AutoCloseable {
         }
         String providerId = submission.providerId;
         String cacheKey = submission.cacheKeyPrefix + core;
+        if (unchangedSegments.contains(cacheKey)) {
+            return segment;
+        }
         // Cache hits and cache misses are booked on the per-request PendingCommit rather than here.
         // They used to be counted (and logged) the moment a segment was looked up, while the provider
         // successes were held back until the restored text passed the display check, so a request that
@@ -842,6 +964,7 @@ public final class TranslationCoordinator implements AutoCloseable {
                     // remaining segments are still sent, and the entries this request already stored
                     // stay. Nothing is counted, like the other "this segment needs no translation"
                     // exit at the top of this method.
+                    rememberUnchangedSegment(cacheKey);
                     return segment;
                 }
             } catch (Exception failure) {
@@ -855,7 +978,12 @@ public final class TranslationCoordinator implements AutoCloseable {
                 }
                 pendingCommit.recordFailure();
                 DebugLog.global().logFailure(providerId, failure);
-                throw failure;
+                if (closed.get() || core.indexOf('\n') < 0 || !droppedLine(failure)) {
+                    throw failure;
+                }
+                return segment.substring(0, start)
+                        + translateLineByLine(core, cacheKey, submission, pendingCommit)
+                        + segment.substring(end);
             }
             // The session can be closed while this worker is parked in the provider read: the sweep in
             // close() reports that request as closed, so this answer is never shown to anybody. Storing
@@ -878,7 +1006,82 @@ public final class TranslationCoordinator implements AutoCloseable {
             // it is the entry that the assembled text was rejected for; see PendingCommit.rollback.
             pendingCommit.recordAdopted(cacheKey, translated);
         }
-        return segment.substring(0, start) + translated + segment.substring(end);
+        // On the way out and not before storing, so that entries of earlier versions get it as well.
+        return segment.substring(0, start)
+                + (submission.traditionalTarget ? TraditionalChinese.convert(translated) : translated)
+                + segment.substring(end);
+    }
+
+    /**
+     * Translates the lines of {@code text} one at a time.
+     *
+     * <p>Used once the provider has merged lines of the whole text. Asking for the same text again
+     * mostly merges them again, so an item description stayed in its original language however often
+     * it was retried.
+     *
+     * <p>A line the provider cannot answer keeps its original text instead of taking the others down
+     * with it, and the text is then not stored, so a later request can still complete it. When that
+     * is true for every line the text has failed.
+     */
+    private String translateLineByLine(
+            String text,
+            String cacheKey,
+            Submission submission,
+            PendingCommit pendingCommit
+    ) throws Exception {
+        StringBuilder output = new StringBuilder(text.length() + 16);
+        IllegalArgumentException rejected = null;
+        int answered = 0;
+        int from = 0;
+        while (from <= text.length()) {
+            int lineBreak = text.indexOf('\n', from);
+            int to = lineBreak < 0 ? text.length() : lineBreak;
+            String line = text.substring(from, to);
+            try {
+                output.append(translateSegment(line, submission, output, pendingCommit));
+                answered++;
+            } catch (IllegalArgumentException invalidLine) {
+                rejected = invalidLine;
+                output.append(line);
+            }
+            if (lineBreak < 0) {
+                break;
+            }
+            output.append('\n');
+            from = to + 1;
+        }
+        String translated = output.toString();
+        if (rejected != null) {
+            if (answered == 0) {
+                throw rejected;
+            }
+        } else if (translated.equals(text)) {
+            rememberUnchangedSegment(cacheKey);
+        } else {
+            pendingCommit.recordStored(cacheKey, translated);
+            cache.put(cacheKey, translated);
+        }
+        return translated;
+    }
+
+    private void rememberUnchangedSegment(String cacheKey) {
+        if (unchangedSegments.size() >= MAXIMUM_UNCHANGED_SEGMENTS) {
+            unchangedSegments.clear();
+        }
+        unchangedSegments.add(cacheKey);
+    }
+
+    /** Whether {@code failure} says the answer had fewer lines than the text, wrapped or not. */
+    private static boolean droppedLine(Throwable failure) {
+        Throwable current = failure;
+        for (int depth = 0; current != null && depth < 16; depth++) {
+            if (current instanceof TranslationOutputValidator.DroppedLineException) {
+                return true;
+            }
+            Throwable cause = current.getCause();
+            current = cause == current ? null : cause;
+        }
+        return false;
     }
 
     /** Wall-clock milliseconds since {@code startedAtNanos}, never negative. */

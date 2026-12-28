@@ -39,6 +39,8 @@
   清單只能把面關掉，不能把粗開關關掉的面打開。認不得的名稱直接忽略（`Parsed.unknown()`），不要因此報錯或
   讓整份設定失效。新增 `TextKind` 時要同時更新 `TranslationKindPolicy` 的分組與
   `CoreSelfTest.narrowsSurfacesWithExplicitExclusions`。
+- **檔案鎖不要蓋到檔案內容**：Windows 的鎖是強制的，連同一個程式用另一個 channel 寫入也會被擋；CI 只跑 Linux，
+  看不出來。`VerifiedDownloader` 因此只鎖 `CLAIM_POSITION` 那一個位元組，由 `CoreSelfTest` 檢查。
 - **`TargetLanguage.displayName()` 保持各語言的自稱**（简体中文／繁體中文／日本語）：`TranslationPrompt`
   用它組提示詞，`CoreSelfTest` 也把它當契約測，不要改成語言鍵。
 - **改到非 PR 路徑的程式碼要手動觸發 `legacy-targets.yml` 驗證**：`platforms/forge/shared/legacy-common`
@@ -46,6 +48,16 @@
   只在 `legacy-targets.yml` 編譯，PR 的 `主要建置` 完全看不到它們。改到那些層之後要跑
   `gh workflow run legacy-targets.yml --ref <branch>` 並確認 24 個目標全綠，否則會等到每週排程
   才發現紅燈（2026-10-22 就差點把未編譯過的 `legacy-common` 改動合進 `main`）。
+- **`mixin` 套件只能放 mixin**：設定檔 `package` 底下的類別全歸 Mixin 管，一般類別放進去可以編譯，但被注入的
+  程式第一次引用就拋出 `IllegalClassLoadError`（Fabric 的 HUD 指示器輔助類別就因此讓 26.x 一進世界就崩潰）。
+  輔助類別放在上一層套件，類別與被呼叫的成員都要是 `public`，因為注入的程式會併進 Minecraft 的類別。
+  `validateMixinConfigs` 會擋下沒有 `@Mixin` 的檔案。
+- **26.x 的 mixin 注入點要存在於該版本遊戲**：26.x 沒有 refmap，編譯器不看 `@Inject(method = "...")`
+  的字串，目標消失時建置照樣全綠，要等遊戲載入那個類別才崩潰（26.4 的告示牌畫面就讓三個載入器進任何
+  世界都崩潰）。`gradle/mixin-target-verify.gradle` 的 `verifyMixinTargets` 會讀 JAR 內的 mixin，比對注入點
+  與 `@Shadow` 成員是否宣告在目標類別本身；標了 `require = 0` 的只警告。新增遊戲版本時先看這項結果，
+  不要用 `require = 0` 蓋掉失敗。Fabric 的 CI 只建合併檔，成員版本自己的 `build` 檢查不會執行，
+  所以由 `platforms/fabric/26.x/bundle/build.gradle` 明確依賴。
 - **Forge 26.x 相鄰版本共用 API 層**：`platforms/forge/26.x/shared/api/<版本範圍>` 只放一份多個版本
   完全相同的 API 檔案，各版本在 `api/<版本>` 只保留真正不同的 override。`platforms/forge/26.x/shared.gradle`
   的 `sourceLayers` 是依序掛載的層清單：26.2 與 26.3 都先掛 `api/26.2-26.3`，再各掛自己的

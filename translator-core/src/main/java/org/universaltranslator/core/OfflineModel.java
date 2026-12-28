@@ -1,5 +1,6 @@
 package org.universaltranslator.core;
 
+import java.nio.file.Path;
 import java.util.Locale;
 
 /** Supported offline models and their user-facing metadata. */
@@ -16,6 +17,9 @@ public enum OfflineModel {
             "qwen2.5-1.5b-instruct-q4-k-m",
             "qwen2.5-1.5b-instruct-q4_k_m.gguf",
             1_117_320_736L);
+
+    /** Below the directory of the offline engine. */
+    public static final String DIRECTORY = "models";
 
     private final String configName;
     private final String displayName;
@@ -51,6 +55,15 @@ public enum OfflineModel {
 
     public String modelFile() {
         return modelFile;
+    }
+
+    /** Where the model is stored below the directory of the offline engine. */
+    public Path file(Path root) {
+        return file(root, modelId, modelFile);
+    }
+
+    public static Path file(Path root, String modelId, String modelFile) {
+        return root.resolve(DIRECTORY).resolve(modelId).resolve(modelFile);
     }
 
     public long expectedBytes() {
