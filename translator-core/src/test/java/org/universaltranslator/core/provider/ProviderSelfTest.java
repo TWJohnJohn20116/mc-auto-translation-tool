@@ -55,6 +55,7 @@ public final class ProviderSelfTest {
         createsTheServicesThePlayerAdds();
         completesTheAddressesOfRelays();
         managesTheOfflineModelsOnDisk();
+        measuresTheSpeedOfADownload();
         cyclesTheCompleteProviderCatalog();
         keepsLlmEditorCredentialsProviderSpecific();
         doesNotLeakVolcengineSecretsIntoHeaders();
@@ -2107,6 +2108,32 @@ public final class ProviderSelfTest {
             Files.deleteIfExists(root.resolve(OfflineModel.DIRECTORY));
             Files.deleteIfExists(root);
         }
+    }
+
+    private static void measuresTheSpeedOfADownload() {
+        final long second = 1_000_000_000L;
+        // An arbitrary origin that may be negative, and a part an earlier download left.
+        long start = -3L * second;
+        TransferRate rate = new TransferRate();
+        assertEquals(TransferRate.UNKNOWN, rate.bytesPerSecond(start));
+        for (int tenth = 0; tenth <= 100; tenth++) {
+            rate.record(start + tenth * second / 10L, 500_000_000L + tenth * 200_000L);
+            if (tenth == 5) {
+                assertEquals(TransferRate.UNKNOWN, rate.bytesPerSecond(start + second / 2L));
+            }
+        }
+        long now = start + 10L * second;
+        assertEquals(2_000_000L, rate.bytesPerSecond(now));
+        // Steady for half a second, then falling while nothing arrives.
+        assertEquals(2_000_000L, rate.bytesPerSecond(now + second / 4L));
+        long falling = rate.bytesPerSecond(now + 2L * second);
+        assertTrue(falling > 0L && falling < 2_000_000L);
+        assertEquals(0L, rate.bytesPerSecond(now + 6L * second));
+        // A source that starts over is not a download with a negative speed.
+        rate.record(now + 7L * second, 0L);
+        assertEquals(TransferRate.UNKNOWN, rate.bytesPerSecond(now + 7L * second));
+        rate.record(now + 9L * second, 600_000L);
+        assertEquals(300_000L, rate.bytesPerSecond(now + 9L * second));
     }
 
     /** The card used to offer a download while the engine was fetching the same file. */

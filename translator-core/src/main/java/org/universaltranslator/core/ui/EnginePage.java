@@ -396,6 +396,7 @@ final class EnginePage {
     /** Pressing the card chooses the model; its buttons download and delete it. */
     private UiRow modelCard(final OfflineModel model) {
         final String delete = tr(ENGINE + "delete");
+        final String description = tr(ENGINE + "model_" + model.configName());
         final Map<Act, String> captions = new EnumMap<Act, String>(Act.class);
         for (Act act : Act.values()) {
             captions.put(act, act.caption.isEmpty() ? act == Act.DELETE ? delete : "" : tr(OFFLINE + act.caption));
@@ -406,7 +407,8 @@ final class EnginePage {
                 .button(delete, () -> files.state(model) == OfflineModelFiles.State.PARTIAL
                         && !host.offlineModelInUse(model), () -> run(Act.DELETE, model))
                 .block(new EngineBlocks.Model(() -> draft.offlineModel() == model,
-                        tr(ENGINE + "model_" + model.configName()), () -> modelState(model),
+                        () -> arriving(model) ? transferDetails(files.bytesPerSecond(model), files.bytes(model),
+                                model.expectedBytes()) : description, () -> modelState(model),
                         () -> files.state(model) == OfflineModelFiles.State.DOWNLOADING ? percent(model) : -1));
     }
 
@@ -444,6 +446,26 @@ final class EnginePage {
             default:
                 return tr(OFFLINE + "installed");
         }
+    }
+
+    /** Whether more of the model is still to come, and not only its check. */
+    private boolean arriving(OfflineModel model) {
+        return files.state(model) == OfflineModelFiles.State.DOWNLOADING && !files.stopping(model)
+                && files.bytes(model) < model.expectedBytes();
+    }
+
+    /**
+     * The speed first, because a narrow card cuts the end off.
+     *
+     * @param speed bytes per second, or negative while that is not known
+     */
+    static String transferDetails(long speed, long done, long total) {
+        String amount = size(done) + " / " + size(total);
+        if (speed < 0L) {
+            return amount;
+        }
+        return (speed < 1_000_000L ? speed / 1_000L + " KB/s"
+                : String.format(Locale.ROOT, "%.1f MB/s", Double.valueOf(speed / 1.0E6D))) + " \u00B7 " + amount;
     }
 
     private static String size(long bytes) {

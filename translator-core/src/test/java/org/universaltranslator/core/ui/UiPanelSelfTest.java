@@ -523,6 +523,11 @@ public final class UiPanelSelfTest {
     }
 
     private static void managesTheOfflineModels() {
+        equal("45 MB / 1.1 GB", EnginePage.transferDetails(-1L, 45_600_000L, 1_117_320_736L));
+        equal("0 KB/s \u00B7 45 MB / 1.1 GB", EnginePage.transferDetails(0L, 45_600_000L, 1_117_320_736L));
+        equal("850 KB/s \u00B7 45 MB / 491 MB", EnginePage.transferDetails(850_900L, 45_600_000L, 491_400_032L));
+        equal("12.3 MB/s \u00B7 1.0 GB / 1.1 GB",
+                EnginePage.transferDetails(12_340_000L, 1_000_000_000L, 1_117_320_736L));
         Path root = null;
         try {
             root = Files.createTempDirectory("ui-offline-models");

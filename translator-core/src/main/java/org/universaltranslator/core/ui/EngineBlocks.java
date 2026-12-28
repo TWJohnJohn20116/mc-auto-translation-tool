@@ -175,12 +175,12 @@ final class EngineBlocks {
         private static final int INSET = 6;
         private static final int BAR = 4;
         private final BooleanSupplier chosen;
-        private final String details;
+        private final Supplier<String> details;
         private final Supplier<String> state;
         private final IntSupplier percent;
 
         /** @param percent progress of a running download, or -1 */
-        Model(BooleanSupplier chosen, String details, Supplier<String> state, IntSupplier percent) {
+        Model(BooleanSupplier chosen, Supplier<String> details, Supplier<String> state, IntSupplier percent) {
             this.chosen = chosen;
             this.details = details;
             this.state = state;
@@ -220,7 +220,7 @@ final class EngineBlocks {
             stage.canvas.text(UiText.ellipsize(metrics, row.label, name), left, card.top + 5, theme.text);
             String shown = UiText.ellipsize(metrics, state.get(), right - left - name - INSET);
             stage.canvas.text(shown, right - metrics.width(shown), card.top + 5, muted);
-            stage.canvas.text(UiText.ellipsize(metrics, details, right - left), left, card.top + 16, muted);
+            stage.canvas.text(UiText.ellipsize(metrics, details.get(), right - left), left, card.top + 16, muted);
 
             int top = card.bottom - 5 - BUTTON;
             int buttons = UiControls.buttons(stage, row, right, top, BUTTON, right - left, true);

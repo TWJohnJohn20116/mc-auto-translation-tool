@@ -46,6 +46,7 @@ public final class OfflineModelFiles {
         /** Set once the player's wish has ended it, and not when it was finished before that. */
         private volatile boolean stopped;
         private volatile long bytes;
+        private final TransferRate rate = new TransferRate();
         private volatile String failure = "";
     }
 
@@ -125,7 +126,10 @@ public final class OfflineModelFiles {
 
     private static void carryOut(final Transfer transfer, Fetch fetch) throws IOException, InterruptedException {
         try {
-            fetch.run((done, total) -> transfer.bytes = done, () -> transfer.cancelled);
+            fetch.run((done, total) -> {
+                transfer.bytes = done;
+                transfer.rate.record(System.nanoTime(), done);
+            }, () -> transfer.cancelled);
         } catch (InterruptedException ended) {
             transfer.stopped = transfer.cancelled;
             throw ended;
@@ -152,6 +156,13 @@ public final class OfflineModelFiles {
     public long bytes(OfflineModel model) {
         Path file = file(model);
         return downloading(file) ? downloaded(file) : scan(model).bytes;
+    }
+
+    /** How fast the running download is, or a negative number while that is not known. */
+    public long bytesPerSecond(OfflineModel model) {
+        Transfer transfer = TRANSFERS.get(file(model));
+        return transfer == null || !transfer.running
+                ? TransferRate.UNKNOWN : transfer.rate.bytesPerSecond(System.nanoTime());
     }
 
     /** Whether the player stopped the running download and it has not come to its end yet. */
