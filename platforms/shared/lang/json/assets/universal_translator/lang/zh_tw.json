@@ -33,13 +33,7 @@
   "screen.universal_translator.option.hud_drag_hint": "拖曳方塊來移動指示器",
   "screen.universal_translator.hud.color": "顏色",
   "screen.universal_translator.hud.size": "大小",
-  "screen.universal_translator.hud.margin": "邊距",
-  "screen.universal_translator.hud.text": "旁邊的文字",
-  "screen.universal_translator.hud.moments": "什麼時候顯示",
-  "screen.universal_translator.hud.no_text": "無文字",
-  "screen.universal_translator.hud.card_status": "翻譯中",
-  "screen.universal_translator.hud.card_active": "翻譯時",
-  "screen.universal_translator.hud.card_off": "關閉時",
+  "screen.universal_translator.hud.margin": "離畫面邊緣",
   "screen.universal_translator.engine.change": "更換",
   "screen.universal_translator.engine.sections": "分頁",
   "screen.universal_translator.engine.privacy_local": "文字只留在這台電腦",
@@ -385,9 +379,8 @@
   ,"key.universal_translator.show_status": "按住顯示翻譯狀態"
   ,"screen.universal_translator.option.chat_marks": "標示聊天的翻譯狀態：%s"
   ,"screen.universal_translator.hud.marks_hint": "聊天訊息還在翻譯時在後面加上「…」，翻譯失敗時加上「!」。"
-  ,"screen.universal_translator.hud.card_key": "按住鍵"
   ,"screen.universal_translator.hud.key": "顯示狀態的按鍵"
-  ,"screen.universal_translator.hud.key_hint": "選「按住鍵」後，按住右上方標示的按鍵才會顯示。點那個按鍵可以更換，也能在「選項 → 控制」更改。"
+  ,"screen.universal_translator.hud.key_hint": "點這個按鍵可以更換，也能在「選項 → 控制」更改。"
   ,"screen.universal_translator.hud.key_press": "按下按鍵…"
   ,"value.universal_translator.hud_visibility.while_holding": "按住按鍵時"
   ,"hud.universal_translator.working": "正在翻譯 %s 段"
@@ -412,4 +405,31 @@
   ,"hud.universal_translator.mark_working": "正在翻譯"
   ,"hud.universal_translator.mark_failed": "翻譯失敗，會自動重試"
   ,"hud.universal_translator.on": "翻譯已開啟"
+  ,"screen.universal_translator.hud.tab_when": "顯示時機"
+  ,"screen.universal_translator.hud.tab_look": "外觀"
+  ,"screen.universal_translator.hud.mode_always": "一直顯示"
+  ,"screen.universal_translator.hud.mode_always_hint": "沒事時只留一個小打勾"
+  ,"screen.universal_translator.hud.mode_active": "有動靜才出現"
+  ,"screen.universal_translator.hud.mode_active_hint": "翻譯、下載、失敗時才出現"
+  ,"screen.universal_translator.hud.mode_hold": "按住按鍵才出現"
+  ,"screen.universal_translator.hud.mode_hold_hint": "平常完全不顯示"
+  ,"screen.universal_translator.hud.mode_none": "不顯示"
+  ,"screen.universal_translator.hud.mode_none_hint": "畫面上不會出現狀態"
+  ,"screen.universal_translator.hud.state": "預覽的狀態"
+  ,"screen.universal_translator.hud.state_idle": "沒事"
+  ,"screen.universal_translator.hud.state_working": "翻譯中"
+  ,"screen.universal_translator.hud.state_done": "翻好了"
+  ,"screen.universal_translator.hud.state_failed": "失敗"
+  ,"screen.universal_translator.hud.state_off": "已關閉"
+  ,"screen.universal_translator.hud.actual": "實際大小"
+  ,"screen.universal_translator.hud.while_key": "按住 %s 時"
+  ,"screen.universal_translator.hud.quiet": "沒事時不顯示"
+  ,"screen.universal_translator.hud.hidden": "不會出現在畫面上"
+  ,"screen.universal_translator.hud.small": "小"
+  ,"screen.universal_translator.hud.medium": "中"
+  ,"screen.universal_translator.hud.large": "大"
+  ,"screen.universal_translator.hud.near": "貼邊"
+  ,"screen.universal_translator.hud.normal": "一般"
+  ,"screen.universal_translator.hud.far": "遠一點"
+  ,"screen.universal_translator.hud.show_text": "顯示文字說明"
 }

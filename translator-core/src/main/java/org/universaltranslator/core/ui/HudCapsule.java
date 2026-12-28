@@ -60,6 +60,7 @@ public final class HudCapsule {
     public static void draw(UiCanvas canvas, UiRect area, HudStatus.State state, int idleColor, int size,
             boolean mirrored, String text, long clock) {
         canvas.softFill(area.left, area.top, area.right, area.bottom, area.height() / 2, BACKGROUND);
+        canvas.layer();
         int iconLeft = mirrored ? area.right - PADDING - size : area.left + PADDING;
         icon(canvas, state, iconLeft, area.top + (area.height() - size) / 2, size,
                 state == HudStatus.State.IDLE ? idleColor : color(state), clock);

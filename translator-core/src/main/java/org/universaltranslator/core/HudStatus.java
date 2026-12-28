@@ -76,6 +76,8 @@ public final class HudStatus {
     static final long FAILED_MILLIS = 3_000L;
     /** One text that could not be translated says little about the service, so that passes by itself. */
     static final long FAILED_TEXT_MILLIS = 6_000L;
+    /** Being switched off is news for this long. */
+    static final long OFF_MILLIS = 4_000L;
     private static final long NONE = Long.MIN_VALUE;
     private static final String OFFLINE_FAILED = "离线翻译失败：";
     private static final String IN_PROGRESS = "正在";
@@ -93,6 +95,8 @@ public final class HudStatus {
     private int remaining;
     private long doneCount;
     private long doneUntil = NONE;
+    private long offSince = NONE;
+    private long updatedAt;
     private View view = new View(State.IDLE, "", null, false);
 
     /**
@@ -117,6 +121,8 @@ public final class HudStatus {
             announced = false;
             doneUntil = NONE;
         }
+        updatedAt = now;
+        offSince = enabled ? NONE : offSince == NONE ? now : offSince;
         followFailures(now, translated, failed, failureReason);
         followWork(now, inFlight, translated);
         seenTranslated = translated;
@@ -144,6 +150,12 @@ public final class HudStatus {
             return show(State.DONE, "done", Long.valueOf(doneCount), false);
         }
         return show(State.IDLE, "", null, false);
+    }
+
+    /** Whether the last update has something to report; that translation is off only counts at first. */
+    public boolean hasNews() {
+        State state = view.state();
+        return state != State.IDLE && (state != State.OFF || updatedAt - offSince < OFF_MILLIS);
     }
 
     private void followFailures(long now, long translated, long failed, String reason) {

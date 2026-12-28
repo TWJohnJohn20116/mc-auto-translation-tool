@@ -230,6 +230,20 @@ public final class UiShapes {
         }
     }
 
+    /** Fills what {@link #roundFill} leaves of the four corners. */
+    public static void corners(UiCanvas canvas, int left, int top, int right, int bottom, int radius, int argb) {
+        int corner = Math.max(0, Math.min(radius, Math.min(right - left, bottom - top) / 2));
+        for (int row = 0; row < corner; row++) {
+            int inset = inset(corner, row);
+            if (inset > 0) {
+                canvas.fill(left, top + row, left + inset, top + row + 1, argb);
+                canvas.fill(right - inset, top + row, right, top + row + 1, argb);
+                canvas.fill(left, bottom - row - 1, left + inset, bottom - row, argb);
+                canvas.fill(right - inset, bottom - row - 1, right, bottom - row, argb);
+            }
+        }
+    }
+
     /** Pixels cut from each end of the given row, measured at the middle of that row. */
     private static int inset(int radius, int row) {
         double distance = radius - row - 0.5D;

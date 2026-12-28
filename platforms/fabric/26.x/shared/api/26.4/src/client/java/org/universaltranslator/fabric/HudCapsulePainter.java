@@ -54,6 +54,11 @@ public final class HudCapsulePainter {
         return name(SHOW);
     }
 
+    /** Name of the key that switches translation, or empty when it has none. */
+    static String toggleKeyName() {
+        return name(KeyMapping.get("key.universal_translator.toggle_translation"));
+    }
+
     /** Takes effect and is stored at once, like a key chosen in the controls of the game. */
     static void changeKey(KeyEvent event) {
         SHOW.setKey(InputConstants.getKey(event));
@@ -79,7 +84,7 @@ public final class HudCapsulePainter {
                 FabricTranslationRuntimeBase.engineStatus(), TranslationActivity.inFlight(),
                 TranslationActivity.translated(), TranslationActivity.failed(),
                 TranslationActivity.lastFailureReason());
-        if (!shown(settings.getVisibility(), view.state())) {
+        if (!shown(settings.getVisibility())) {
             return;
         }
 
@@ -91,19 +96,19 @@ public final class HudCapsulePainter {
         int margin = settings.getMargin();
         int left = (corner.isRight() ? screenWidth - margin - size : margin) + settings.getOffsetX();
         int top = (corner.isBottom() ? screenHeight - margin - size : margin) + settings.getOffsetY();
-        String text = HudCapsule.fit(metrics, text(home, settings, view, now), size, screenWidth);
+        String text = HudCapsule.fit(metrics, text(settings, view, now), size, screenWidth);
         UiRect area = HudCapsule.place(metrics, corner, left, top, size, text, screenWidth, screenHeight);
         HudCapsule.draw(new SelfDrawnCanvas(graphics, font), area, view.state(), settings.getColor().argb(), size,
                 corner.isRight(), text, now);
     }
 
-    private static boolean shown(HudIndicatorVisibility visibility, HudStatus.State state) {
+    private static boolean shown(HudIndicatorVisibility visibility) {
         switch (visibility) {
             case WHILE_TRANSLATING:
-                // A download or a problem is why nothing is being translated, so both count.
-                return state != HudStatus.State.IDLE && state != HudStatus.State.OFF;
             case WHEN_DISABLED:
-                return state == HudStatus.State.OFF;
+                // A download or a problem is why nothing is being translated, so both count. The settings
+                // of 26.4 no longer offer the second of the two, which a file may still contain.
+                return STATUS.hasNews();
             case WHILE_HOLDING:
                 return SHOW.isDown();
             default:
@@ -111,18 +116,9 @@ public final class HudCapsulePainter {
         }
     }
 
-    private static String text(HomeQuickSettingsState home, HudIndicatorSettings settings,
-            HudStatus.View view, long now) {
-        HudIndicatorContent content = settings.getContent();
-        if (view.state() == HudStatus.State.IDLE) {
-            if (content == HudIndicatorContent.LANGUAGE) {
-                return home.getTargetLanguage();
-            }
-            if (content == HudIndicatorContent.PROVIDER) {
-                return home.getProvider();
-            }
-        }
-        if (content == HudIndicatorContent.DOT && view.state() != HudStatus.State.FAILED) {
+    /** Every content but the bare icon explains the status; the language and the provider never change. */
+    private static String text(HudIndicatorSettings settings, HudStatus.View view, long now) {
+        if (settings.getContent() == HudIndicatorContent.DOT && view.state() != HudStatus.State.FAILED) {
             return "";
         }
         if (view != phraseOf || now - phraseAt >= HudLabelCache.REFRESH_MILLIS) {
@@ -130,7 +126,7 @@ public final class HudCapsulePainter {
             phraseAt = now;
             phrase = view.text((key, arguments) -> Component.translatable(key, arguments).getString(),
                     name(KeyMapping.get("key.universal_translator.open_settings")),
-                    name(KeyMapping.get("key.universal_translator.toggle_translation")));
+                    toggleKeyName());
         }
         if (phrase.isEmpty() && settings.getVisibility() == HudIndicatorVisibility.WHILE_HOLDING) {
             // Whoever holds the key is asking, and an icon alone would be a poor answer.

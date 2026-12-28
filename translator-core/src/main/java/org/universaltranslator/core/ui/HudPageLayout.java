@@ -1,45 +1,48 @@
 package org.universaltranslator.core.ui;
 
 import org.universaltranslator.core.HudIndicatorColor;
-import org.universaltranslator.core.HudIndicatorContent;
-import org.universaltranslator.core.HudIndicatorVisibility;
-import org.universaltranslator.core.HudStatus;
 
-/** The HUD page as a picture: a large preview, colour swatches, sliders and illustrated cards. */
+/**
+ * The HUD page: on the left what the player will see, on the right a tab for when it is shown and one
+ * for its looks, and below both the marks in the chat.
+ */
 final class HudPageLayout implements UiPageLayout {
-    /** Captions of the picture, which are shorter than the row labels of the plain page. */
     static final class Captions {
         String color;
         String size;
         String margin;
-        String text;
-        String moments;
-        /** In the order of {@link HudIndicatorContent}. */
-        String[] contentCards;
-        /** In the order of {@link HudIndicatorVisibility}. */
-        String[] momentCards;
+        /** One line under the name of each choice of the first tab. */
+        String[] modeHints;
+        String working;
+        String failed;
     }
 
-    private interface CardArt {
-        void draw(int index, UiRect card);
-    }
+    private static final String[][] MODE_ICONS = {
+            UiShapes.CHECK, UiShapes.SPEECH, UiShapes.KEY, UiShapes.CROSS};
+    /** Number of the choice that needs a key. */
+    private static final int HOLD = 2;
 
     private static final int EDGE = 8;
-    private static final int COLUMN_GAP = 14;
-    private static final int BLOCK_GAP = 8;
+    private static final int COLUMN_GAP = 12;
+    private static final int ROW = UiPanelLayout.ROW_HEIGHT;
     private static final int CAPTION = UiControls.CAPTION;
     private static final int GLYPH_HEIGHT = UiControls.GLYPH_HEIGHT;
-    private static final int CARD_HEIGHT = 26;
-    private static final int CARD_GAP = 3;
+    private static final int CARD = 14;
+    private static final int SPACE = 5;
+    private static final int CLOSE_UP = 24;
+    private static final int CLOSE_UP_MAXIMUM = 56;
+    private static final int TABS = 16;
+    private static final int TABS_GAP = 6;
+    private static final int MODES = 4;
+    private static final int MODE_GAP = 3;
+    private static final int MODE_MAXIMUM = 32;
+    private static final int MODE_ICON = 20;
+    private static final int KEY_HEIGHT = 14;
     private static final int SWATCH_ROW = 16;
-    /** How far the button with the key reaches above the caption it stands beside. */
-    private static final int KEY_RISE = 3;
-    private static final int SLIDER = UiControls.SLIDER;
-    private static final int CONTROLS = CAPTION + SWATCH_ROW + SLIDER * 2;
-    private static final int MIN_PREVIEW = CONTROLS + 12;
+    private static final int LOOKS = CAPTION + SWATCH_ROW + (CAPTION + CARD) * 2 + ROW;
+    private static final int COLUMN = TABS + TABS_GAP + LOOKS + 6;
     private static final int MIN_WIDTH = 290 + EDGE * 2;
-    private static final int MIN_HEIGHT = UiPanelLayout.ROW_HEIGHT + EDGE + MIN_PREVIEW + BLOCK_GAP
-            + CAPTION + CARD_HEIGHT + EDGE;
+    private static final int MIN_HEIGHT = EDGE + COLUMN + SPACE + ROW;
 
     private final HudPreviewControl preview;
     private final Captions captions;
@@ -54,75 +57,136 @@ final class HudPageLayout implements UiPageLayout {
         return width >= MIN_WIDTH && height >= MIN_HEIGHT;
     }
 
-    /** The hints are worth their line only where the picture keeps a sensible size without it. */
+    /** The hints are worth their line only where the pictures keep a sensible size without it. */
     @Override
     public boolean needsNote(int height) {
-        return height >= MIN_HEIGHT + UiPanelLayout.NOTE_HEIGHT;
+        return height >= MIN_HEIGHT + UiPanelLayout.NOTE_HEIGHT * 2;
     }
 
     @Override
     public void draw(UiPanel.Stage stage, UiRect area) {
-        int rowBottom = area.top + UiPanelLayout.ROW_HEIGHT;
-        int half = area.left + area.width() / 2;
-        stage.plainRow(stage.row("hud"), new UiRect(area.left, area.top, half, rowBottom));
-        stage.plainRow(stage.row("hud-marks"), new UiRect(half, area.top, area.right, rowBottom));
-
         int left = area.left + EDGE;
         int right = area.right - EDGE;
-        int split = left + (right - left - COLUMN_GAP) * 3 / 5;
-        int second = split + COLUMN_GAP;
-        int top = rowBottom + EDGE;
-        int room = area.bottom - EDGE - CARD_HEIGHT - CAPTION - BLOCK_GAP - top;
-        // The proportions of the player's own window, as far as the page has the height for them.
-        int height = Math.max(MIN_PREVIEW,
-                Math.min(room, (split - left) * stage.screenHeight / stage.screenWidth));
+        int split = left + (right - left - COLUMN_GAP) * 11 / 20;
+        int top = area.top + EDGE;
+        int marks = area.bottom - ROW;
+        int bottom = marks - SPACE;
+        drawPreviews(stage, new UiRect(left, top, split, bottom));
 
+        UiRect column = new UiRect(split + COLUMN_GAP, top, right, bottom);
+        UiRow tabs = stage.row("hud-tabs");
+        UiControls.tabs(stage, tabs, new UiRect(column.left, top, right, top + TABS));
+        UiRect rest = new UiRect(column.left, top + TABS + TABS_GAP, right, bottom);
+        if (tabs.number.getAsInt() == 0) {
+            drawModes(stage, stage.row("hud-mode"), rest);
+        } else {
+            drawLooks(stage, rest, area.right);
+        }
+
+        stage.canvas.fill(area.left, marks - 1, area.right, marks, stage.theme.rowLine);
+        drawMarks(stage, stage.row("hud-marks"), new UiRect(area.left, marks, area.right, area.bottom));
+    }
+
+    private void drawPreviews(UiPanel.Stage stage, UiRect area) {
         UiRow corner = stage.row(HudPreviewControl.CORNER_ROW);
-        UiRect screen = new UiRect(left, top, split, top + height);
+        int height = Math.min(area.height() - CARD - SPACE * 2 - CLOSE_UP,
+                area.width() * stage.screenHeight / stage.screenWidth);
+        UiRect screen = new UiRect(area.left, area.top, area.right, area.top + height);
         stage.place(corner, screen);
         preview.draw(stage, screen, corner.enabled.getAsBoolean());
 
-        int gap = Math.min(18, (height - CONTROLS) / 2);
-        int y = top;
-        drawSwatches(stage, stage.row("hud-color"), new UiRect(second, y, right, y + CAPTION + SWATCH_ROW));
-        y += CAPTION + SWATCH_ROW + gap;
-        UiControls.slider(stage, stage.row("hud-size"), captions.size, new UiRect(second, y, right, y + SLIDER));
-        y += SLIDER + gap;
-        UiControls.slider(stage, stage.row("hud-margin"), captions.margin, new UiRect(second, y, right, y + SLIDER));
+        int y = screen.bottom + SPACE;
+        choice(stage, stage.row("hud-state"), new UiRect(area.left, y, area.right, y + CARD));
+        y += CARD + SPACE;
+        preview.drawCloseUp(stage, new UiRect(area.left, y, area.right,
+                Math.min(area.bottom, y + CLOSE_UP_MAXIMUM)));
+    }
 
-        int cards = top + height + BLOCK_GAP;
-        int cardsBottom = cards + CAPTION + CARD_HEIGHT;
-        // Four choices on either side, so here the halves are equal.
-        split = left + (right - left - COLUMN_GAP) / 2;
-        second = split + COLUMN_GAP;
-        final HudIndicatorContent[] contents = HudIndicatorContent.values();
-        final UiRow content = stage.row("hud-content");
-        drawCards(stage, content, captions.text, captions.contentCards, new UiRect(left, cards, split, cardsBottom),
-                (index, card) -> drawSample(stage, contents[index], card, content.enabled.getAsBoolean()));
-        final HudIndicatorVisibility[] moments = HudIndicatorVisibility.values();
-        final UiRow moment = stage.row("hud-visibility");
-        UiRow key = stage.row("hud-key");
-        boolean keyed = key.visible.getAsBoolean();
-        String keyName = keyed ? key.value.get() : "";
-        int keyWidth = keyed ? UiControls.buttonWidth(stage.metrics, keyName, (right - second) / 2) : 0;
-        drawCards(stage, moment, UiText.ellipsize(stage.metrics, captions.moments, right - second - keyWidth - 4),
-                captions.momentCards, new UiRect(second, cards, right, cardsBottom),
-                (index, card) -> drawMoments(stage, moments[index], card, moment.enabled.getAsBoolean()));
-        if (keyed) {
-            UiRect button = new UiRect(right - keyWidth, cards - KEY_RISE, right, cards + CAPTION - KEY_RISE + 1);
-            stage.place(key, button);
-            UiControls.button(stage, button, keyName, key.enabled.getAsBoolean(), stage.focused(key.id), key.action);
+    /** A choice without a caption. */
+    private static void choice(UiPanel.Stage stage, UiRow row, UiRect area) {
+        stage.place(row, area);
+        if (stage.focused(row.id)) {
+            UiControls.ring(stage, new UiRect(area.left - 1, area.top - 1, area.right + 1, area.bottom + 1),
+                    UiControls.RADIUS + 1, stage.theme.panel);
+        }
+        UiControls.segments(stage, row, area);
+    }
+
+    private void drawModes(UiPanel.Stage stage, final UiRow row, UiRect area) {
+        UiTheme theme = stage.theme;
+        int height = Math.min(MODE_MAXIMUM, (area.height() - MODE_GAP * (MODES - 1)) / MODES);
+        UiRect all = new UiRect(area.left, area.top, area.right,
+                area.top + height * MODES + MODE_GAP * (MODES - 1));
+        stage.place(row, all);
+        if (stage.focused(row.id)) {
+            UiControls.ring(stage, new UiRect(all.left - 2, all.top - 2, all.right + 2, all.bottom + 2),
+                    UiControls.RADIUS + 1, theme.panel);
+        }
+        int top = area.top;
+        for (int index = 0; index < MODES; index++) {
+            final int option = index;
+            UiRect card = new UiRect(area.left, top, area.right, top + height);
+            boolean chosen = index == row.number.getAsInt();
+            UiControls.card(stage, card, chosen, stage.over(card), true);
+            String[] icon = MODE_ICONS[index];
+            UiShapes.icon(stage.canvas, icon, card.left + (MODE_ICON - icon[0].length()) / 2,
+                    card.top + (height - icon.length) / 2, chosen ? theme.accent : theme.textMuted);
+            stage.click(card, () -> row.change.accept(option));
+
+            int right = card.right - 4;
+            if (index == HOLD) {
+                UiRow key = stage.row("hud-key");
+                if (key.visible.getAsBoolean()) {
+                    right = drawKey(stage, key, card) - 4;
+                }
+            }
+            int text = card.left + MODE_ICON;
+            int y = card.top + (height - GLYPH_HEIGHT - UiControls.LINE) / 2;
+            stage.canvas.text(UiText.ellipsize(stage.metrics, row.options[index], right - text), text, y,
+                    theme.text);
+            stage.canvas.text(UiText.ellipsize(stage.metrics, captions.modeHints[index], right - text), text,
+                    y + UiControls.LINE, theme.textMuted);
+            top += height + MODE_GAP;
         }
     }
 
+    /** @return its left edge */
+    private static int drawKey(UiPanel.Stage stage, UiRow row, UiRect card) {
+        String name = row.value.get();
+        int width = UiControls.buttonWidth(stage.metrics, name, card.width() / 2);
+        int top = card.top + (card.height() - KEY_HEIGHT) / 2;
+        UiRect button = new UiRect(card.right - 5 - width, top, card.right - 5, top + KEY_HEIGHT);
+        stage.place(row, button);
+        UiControls.cardButton(stage, button, name, stage.focused(row.id), row.action);
+        return button.left;
+    }
+
+    private void drawLooks(UiPanel.Stage stage, UiRect area, int edge) {
+        int gap = Math.min(6, (area.height() - LOOKS) / 3);
+        int y = area.top;
+        drawSwatches(stage, stage.row("hud-color"), new UiRect(area.left, y, area.right, y + CAPTION + SWATCH_ROW));
+        y += CAPTION + SWATCH_ROW + gap;
+        captioned(stage, stage.row("hud-size"), captions.size, new UiRect(area.left, y, area.right, y + CAPTION + CARD));
+        y += CAPTION + CARD + gap;
+        captioned(stage, stage.row("hud-margin"), captions.margin,
+                new UiRect(area.left, y, area.right, y + CAPTION + CARD));
+        y += CAPTION + CARD + gap;
+        // A row keeps its text away from its edges, which here has to line up with the rest.
+        stage.plainRow(stage.row("hud-text"), new UiRect(area.left - EDGE, y, edge, y + ROW));
+    }
+
+    private static void captioned(UiPanel.Stage stage, UiRow row, String caption, UiRect area) {
+        UiControls.group(stage, row, caption, area, area.width(), 1);
+        UiControls.segments(stage, row, new UiRect(area.left, area.top + CAPTION, area.right, area.bottom));
+    }
+
     private void drawSwatches(UiPanel.Stage stage, final UiRow row, UiRect area) {
-        UiControls.group(stage, row, captions.color, area, area.width());
+        UiControls.group(stage, row, captions.color, area, area.width(), 1);
         boolean enabled = row.enabled.getAsBoolean();
         HudIndicatorColor[] colors = HudIndicatorColor.values();
         int top = area.top + CAPTION;
         for (int index = 0; index < colors.length; index++) {
             final int option = index;
-            // The first and the last circle line up with the ends of the sliders below them.
             int center = area.left + SWATCH_ROW / 2 + index * (area.width() - SWATCH_ROW) / (colors.length - 1);
             UiRect target = new UiRect(center - SWATCH_ROW / 2, top, center + SWATCH_ROW / 2, top + SWATCH_ROW);
             UiControls.swatch(stage, target, colors[index].argb(), index == row.number.getAsInt(), enabled);
@@ -132,58 +196,25 @@ final class HudPageLayout implements UiPageLayout {
         }
     }
 
-    private static void drawCards(UiPanel.Stage stage, final UiRow row, String caption, String[] names,
-            UiRect area, CardArt art) {
-        UiControls.group(stage, row, caption, area, area.width());
-        boolean enabled = row.enabled.getAsBoolean();
-        int top = area.top + CAPTION;
-        for (int index = 0; index < names.length; index++) {
-            final int option = index;
-            int left = area.left + index * (area.width() + CARD_GAP) / names.length;
-            int right = area.left + (index + 1) * (area.width() + CARD_GAP) / names.length - CARD_GAP;
-            UiRect card = new UiRect(left, top, right, area.bottom);
-            boolean chosen = index == row.number.getAsInt();
-            boolean over = enabled && stage.over(card);
-            UiControls.card(stage, card, chosen, over, enabled);
-            art.draw(index, card);
-            String name = UiText.ellipsize(stage.metrics, names[index], card.width() - 2);
-            stage.canvas.text(name, left + (card.width() - stage.metrics.width(name) + 1) / 2, card.top + 15,
-                    UiControls.cardText(stage.theme, chosen, over, enabled));
-            if (enabled) {
-                stage.click(card, () -> row.change.accept(option));
-            }
+    /** The switch with the two marks it is about, as far as there is room for them. */
+    private void drawMarks(UiPanel.Stage stage, UiRow row, UiRect area) {
+        stage.plainRow(row, area);
+        UiTheme theme = stage.theme;
+        String[] texts = {"\u2026", captions.working, "!", captions.failed};
+        int[] colors = {theme.accent, theme.textMuted, theme.error, theme.textMuted};
+        int[] gaps = {4, 12, 4, 0};
+        int width = 0;
+        for (int index = 0; index < texts.length; index++) {
+            width += stage.metrics.width(texts[index]) + gaps[index];
         }
-    }
-
-    /** The icon with the text this choice puts beside it. */
-    private void drawSample(UiPanel.Stage stage, HudIndicatorContent content, UiRect card, boolean enabled) {
-        String text = UiText.ellipsize(stage.metrics, preview.label(content), card.width() - GLYPH_HEIGHT - 7);
-        int width = GLYPH_HEIGHT + (text.isEmpty() ? 0 : 3 + stage.metrics.width(text));
-        int left = card.left + (card.width() - width) / 2;
-        int top = card.top + 4;
-        boolean status = content == HudIndicatorContent.ACTIVITY;
-        HudCapsule.icon(stage.canvas, status ? HudStatus.State.WORKING : HudStatus.State.IDLE, left, top,
-                GLYPH_HEIGHT, !enabled ? stage.theme.trackOff : status ? stage.theme.accent : stage.theme.success, -1L);
-        stage.canvas.text(text, left + GLYPH_HEIGHT + 3, top, enabled ? stage.theme.text : stage.theme.textDisabled);
-    }
-
-    /** Translation on, translating, translation off; the states in which the indicator shows are lit. */
-    private static void drawMoments(UiPanel.Stage stage, HudIndicatorVisibility moment, UiRect card,
-            boolean enabled) {
-        if (moment == HudIndicatorVisibility.WHILE_HOLDING) {
-            UiShapes.icon(stage.canvas, UiShapes.KEY, card.left + (card.width() - UiShapes.KEY[0].length()) / 2,
-                    card.top + 4, enabled ? stage.theme.success : stage.theme.trackOff);
+        int x = area.left + EDGE + stage.metrics.width(row.label) + 14;
+        if (x + width > area.right - 44) {
             return;
         }
-        boolean always = moment == HudIndicatorVisibility.ALWAYS;
-        boolean[] lit = {always, always || moment == HudIndicatorVisibility.WHILE_TRANSLATING,
-                always || moment == HudIndicatorVisibility.WHEN_DISABLED};
-        String[][] icons = {UiShapes.POWER, UiShapes.SPEECH, UiShapes.POWER};
-        int left = card.left + (card.width() - 31) / 2;
-        for (int index = 0; index < icons.length; index++) {
-            UiShapes.icon(stage.canvas, icons[index], left, card.top + 5, !enabled || !lit[index] ? stage.theme.trackOff
-                    : index == 2 ? stage.theme.error : stage.theme.success);
-            left += icons[index][0].length() + 4;
+        int y = area.top + (area.height() - GLYPH_HEIGHT) / 2;
+        for (int index = 0; index < texts.length; index++) {
+            stage.canvas.text(texts[index], x, y, colors[index]);
+            x += stage.metrics.width(texts[index]) + gaps[index];
         }
     }
 }

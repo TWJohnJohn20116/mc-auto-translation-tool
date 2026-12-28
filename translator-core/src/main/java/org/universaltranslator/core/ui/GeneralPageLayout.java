@@ -99,9 +99,8 @@ final class GeneralPageLayout implements UiPageLayout {
                 theme.border);
         stage.canvas.roundFill(area.left, area.top, area.right, area.bottom, UiControls.RADIUS, theme.scene);
 
-        boolean toEnglish = TargetLanguage.ENGLISH.equals(TargetLanguage.canonicalize(draft.targetLanguage()));
-        String original = toEnglish ? sample(TargetLanguage.JAPANESE) : ENGLISH;
-        String translated = toEnglish ? ENGLISH : sample(draft.targetLanguage());
+        String original = original(draft);
+        String translated = translated(draft);
         if (translated == null) {
             // A language from a file edited by hand; its name is still the truth.
             translated = stage.row("target-language").spokenValue();
@@ -133,6 +132,20 @@ final class GeneralPageLayout implements UiPageLayout {
                 argb(draft.translatedTextColor(), theme.sceneText));
     }
 
+    private static boolean toEnglish(SettingsDraft draft) {
+        return TargetLanguage.ENGLISH.equals(TargetLanguage.canonicalize(draft.targetLanguage()));
+    }
+
+    /** What a player on a server may write. */
+    static String original(SettingsDraft draft) {
+        return toEnglish(draft) ? sample(TargetLanguage.JAPANESE) : ENGLISH;
+    }
+
+    /** The same in the target language, or null for a language that is not in the list. */
+    static String translated(SettingsDraft draft) {
+        return toEnglish(draft) ? ENGLISH : sample(draft.targetLanguage());
+    }
+
     private static String sample(String language) {
         String wanted = TargetLanguage.canonicalize(language);
         for (String[] sample : SAMPLES) {
@@ -144,7 +157,7 @@ final class GeneralPageLayout implements UiPageLayout {
     }
 
     /** @param unchanged colour of a text that keeps its own */
-    private static int argb(TranslationTextColor color, int unchanged) {
+    static int argb(TranslationTextColor color, int unchanged) {
         // Both lists name the same colours of the game; only this one can also leave a text alone.
         return color == null || !color.changesColor() ? unchanged : HudIndicatorColor.valueOf(color.name()).argb();
     }

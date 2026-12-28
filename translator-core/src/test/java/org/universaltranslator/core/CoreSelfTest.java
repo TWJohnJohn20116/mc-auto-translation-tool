@@ -1421,7 +1421,15 @@ public final class CoreSelfTest {
         status.update(7_600L, session, true, "", 0, 15L, 0L, "");
         assertEquals(HudStatus.State.IDLE, status.update(8_200L, session, true, "", 0, 15L, 0L, "").state());
 
+        assertTrue(!status.hasNews());
+
+        // Being off is news at first; saving the settings again meanwhile does not make it new.
         assertEquals("off_key F8", said(status.update(8_300L, new Object(), false, "", 0, 15L, 0L, "")));
+        assertTrue(status.hasNews());
+        status.update(12_299L, new Object(), false, "", 0, 15L, 0L, "");
+        assertTrue(status.hasNews());
+        assertEquals(HudStatus.State.OFF, status.update(12_300L, session, false, "", 0, 15L, 0L, "").state());
+        assertTrue(!status.hasNews());
     }
 
     private static void keepsProblemsReadable() {

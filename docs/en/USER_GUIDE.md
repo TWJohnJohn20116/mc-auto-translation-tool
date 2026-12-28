@@ -84,15 +84,18 @@ The newly redesigned interface features a clean, tabbed layout organized into fo
 > ones are translated. A card with only some of its surfaces off, for example when the file names just
 > `sign`, says “Partly on” and is switched on completely only when you press it. The text of the game's own
 > screens is of the same kind as that of mod screens, so switching off “Mod screens” switches it off too.
-> Under “Never translate”, press Enter or Add to turn a word into a tag and its × to remove it. The HUD tab shows a
-> miniature of the game screen: drag the icon or click a corner to place it, and set its colour,
-> size, margin, text, and when it is shown beside and below; a small window gets a plain list instead.
+> Under “Never translate”, press Enter or Add to turn a word into a tag and its × to remove it. The left side of
+> the HUD tab shows the whole game screen and, below it, the part around the status in its actual size. Click a
+> corner of the screen or drag the status to place it; the buttons in between choose which status to preview. On
+> the right, “When” offers always, when it matters, while holding a key, and never, and “Look” sets the colour, the
+> size, the distance from the edge, and whether to explain in words; a small window gets a plain list instead.
 > In the game the indicator says what is going on: a check mark means all is well, blue dots that texts are
 > being translated and how many, a yellow arrow that the offline model is being downloaded or started, a red
 > exclamation mark why translation failed, and grey that it is switched off. Work that is over in a moment is not
-> announced. The state is spelled out when the text is set to “Translating”; without text, only a failure
-> is. With “Key held” the indicator stays hidden until you hold its key, Left Alt by default; press the name of
-> the key beside the choice to pick another one, or change it under Options, Controls.
+> announced. The state is spelled out while “Explain in words” is on; without it, only a failure
+> is. With “When it matters”, switching translation off is also shown for a few seconds. With “While holding a key”
+> the indicator stays hidden until you hold its key, Left Alt by default; press the name of the key on that choice
+> to pick another one, or change it under Options, Controls.
 > A chat message that takes longer than half a second ends in “…”, and one that failed in “!” until it is
 > retried after about 30 seconds. The same tab switches these marks off.
 > The Engine tab starts with the service in use, and its Change button lists the others. Below it are the

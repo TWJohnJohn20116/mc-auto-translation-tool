@@ -12,6 +12,7 @@ final class UiControls {
     private static final int KNOB = 8;
     static final int SLIDER = CAPTION + KNOB;
     private static final int BUTTON_GAP = 4;
+    private static final int SEGMENT_GAP = 3;
     private static final int SWATCH = 12;
 
     private UiControls() {
@@ -170,8 +171,70 @@ final class UiControls {
         return left;
     }
 
+    /** The options of a choice as tabs, the chosen one underlined. */
+    static void tabs(UiPanel.Stage stage, final UiRow row, UiRect area) {
+        UiTheme theme = stage.theme;
+        int limit = area.width() / row.options.length;
+        int left = area.left;
+        stage.place(row, area);
+        stage.canvas.fill(area.left, area.bottom - 1, area.right, area.bottom, theme.border);
+        for (int index = 0; index < row.options.length; index++) {
+            final int option = index;
+            int width = Math.min(limit, stage.metrics.width(row.options[index]) + 18);
+            UiRect tab = new UiRect(left, area.top, left + width, area.bottom);
+            boolean chosen = index == row.number.getAsInt();
+            boolean over = stage.over(tab);
+            UiRect shape = new UiRect(tab.left + 1, tab.top + 1, tab.right - 1, tab.bottom - 3);
+            if (chosen && stage.focused(row.id)) {
+                ring(stage, shape, RADIUS, theme.panel);
+            } else if (over && !chosen) {
+                stage.canvas.roundFill(shape.left, shape.top, shape.right, shape.bottom, RADIUS,
+                        theme.rowHover);
+            }
+            if (chosen) {
+                stage.canvas.fill(tab.left + 4, tab.bottom - 2, tab.right - 4, tab.bottom, theme.accent);
+            }
+            String name = UiText.ellipsize(stage.metrics, row.options[index], width - 6);
+            stage.canvas.text(name, tab.left + (width - stage.metrics.width(name) + 1) / 2, tab.top + 3,
+                    chosen || over ? theme.text : theme.textMuted);
+            stage.click(tab, () -> row.change.accept(option));
+            left += width;
+        }
+    }
+
+    /** The options of a choice side by side across all of {@code area}, longer names in wider cards. */
+    static void segments(UiPanel.Stage stage, final UiRow row, UiRect area) {
+        boolean enabled = row.enabled.getAsBoolean();
+        int count = row.options.length;
+        int names = 0;
+        for (String option : row.options) {
+            names += stage.metrics.width(option);
+        }
+        int room = area.width() - SEGMENT_GAP * (count - 1);
+        boolean wide = room - names >= count * 6;
+        int before = 0;
+        for (int index = 0; index < count; index++) {
+            final int option = index;
+            int left = area.left + index * SEGMENT_GAP + (wide ? before + (room - names) * index / count
+                    : room * index / count);
+            before += stage.metrics.width(row.options[index]);
+            int right = area.left + index * SEGMENT_GAP + (wide ? before + (room - names) * (index + 1) / count
+                    : room * (index + 1) / count);
+            UiRect card = new UiRect(left, area.top, right, area.bottom);
+            boolean chosen = index == row.number.getAsInt();
+            boolean over = enabled && stage.over(card);
+            card(stage, card, chosen, over, enabled);
+            String name = UiText.ellipsize(stage.metrics, row.options[index], card.width() - 4);
+            stage.canvas.text(name, left + (card.width() - stage.metrics.width(name) + 1) / 2,
+                    card.top + (card.height() - GLYPH_HEIGHT) / 2, cardText(stage.theme, chosen, over, enabled));
+            if (enabled) {
+                stage.click(card, () -> row.change.accept(option));
+            }
+        }
+    }
+
     /** A button that stands out from the card it is on. */
-    private static void cardButton(UiPanel.Stage stage, UiRect area, String caption, boolean focused,
+    static void cardButton(UiPanel.Stage stage, UiRect area, String caption, boolean focused,
             Runnable action) {
         UiTheme theme = stage.theme;
         stage.canvas.roundFill(area.left - 1, area.top - 1, area.right + 1, area.bottom + 1, RADIUS + 1,

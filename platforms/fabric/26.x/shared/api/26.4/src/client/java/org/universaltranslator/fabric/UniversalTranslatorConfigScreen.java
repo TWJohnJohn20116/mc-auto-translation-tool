@@ -327,9 +327,13 @@ final class UniversalTranslatorConfigScreen extends SelfDrawnScreen {
         }
 
         @Override
+        public String toggleKey() {
+            return HudCapsulePainter.toggleKeyName();
+        }
+
+        @Override
         public String hudKey() {
-            String name = choosingHudKey ? "" : HudCapsulePainter.keyName();
-            return name.isEmpty() ? tr("screen.universal_translator.hud.key_press") : name;
+            return choosingHudKey ? "" : HudCapsulePainter.keyName();
         }
 
         @Override

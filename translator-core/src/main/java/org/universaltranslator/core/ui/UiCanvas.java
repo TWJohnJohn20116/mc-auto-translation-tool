@@ -24,6 +24,32 @@ public interface UiCanvas {
         UiShapes.softFill(this, left, top, right, bottom, radius, argb);
     }
 
+    /** Paints over what a rectangle with rounded corners leaves of its bounds, to round off a picture. */
+    default void corners(int left, int top, int right, int bottom, int radius, int argb) {
+        UiShapes.corners(this, left, top, right, bottom, radius, argb);
+    }
+
+    /**
+     * Keeps everything drawn from here on above what is there already. Only needed for shapes smaller
+     * than an interface pixel, which not every client draws in the order of the calls.
+     */
+    default void layer() {
+    }
+
+    /**
+     * Shows a part of a larger drawing.
+     *
+     * @param window  where it appears; nothing outside is touched
+     * @param originX what of the drawing is at the left edge of the window
+     * @param originY what of the drawing is at its top edge
+     * @param scale   size of an interface pixel of the drawing
+     * @param drawing draws in its own coordinates, on this canvas
+     */
+    void view(UiRect window, int originX, int originY, float scale, Runnable drawing);
+
+    /** A landscape with the hotbar, the hearts and the food as the game shows them on a screen of that size. */
+    void gameScene(int width, int height);
+
     /** Draws the logo {@code textures/gui/services/<name>.png} as a square of {@code size}. */
     void logo(String name, int left, int top, int size);
 

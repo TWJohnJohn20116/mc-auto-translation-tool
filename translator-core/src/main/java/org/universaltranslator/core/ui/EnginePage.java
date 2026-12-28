@@ -831,7 +831,7 @@ final class EnginePage {
             drawCard(stage, new UiRect(area.left + EDGE, area.top + 4, area.right - EDGE, area.top + 4 + CARD));
             for (UiRow row : pinned) {
                 if (row.kind == UiRow.Kind.CHOICE && row.visible.getAsBoolean()) {
-                    drawTabs(stage, row, new UiRect(area.left + EDGE, area.bottom - TABS - 2,
+                    UiControls.tabs(stage, row, new UiRect(area.left + EDGE, area.bottom - TABS - 2,
                             area.right - EDGE, area.bottom - 2));
                 }
             }
@@ -877,36 +877,6 @@ final class EnginePage {
             stage.canvas.text(UiText.ellipsize(metrics, state, pill - 10), pillLeft + 5, card.top + 6,
                     theme.tone(stateTone()));
             stage.canvas.text(UiText.ellipsize(metrics, privacy(), room), left, card.top + 19, theme.textMuted);
-        }
-
-        private void drawTabs(UiPanel.Stage stage, final UiRow row, UiRect area) {
-            UiTheme theme = stage.theme;
-            int limit = area.width() / row.options.length;
-            int left = area.left;
-            stage.place(row, area);
-            stage.canvas.fill(area.left, area.bottom - 1, area.right, area.bottom, theme.border);
-            for (int index = 0; index < row.options.length; index++) {
-                final int option = index;
-                int width = Math.min(limit, stage.metrics.width(row.options[index]) + 18);
-                UiRect tab = new UiRect(left, area.top, left + width, area.bottom);
-                boolean chosen = index == row.number.getAsInt();
-                boolean over = stage.over(tab);
-                UiRect shape = new UiRect(tab.left + 1, tab.top + 1, tab.right - 1, tab.bottom - 3);
-                if (chosen && stage.focused(row.id)) {
-                    UiControls.ring(stage, shape, UiControls.RADIUS, theme.panel);
-                } else if (over && !chosen) {
-                    stage.canvas.roundFill(shape.left, shape.top, shape.right, shape.bottom, UiControls.RADIUS,
-                            theme.rowHover);
-                }
-                if (chosen) {
-                    stage.canvas.fill(tab.left + 4, tab.bottom - 2, tab.right - 4, tab.bottom, theme.accent);
-                }
-                String name = UiText.ellipsize(stage.metrics, row.options[index], width - 6);
-                stage.canvas.text(name, tab.left + (width - stage.metrics.width(name) + 1) / 2, tab.top + 3,
-                        chosen || over ? theme.text : theme.textMuted);
-                stage.click(tab, () -> row.change.accept(option));
-                left += width;
-            }
         }
 
         private String barTitle() {

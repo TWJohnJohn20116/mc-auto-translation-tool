@@ -54,9 +54,12 @@
   呈現，對應規則集中在 `ScopeCards`：不要新增設定鍵，個別內容面只有在玩家點該圖卡時才能移除。
   `GeneralPageLayout` 的預覽排法要跟 `RenderTranslationSession.formatOutput` 一致。
   HUD 狀態膠囊（目前只有 Fabric 26.4／26.4.1）分三層：`HudStatus` 決定說什麼與停留多久，`HudCapsule` 負責畫，
-  遊戲與設定頁預覽共用同一份，`HudCapsulePainter` 只接 Minecraft。其他版本仍是 `HudIndicatorPainter` 的方塊。
+  遊戲與設定頁預覽（全畫面與原尺寸近看，都以玩家視窗的座標繪製）共用同一份，`HudCapsulePainter` 只接 Minecraft。其他版本仍是 `HudIndicatorPainter` 的方塊。
   `HudIndicatorVisibility.WHILE_HOLDING` 需要平台註冊按鍵，還沒有按鍵的平台不得提供這個選項。半透明底色用
-  `UiCanvas.softFill`，不要用會重疊的 `roundFill`。
+  `UiCanvas.softFill`，不要用會重疊的 `roundFill`。在 `UiCanvas.view` 內縮小繪製時，圖形會細於一個介面像素，
+  疊在其他圖形上之前要先呼叫 `UiCanvas.layer()`，否則 26.x 會把它排到底層。
+  26.4 的設定頁不再提供 `HudIndicatorContent` 的語言與提供者、`HudIndicatorVisibility.WHEN_DISABLED`，但設定檔與
+  其他版本仍會用到：依最接近的選項顯示，玩家沒有改動時不得改寫原值。
   引擎分頁由 `EnginePage` 負責，各服務的欄位只宣告在 `ServiceField`：新增服務或設定鍵時改這張表，不要在畫面
   另外列欄位；`ProviderSelfTest` 會比對它與 `OnlineProviderConfig.create` 是否一致。金鑰欄位一律用
   `Kind.SECRET`，已儲存的內容不得傳給畫面。
