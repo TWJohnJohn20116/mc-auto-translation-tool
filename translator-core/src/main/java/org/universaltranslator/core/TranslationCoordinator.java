@@ -297,7 +297,9 @@ public final class TranslationCoordinator implements AutoCloseable {
                 return null;
             }
             hits++;
-            output.append(segment, 0, start).append(stored).append(segment, end, segment.length());
+            output.append(segment, 0, start)
+                    .append(traditionalTarget ? TraditionalChinese.convert(stored) : stored)
+                    .append(segment, end, segment.length());
         }
         String restored = output.toString();
         if (restored.equals(text)) {
@@ -1004,7 +1006,10 @@ public final class TranslationCoordinator implements AutoCloseable {
             // it is the entry that the assembled text was rejected for; see PendingCommit.rollback.
             pendingCommit.recordAdopted(cacheKey, translated);
         }
-        return segment.substring(0, start) + translated + segment.substring(end);
+        // On the way out and not before storing, so that entries of earlier versions get it as well.
+        return segment.substring(0, start)
+                + (submission.traditionalTarget ? TraditionalChinese.convert(translated) : translated)
+                + segment.substring(end);
     }
 
     /**

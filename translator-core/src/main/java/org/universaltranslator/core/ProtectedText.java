@@ -76,12 +76,23 @@ public final class ProtectedText {
      */
     private static final String BULLET_CORE = "^[ \\u3000]*(?:" + FORMAT_CODE
             + "[ \\u3000]*)*[\\p{S}\\p{P}]+(?:[ \\u3000]+|(?=\\n)|$|(?=[^\\x00-\\x7F]))";
+    /**
+     * The sender in front of a chat line: {@code <Steve>}, {@code <[VIP] Steve>}.
+     *
+     * <p>Only names in the tab list are protected as such, and a sender may have left, or come from
+     * another server or a command block. A small model rewrote those to {@code Steve:} or dropped
+     * them, after which nobody could tell who had said the line. Only at the start of a line with
+     * text behind it, so that a label in angle brackets is still translated.
+     */
+    private static final String SENDER_CORE = "^[ \\u3000]*(?:" + FORMAT_CODE + ")*"
+            + "<(?:\\[[^\\[\\]<>\\n]{1,24}\\] ?)?[^\\s<>]{1,40}>(?=(?:" + FORMAT_CODE + ")*[ \\u3000]+\\S)";
     // The bullet branch sits before the bare FORMAT_CODE branch on purpose. Java takes the first
     // alternative that matches at the leftmost position, so a formatting code in front of a bullet
     // was consumed on its own and the bullet behind it was never at the start of a line any more,
     // which is the shape every scoreboard and tab list uses ("§7◆ §f<name>").
     private static final String PROTECTED_SOURCE =
-            "(?:" + FORMATTED_VALUE_SOURCE + ")" +
+            "(?:" + SENDER_CORE + ")" +
+            "|(?:" + FORMATTED_VALUE_SOURCE + ")" +
             "|(?:" + BULLET_CORE + ")" +
             "|(?:" + FORMAT_CODE + ")" +
             "|(?:https?://\\S+|www\\.\\S+)" +

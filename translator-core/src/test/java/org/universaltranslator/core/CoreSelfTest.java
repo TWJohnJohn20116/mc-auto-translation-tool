@@ -52,6 +52,8 @@ public final class CoreSelfTest {
         completesQueuedRequestsWhenClosed();
         fallsBackToOriginalOnFailure();
         translatesHanTextForATraditionalTarget();
+        writesTraditionalCharactersOnly();
+        keepsTheSenderOfAChatLine();
         enforcesSafeEndpoints();
         handlesJsonStrings();
         updatesRenderLookupsWithoutBlocking();
@@ -905,6 +907,59 @@ public final class CoreSelfTest {
                 translated = session.lookup("Coins: 42", TextKind.SCOREBOARD_LINE);
             } while ("Coins: 42".equals(translated) && System.currentTimeMillis() < deadline);
             assertEquals("\u91d1\u5e01: 42", translated);
+        }
+    }
+
+    private static void writesTraditionalCharactersOnly() {
+        assertEquals("有人想要交易鑽石換鐵嗎？", TraditionalChinese.convert("有人想要交易钻石換鐵嗎？"));
+        assertEquals("戰鬥開始之後，這裡的關係複雜", TraditionalChinese.convert("战斗开始之后，这里的关系复杂"));
+        assertEquals("製作麵包，怎麼用乾草", TraditionalChinese.convert("制作面包，怎么用干草"));
+        // Text that is right already comes back as it is, with the words that only look alike.
+        for (String correct : new String[] {"皇后走了一公里，只是系統的幹部不乾淨", "控制作用與控制造成的結果",
+                "表面包含全面團結", "Steve: OK, 42%", "日本語のテキスト", ""}) {
+            assertTrue(correct == TraditionalChinese.convert(correct));
+        }
+    }
+
+    /** The small offline models rewrote "<Steve>" to "Steve:" and left other senders out. */
+    private static void keepsTheSenderOfAChatLine() throws Exception {
+        assertEquals("__UT_0__ does anyone want to trade?",
+                ProtectedText.parse("<Steve> does anyone want to trade?").getTemplate());
+        assertEquals("__UT_0__ hello", ProtectedText.parse("\u00a7f<[VIP] \u00a7aSteve> hello",
+                Arrays.asList("Alex"), true).getTemplate());
+        // A label is not a sender, and neither is a comparison within a sentence.
+        assertEquals("<Empty>", ProtectedText.parse("<Empty>").getTemplate());
+        assertEquals("<click here> to join", ProtectedText.parse("<click here> to join").getTemplate());
+        assertEquals("Use <name> to join", ProtectedText.parse("Use <name> to join").getTemplate());
+
+        final AtomicReference<String> asked = new AtomicReference<String>();
+        TranslationProvider mixing = new TranslationProvider() {
+            @Override
+            public String id() {
+                return "mixed-script-test";
+            }
+
+            @Override
+            public String translate(TranslationRequest request) {
+                asked.set(request.getText());
+                return "請在村庄见我";
+            }
+        };
+        TranslationStore store = new TranslationCache(10);
+        String line = "<Alex_2008> meet me at the village";
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                mixing, "auto", "zh-TW", store, 1)) {
+            assertEquals("<Alex_2008> 請在村莊見我", lookupUntilTranslated(session, line, TextKind.CHAT));
+            assertEquals("meet me at the village", asked.get());
+        }
+        // Entries from the store get the same treatment.
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                mixing, "auto", "zh-TW", store, 1)) {
+            assertEquals("<Alex_2008> 請在村莊見我", session.lookup(line, TextKind.CHAT));
+        }
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                mixing, "auto", "zh-CN", 10, 1)) {
+            assertEquals("<Alex_2008> 請在村庄见我", lookupUntilTranslated(session, line, TextKind.CHAT));
         }
     }
 
