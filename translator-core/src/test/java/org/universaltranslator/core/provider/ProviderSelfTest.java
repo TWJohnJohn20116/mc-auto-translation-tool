@@ -1503,6 +1503,36 @@ public final class ProviderSelfTest {
                     }
                 });
         assertEquals(Collections.singletonList("last"), trailing);
+
+        // Nearly out of time when the answer starts; the pause after it is still an ordinary one.
+        final List<String> late = new ArrayList<String>();
+        ServerSentEvents.read(
+                new java.io.SequenceInputStream(
+                        new ByteArrayInputStream("data: one\n".getBytes(StandardCharsets.UTF_8)),
+                        new ByteArrayInputStream("data: two\n".getBytes(StandardCharsets.UTF_8)) {
+                            @Override
+                            public synchronized int read(byte[] target, int offset, int length) {
+                                pause(400L);
+                                return super.read(target, offset, length);
+                            }
+                        }),
+                new ServerSentEvents.PayloadHandler() {
+                    @Override
+                    public boolean onData(String payload) {
+                        late.add(payload);
+                        return true;
+                    }
+                },
+                System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(200L));
+        assertEquals(Arrays.asList("one", "two"), late);
+    }
+
+    private static void pause(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** Collects the partial texts one streaming translation publishes. */

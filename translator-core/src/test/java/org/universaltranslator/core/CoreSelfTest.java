@@ -98,6 +98,7 @@ public final class CoreSelfTest {
         verifiesDownloadedFileHashes();
         reportsVerifiedDownloadProgress();
         promotesCompleteVerifiedPartialDownloads();
+        toleratesSlowDownloads();
         extractsOfflineEngineArchivesSafely();
         normalizesOfflineModelSelections();
         fallsBackToDefaultsForHandEditedCosmeticSettings();
@@ -694,6 +695,15 @@ public final class CoreSelfTest {
         assertTrue(Files.isRegularFile(destination));
         assertFalse(Files.exists(partial));
         assertEquals("complete-model", new String(Files.readAllBytes(destination), StandardCharsets.UTF_8));
+    }
+
+    /** The window used to be 60 milliseconds, which only a connection above 4 MB/s ever satisfied. */
+    private static void toleratesSlowDownloads() {
+        // 64 KB in a second is a slow connection, and a second is no window yet.
+        assertFalse(VerifiedDownloader.stalled(TimeUnit.SECONDS.toNanos(1L), 64L * 1024L));
+        assertFalse(VerifiedDownloader.stalled(TimeUnit.SECONDS.toNanos(59L), 0L));
+        assertFalse(VerifiedDownloader.stalled(TimeUnit.SECONDS.toNanos(61L), 60L * 64L * 1024L));
+        assertTrue(VerifiedDownloader.stalled(TimeUnit.SECONDS.toNanos(61L), 64L * 1024L));
     }
 
     /**
