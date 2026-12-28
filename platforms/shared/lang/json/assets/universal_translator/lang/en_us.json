@@ -54,8 +54,8 @@
   "screen.universal_translator.engine.tab.prompt": "Prompt",
   "screen.universal_translator.engine.download": "Download missing model",
   "screen.universal_translator.engine.fallback": "API if offline fails",
-  "screen.universal_translator.engine.model_lite": "About 491 MB, faster",
-  "screen.universal_translator.engine.model_quality": "About 1.1 GB, more accurate",
+  "screen.universal_translator.engine.model_lite": "491 MB, faster",
+  "screen.universal_translator.engine.model_quality": "1.1 GB, more accurate",
   "screen.universal_translator.engine.test_hint": "Sends one short greeting to see whether this service can translate",
   "screen.universal_translator.engine.test_ok": "Working: %s",
   "screen.universal_translator.engine.clear": "Clear",
@@ -333,13 +333,13 @@
   ,"screen.universal_translator.engine.custom.delete_title": "Delete \"%s\"?"
   ,"screen.universal_translator.engine.custom.delete_text": "Its address, key and model are removed as well once you save."
   ,"screen.universal_translator.engine.offline.needed": "Model not downloaded"
-  ,"screen.universal_translator.engine.offline.absent": "Not downloaded, needs %s"
-  ,"screen.universal_translator.engine.offline.partial": "%s of %s downloaded"
-  ,"screen.universal_translator.engine.offline.downloading": "Downloading %s (%s / %s)"
+  ,"screen.universal_translator.engine.offline.absent": "Not downloaded"
+  ,"screen.universal_translator.engine.offline.partial": "%s downloaded"
+  ,"screen.universal_translator.engine.offline.downloading": "Downloading %s"
   ,"screen.universal_translator.engine.offline.checking": "Checking the file"
   ,"screen.universal_translator.engine.offline.stopping": "Stopping"
-  ,"screen.universal_translator.engine.offline.installed": "Downloaded, takes up %s"
-  ,"screen.universal_translator.engine.offline.in_use": "In use (%s); to delete it, save with another model first"
+  ,"screen.universal_translator.engine.offline.installed": "Downloaded"
+  ,"screen.universal_translator.engine.offline.in_use": "%s is in use. To delete it, choose another model and save first."
   ,"screen.universal_translator.engine.offline.get": "Download"
   ,"screen.universal_translator.engine.offline.resume": "Continue"
   ,"screen.universal_translator.engine.offline.stop": "Stop"

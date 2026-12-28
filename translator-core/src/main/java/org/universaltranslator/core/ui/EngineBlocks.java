@@ -168,62 +168,70 @@ final class EngineBlocks {
         }
     }
 
-    /** What is on disk of one offline model, with a button to change that and maybe a second one. */
+    /** An offline model to choose, with what is on disk of it and the buttons that change that. */
     static final class Model implements UiBlock {
+        private static final int CARD = 48;
         private static final int BUTTON = 14;
+        private static final int INSET = 6;
+        private static final int BAR = 4;
+        private final BooleanSupplier chosen;
+        private final String details;
         private final Supplier<String> state;
-        private final Supplier<String> caption;
         private final IntSupplier percent;
 
-        /**
-         * @param caption what the row does at the moment; empty while it does nothing
-         * @param percent progress of a running download, or -1
-         */
-        Model(Supplier<String> state, Supplier<String> caption, IntSupplier percent) {
+        /** @param percent progress of a running download, or -1 */
+        Model(BooleanSupplier chosen, String details, Supplier<String> state, IntSupplier percent) {
+            this.chosen = chosen;
+            this.details = details;
             this.state = state;
-            this.caption = caption;
             this.percent = percent;
         }
 
         @Override
         public int height(int room) {
-            return 24;
+            return CARD + 3;
+        }
+
+        @Override
+        public int minimumWidth() {
+            return 130;
         }
 
         @Override
         public void draw(UiPanel.Stage stage, UiRow row, UiRect area) {
             UiTheme theme = stage.theme;
             UiMetrics metrics = stage.metrics;
-            int left = area.left + EDGE;
-            int right = area.right - EDGE;
-            int top = area.top + (area.height() - BUTTON) / 2;
-            int limit = (right - left) / 3;
-            stage.place(row, new UiRect(left, area.top, right, area.bottom));
-            if (row.hasButton()) {
-                int width = UiControls.buttonWidth(metrics, row.buttonLabel, limit);
-                UiControls.button(stage, new UiRect(right - width, top, right, top + BUTTON), row.buttonLabel, true,
-                        stage.buttonFocused(row), row.button);
-                right -= width + 4;
+            int margin = stage.inGrid(row) ? 0 : EDGE;
+            UiRect card = new UiRect(area.left + margin, area.top + 1, area.right - margin, area.top + 1 + CARD);
+            stage.place(row, card);
+            if (stage.focused(row.id)) {
+                UiControls.ring(stage, card, UiControls.RADIUS, theme.panel);
             }
-            String action = caption.get();
-            if (!action.isEmpty()) {
-                int width = UiControls.buttonWidth(metrics, action, limit);
-                UiControls.button(stage, new UiRect(right - width, top, right, top + BUTTON), action,
-                        row.enabled.getAsBoolean(), stage.focused(row.id), row.action);
-                right -= width + 4;
-            }
-            int name = Math.min(metrics.width(row.label), (right - left) / 3);
-            stage.canvas.text(UiText.ellipsize(metrics, row.label, name), left, top + 3, theme.text);
-            int textLeft = left + name + 6;
+            boolean current = chosen.getAsBoolean();
+            boolean over = stage.over(card);
+            UiControls.card(stage, card, current, over, true);
+            // Registered before the buttons, so that a press on one of those is theirs.
+            stage.click(card, row.action);
+
+            int left = card.left + INSET;
+            int right = card.right - INSET;
+            int muted = UiControls.cardText(theme, current, over, true);
+            int name = Math.min(metrics.width(row.label), (right - left) / 2);
+            stage.canvas.text(UiText.ellipsize(metrics, row.label, name), left, card.top + 5, theme.text);
+            String shown = UiText.ellipsize(metrics, state.get(), right - left - name - INSET);
+            stage.canvas.text(shown, right - metrics.width(shown), card.top + 5, muted);
+            stage.canvas.text(UiText.ellipsize(metrics, details, right - left), left, card.top + 16, muted);
+
+            int top = card.bottom - 5 - BUTTON;
+            int buttons = UiControls.buttons(stage, row, right, top, BUTTON, right - left, true);
             int done = percent.getAsInt();
-            stage.canvas.text(UiText.ellipsize(metrics, state.get(), right - textLeft), textLeft,
-                    done < 0 ? top + 3 : top, theme.textMuted);
-            if (done >= 0 && right - textLeft > 4) {
-                int bar = top + 11;
-                stage.canvas.roundFill(textLeft, bar, right, bar + 3, 1, theme.trackOff);
-                int filled = (right - textLeft) * done / 100;
+            int end = buttons == right ? right : buttons - INSET;
+            if (done >= 0 && end - left > BAR) {
+                int bar = top + (BUTTON - BAR) / 2;
+                stage.canvas.roundFill(left, bar, end, bar + BAR, 2, theme.trackOff);
+                int filled = (end - left) * done / 100;
                 if (filled > 0) {
-                    stage.canvas.roundFill(textLeft, bar, textLeft + filled, bar + 3, 1, theme.accent);
+                    stage.canvas.roundFill(left, bar, left + filled, bar + BAR, Math.min(2, filled / 2), theme.accent);
                 }
             }
         }

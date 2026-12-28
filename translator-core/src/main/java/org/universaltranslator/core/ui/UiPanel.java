@@ -43,7 +43,7 @@ public final class UiPanel {
     private static final int MESSAGE_ROOM = 110;
     /** Anchor of the accent list; no row uses this id. */
     private static final String ACCENT_ANCHOR = "#accent";
-    /** Follows the id of a row in {@link #focusedRow} while the button beside its field is focused. */
+    /** Between the id of a row and the number of its button in {@link #focusedRow}, while that is focused. */
     private static final String BUTTON = "#button";
     private static final int DIALOG_WIDTH = 236;
     private static final int DIALOG_PADDING = 12;
@@ -108,9 +108,14 @@ public final class UiPanel {
             return zone == Zone.ROW && id.equals(focusedRow);
         }
 
-        /** Whether the keyboard is on the second button of {@code row}. */
-        boolean buttonFocused(UiRow row) {
-            return focused(row.id + BUTTON);
+        /** Whether the keyboard is on the button of {@code row} with that number. */
+        boolean buttonFocused(UiRow row, int number) {
+            return focused(row.id + BUTTON + number);
+        }
+
+        /** Whether the row has others beside it, which the panel then has left a margin around. */
+        boolean inGrid(UiRow row) {
+            return columns(row) > 1;
         }
 
         boolean over(UiRect area) {
@@ -413,7 +418,8 @@ public final class UiPanel {
 
     /** A label and its control do not share a line with others where that leaves them no room. */
     private int columns(UiRow row) {
-        return row.block == null && body.width() / row.columns < COLUMN_MINIMUM ? 1 : row.columns;
+        int minimum = row.block == null ? COLUMN_MINIMUM : row.block.minimumWidth();
+        return body.width() / row.columns < minimum ? 1 : row.columns;
     }
 
     /** @return the row under the pointer, or null */
@@ -671,14 +677,8 @@ public final class UiPanel {
     }
 
     private void drawFieldLine(UiCanvas canvas, UiRow row, int left, int right, int top) {
-        int fieldRight = right;
-        if (row.hasButton()) {
-            int width = UiControls.buttonWidth(metrics, row.buttonLabel, (right - left) / 2 - 4);
-            UiControls.button(stage, new UiRect(right - width, top, right, top + CONTROL_HEIGHT),
-                    row.buttonLabel, true, zone == Zone.ROW && focusedRow.equals(row.id + BUTTON), row.button);
-            fieldRight -= width + 4;
-        }
-        drawFrame(canvas, row, new UiRect(left, top, fieldRight, top + CONTROL_HEIGHT));
+        int buttons = UiControls.buttons(stage, row, right, top, CONTROL_HEIGHT, (right - left) / 2 - 4, false);
+        drawFrame(canvas, row, new UiRect(left, top, buttons == right ? right : buttons - 4, top + CONTROL_HEIGHT));
     }
 
     private void drawFrame(UiCanvas canvas, final UiRow row, UiRect frame) {
@@ -1119,6 +1119,11 @@ public final class UiPanel {
                     }
                     return true;
                 }
+                UiRow pressed = focusedButtonRow();
+                if (pressed != null && pressed.kind == UiRow.Kind.ACTION) {
+                    moveFocus(key == UiKey.RIGHT ? 1 : -1);
+                    return true;
+                }
                 UiRow adjusted = focusedRowModel();
                 if (adjusted == null) {
                     return false;
@@ -1155,7 +1160,7 @@ public final class UiPanel {
         }
         UiRow beside = focusedButtonRow();
         if (beside != null) {
-            beside.button.run();
+            focusedButton(beside).action.run();
             return true;
         }
         UiRow row = focusedRowModel();
@@ -1199,9 +1204,11 @@ public final class UiPanel {
             if (row.focusable()) {
                 zones.add(Zone.ROW);
                 ids.add(row.id);
-                if (row.hasButton()) {
-                    zones.add(Zone.ROW);
-                    ids.add(row.id + BUTTON);
+                for (int number = 0; number < row.buttons.size(); number++) {
+                    if (row.buttons.get(number).shown.getAsBoolean()) {
+                        zones.add(Zone.ROW);
+                        ids.add(row.id + BUTTON + number);
+                    }
                 }
             }
         }
@@ -1236,8 +1243,8 @@ public final class UiPanel {
         zone = zones.get(next);
         focusedRow = ids.get(next);
         if (zone == Zone.ROW) {
-            reveal(focusedRow.endsWith(BUTTON)
-                    ? focusedRow.substring(0, focusedRow.length() - BUTTON.length()) : focusedRow);
+            int button = focusedRow.lastIndexOf(BUTTON);
+            reveal(button < 0 ? focusedRow : focusedRow.substring(0, button));
         }
     }
 
@@ -1420,7 +1427,7 @@ public final class UiPanel {
             case ROW:
                 UiRow beside = focusedButtonRow();
                 if (beside != null) {
-                    return beside.label + ": " + beside.buttonLabel;
+                    return beside.label + ": " + focusedButton(beside).caption.get();
                 }
                 UiRow row = focusedRowModel();
                 if (row == null) {
@@ -1447,12 +1454,23 @@ public final class UiPanel {
 
     /** The row whose button has the keyboard, or null. */
     private UiRow focusedButtonRow() {
-        if (zone != Zone.ROW || !focusedRow.endsWith(BUTTON)) {
+        if (zone != Zone.ROW || !focusedRow.contains(BUTTON)) {
             return null;
         }
         for (UiRow row : visibleRows()) {
-            if (row.hasButton() && focusedRow.equals(row.id + BUTTON)) {
+            if (focusedButton(row) != null) {
                 return row;
+            }
+        }
+        return null;
+    }
+
+    /** The button of {@code row} that has the keyboard, or null. */
+    private UiRow.Button focusedButton(UiRow row) {
+        for (int number = 0; number < row.buttons.size(); number++) {
+            UiRow.Button button = row.buttons.get(number);
+            if (focusedRow.equals(row.id + BUTTON + number) && button.shown.getAsBoolean()) {
+                return button;
             }
         }
         return null;

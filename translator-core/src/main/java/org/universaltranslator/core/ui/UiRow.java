@@ -1,5 +1,7 @@
 package org.universaltranslator.core.ui;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
@@ -13,6 +15,19 @@ import java.util.function.Supplier;
  */
 public final class UiRow {
     enum Kind { TOGGLE, CHOICE, STEPPER, ACTION, TEXT, INFO, CUSTOM }
+
+    /** A small button that belongs to a row and does something other than the row itself. */
+    static final class Button {
+        final Supplier<String> caption;
+        final BooleanSupplier shown;
+        final Runnable action;
+
+        private Button(Supplier<String> caption, BooleanSupplier shown, Runnable action) {
+            this.caption = caption;
+            this.shown = shown;
+            this.action = action;
+        }
+    }
 
     final Kind kind;
     final String id;
@@ -39,10 +54,8 @@ public final class UiRow {
     boolean multiline;
     BooleanSupplier missing = () -> false;
     private Supplier<String> placeholder;
-    /** Caption of the small button beside a text field, or null. */
-    String buttonLabel;
-    BooleanSupplier buttonShown = () -> false;
-    Runnable button;
+    /** From left to right; which of them are shown may change from one frame to the next. */
+    final List<Button> buttons = new ArrayList<Button>(2);
 
     private UiRow(Kind kind, String id, String label) {
         this.kind = kind;
@@ -171,15 +184,14 @@ public final class UiRow {
         return placeholder == null ? hint : placeholder.get();
     }
 
-    UiRow button(String caption, BooleanSupplier shown, Runnable action) {
-        buttonLabel = caption;
-        buttonShown = shown;
-        button = action;
-        return this;
+    UiRow button(final String caption, BooleanSupplier shown, Runnable action) {
+        return button(() -> caption, shown, action);
     }
 
-    boolean hasButton() {
-        return buttonLabel != null && buttonShown.getAsBoolean();
+    /** Adds a button to the right of those the row has already. */
+    UiRow button(Supplier<String> caption, BooleanSupplier shown, Runnable action) {
+        buttons.add(new Button(caption, shown, action));
+        return this;
     }
 
     boolean focusable() {

@@ -10,5 +10,10 @@ interface UiBlock {
     /** @param room height of the area the rows scroll in, for a block that uses what is left of it */
     int height(int room);
 
+    /** The least width it can share a line with others at; below that it gets a line to itself. */
+    default int minimumWidth() {
+        return 0;
+    }
+
     void draw(UiPanel.Stage stage, UiRow row, UiRect area);
 }

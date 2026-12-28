@@ -81,8 +81,8 @@ final class EnginePage {
 
     /** Asked before something is deleted; null while nothing is. */
     private UiDialog question;
-    /** The model that could not be deleted the last time, or null. */
-    private OfflineModel notDeleted;
+    /** Why the model could not be deleted the last time, or empty. */
+    private String notDeleted = "";
 
     private boolean testing;
     private String testAnswer = "";
@@ -345,21 +345,11 @@ final class EnginePage {
     }
 
     private List<UiRow> offline() {
-        final OfflineModel[] choices = OfflineModel.values();
-        String[] names = new String[choices.length];
-        String[] details = new String[choices.length];
-        for (int index = 0; index < choices.length; index++) {
-            names[index] = choices[index].displayName();
-            details[index] = tr(ENGINE + "model_" + choices[index].configName());
-        }
-        String caption = pages.label(SettingsPages.OPTION + "model");
         List<UiRow> rows = new ArrayList<UiRow>();
-        rows.add(pages.track("offline-model", UiRow.choice("offline-model", caption, names,
-                        () -> SettingsPages.indexOf(choices, draft.offlineModel()),
-                        index -> draft.setOfflineModel(choices[index]))
-                        .block(new EngineBlocks.Cards(caption, details, false, () -> "")), draft::offlineModel));
-        for (OfflineModel model : choices) {
-            rows.add(modelFile(model));
+        rows.add(pages.track("offline-model", UiRow.info("offline-models",
+                SettingsPages.constant(pages.label(SettingsPages.OPTION + "model"))), draft::offlineModel));
+        for (OfflineModel model : OfflineModel.values()) {
+            rows.add(modelCard(model));
         }
         rows.add(UiRow.info("offline-problem", this::offlineProblem)
                 .visibleWhen(() -> !offlineProblem().isEmpty()));
@@ -379,7 +369,7 @@ final class EnginePage {
 
     // ------------------------------------------------------------------ the offline models on disk
 
-    /** What the row of a model does when it is pressed. */
+    /** What the first button of a model does. */
     private enum Act {
         NONE(""), DOWNLOAD("get"), RESUME("resume"), STOP("stop"), DELETE("");
 
@@ -399,35 +389,40 @@ final class EnginePage {
             case DOWNLOADING:
                 return files.stopping(model) ? Act.NONE : Act.STOP;
             default:
-                return host.offlineModelInUse(model) ? Act.NONE : Act.DELETE;
+                return Act.DELETE;
         }
     }
 
-    private UiRow modelFile(final OfflineModel model) {
+    /** Pressing the card chooses the model; its buttons download and delete it. */
+    private UiRow modelCard(final OfflineModel model) {
         final String delete = tr(ENGINE + "delete");
         final Map<Act, String> captions = new EnumMap<Act, String>(Act.class);
         for (Act act : Act.values()) {
             captions.put(act, act.caption.isEmpty() ? act == Act.DELETE ? delete : "" : tr(OFFLINE + act.caption));
         }
-        final Supplier<String> caption = () -> captions.get(act(model));
-        final Runnable askToDelete = () -> ask(OFFLINE_ID, tr(OFFLINE + "delete_title", model.displayName()),
-                tr(OFFLINE + "delete_text", size(files.bytes(model))),
-                () -> notDeleted = files.delete(model) ? null : model);
-        return UiRow.action("offline-file-" + model.configName(), model.displayName(), () -> {
-            Act act = act(model);
-            if (act == Act.STOP) {
-                files.cancel(model);
-            } else if (act == Act.DELETE) {
-                askToDelete.run();
-            } else if (act != Act.NONE) {
-                notDeleted = null;
-                files.download(model);
-            }
-        }).value(() -> modelState(model) + " " + caption.get()).enabledWhen(() -> act(model) != Act.NONE)
+        return UiRow.action("offline-model-" + model.configName(), model.displayName(),
+                () -> draft.setOfflineModel(model)).value(() -> modelState(model)).columns(2)
+                .button(() -> captions.get(act(model)), () -> act(model) != Act.NONE, () -> run(act(model), model))
                 .button(delete, () -> files.state(model) == OfflineModelFiles.State.PARTIAL
-                        && !host.offlineModelInUse(model), askToDelete)
-                .block(new EngineBlocks.Model(() -> modelState(model), caption,
+                        && !host.offlineModelInUse(model), () -> run(Act.DELETE, model))
+                .block(new EngineBlocks.Model(() -> draft.offlineModel() == model,
+                        tr(ENGINE + "model_" + model.configName()), () -> modelState(model),
                         () -> files.state(model) == OfflineModelFiles.State.DOWNLOADING ? percent(model) : -1));
+    }
+
+    private void run(Act act, final OfflineModel model) {
+        notDeleted = "";
+        if (act == Act.STOP) {
+            files.cancel(model);
+        } else if (act != Act.DELETE) {
+            files.download(model);
+        } else if (host.offlineModelInUse(model)) {
+            notDeleted = tr(OFFLINE + "in_use", model.displayName());
+        } else {
+            ask(OFFLINE_ID, tr(OFFLINE + "delete_title", model.displayName()),
+                    tr(OFFLINE + "delete_text", size(files.bytes(model))),
+                    () -> notDeleted = files.delete(model) ? "" : tr(OFFLINE + "delete_failed", model.displayName()));
+        }
     }
 
     private int percent(OfflineModel model) {
@@ -435,21 +430,19 @@ final class EnginePage {
     }
 
     private String modelState(OfflineModel model) {
-        String all = size(model.expectedBytes());
         switch (files.state(model)) {
             case ABSENT:
-                return tr(OFFLINE + "absent", all);
+                return tr(OFFLINE + "absent");
             case PARTIAL:
-                return tr(OFFLINE + "partial", percent(model) + "%", all);
+                return tr(OFFLINE + "partial", percent(model) + "%");
             case DOWNLOADING:
                 if (files.stopping(model)) {
                     return tr(OFFLINE + "stopping");
                 }
                 return files.bytes(model) >= model.expectedBytes() ? tr(OFFLINE + "checking")
-                        : tr(OFFLINE + "downloading", percent(model) + "%", size(files.bytes(model)), all);
+                        : tr(OFFLINE + "downloading", percent(model) + "%");
             default:
-                return tr(OFFLINE + (host.offlineModelInUse(model) ? "in_use" : "installed"),
-                        size(files.bytes(model)));
+                return tr(OFFLINE + "installed");
         }
     }
 
@@ -459,8 +452,8 @@ final class EnginePage {
     }
 
     private String offlineProblem() {
-        if (notDeleted != null) {
-            return tr(OFFLINE + "delete_failed", notDeleted.displayName());
+        if (!notDeleted.isEmpty()) {
+            return notDeleted;
         }
         for (OfflineModel model : OfflineModel.values()) {
             if (!files.failure(model).isEmpty()) {

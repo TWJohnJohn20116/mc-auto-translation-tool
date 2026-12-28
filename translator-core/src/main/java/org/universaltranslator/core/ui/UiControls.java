@@ -11,6 +11,7 @@ final class UiControls {
     static final int RADIUS = 4;
     private static final int KNOB = 8;
     static final int SLIDER = CAPTION + KNOB;
+    private static final int BUTTON_GAP = 4;
 
     private UiControls() {
     }
@@ -110,6 +111,56 @@ final class UiControls {
     /** Width a button needs for its caption, but never more than {@code limit}. */
     static int buttonWidth(UiMetrics metrics, String caption, int limit) {
         return Math.min(limit, metrics.width(caption) + 12);
+    }
+
+    /**
+     * Draws the buttons of a row in their order, the last one ending at {@code right}.
+     *
+     * @param room   what all of them together may take up
+     * @param onCard whether they lie on a card, whose colour is that of a button elsewhere
+     * @return the left edge of the first one, or {@code right} while none is shown
+     */
+    static int buttons(UiPanel.Stage stage, UiRow row, int right, int top, int height, int room, boolean onCard) {
+        int shown = 0;
+        for (UiRow.Button button : row.buttons) {
+            shown += button.shown.getAsBoolean() ? 1 : 0;
+        }
+        if (shown == 0) {
+            return right;
+        }
+        int limit = (room - (shown - 1) * BUTTON_GAP) / shown;
+        int left = right;
+        for (int index = row.buttons.size() - 1; index >= 0; index--) {
+            UiRow.Button button = row.buttons.get(index);
+            if (!button.shown.getAsBoolean()) {
+                continue;
+            }
+            String caption = button.caption.get();
+            int end = left == right ? right : left - BUTTON_GAP;
+            left = end - buttonWidth(stage.metrics, caption, limit);
+            UiRect area = new UiRect(left, top, end, top + height);
+            boolean focused = stage.buttonFocused(row, index);
+            if (onCard) {
+                cardButton(stage, area, caption, focused, button.action);
+            } else {
+                button(stage, area, caption, true, focused, button.action);
+            }
+        }
+        return left;
+    }
+
+    /** A button that stands out from the card it is on. */
+    private static void cardButton(UiPanel.Stage stage, UiRect area, String caption, boolean focused,
+            Runnable action) {
+        UiTheme theme = stage.theme;
+        stage.canvas.roundFill(area.left - 1, area.top - 1, area.right + 1, area.bottom + 1, RADIUS + 1,
+                focused ? theme.text : theme.border);
+        stage.canvas.roundFill(area.left, area.top, area.right, area.bottom, RADIUS,
+                stage.over(area) ? theme.rowHover : theme.panel);
+        String shown = UiText.ellipsize(stage.metrics, caption, area.width() - 4);
+        stage.canvas.text(shown, area.left + (area.width() - stage.metrics.width(shown) + 1) / 2,
+                area.top + (area.height() - GLYPH_HEIGHT) / 2, theme.text);
+        stage.click(area, action);
     }
 
     static void button(UiPanel.Stage stage, UiRect area, String caption, boolean enabled, boolean focused,

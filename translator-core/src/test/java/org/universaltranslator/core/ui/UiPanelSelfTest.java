@@ -540,24 +540,56 @@ public final class UiPanelSelfTest {
             Fixture fixture = new Fixture("offline", false, root);
             fixture.click("tab.engine");
             fixture.draw();
-            fixture.canvas.find("offline.installed: 491 MB");
+            Text lites = fixture.canvas.exactly("Lite");
+            Text qualities = fixture.canvas.exactly("Quality");
+            equal(lites.y, qualities.y);
+            fixture.canvas.find("offline.installed");
             fixture.canvas.find("offline.partial: 0%");
-            fixture.canvas.exactly("offline.resume");
+            Text button = fixture.canvas.exactly("engine.delete");
+            check(button.x > lites.x && button.x < qualities.x, "the button is on the card of its model");
+            fixture.checkViews(new int[][] {{200, 160}, {320, 200}, {360, 400}, {WIDTH, HEIGHT}, {960, 540}},
+                    "offline models");
+
+            // The card chooses the model, a button on it does not.
+            fixture.press("Quality");
+            equal(OfflineModel.QUALITY, fixture.draft.offlineModel());
             fixture.inUse = true;
-            fixture.draw();
-            fixture.canvas.find("offline.in_use: 491 MB");
-            check(!fixture.canvas.has("engine.delete"), "a model in use stays");
-            fixture.inUse = false;
             fixture.press("engine.delete");
+            equal(OfflineModel.QUALITY, fixture.draft.offlineModel());
+            check(!fixture.panel.listOpen(), "a model in use stays");
+            fixture.draw();
+            fixture.canvas.find("offline.in_use: Lite");
+            fixture.inUse = false;
+            fixture.press("Lite");
+            equal(OfflineModel.LITE, fixture.draft.offlineModel());
+
+            // Every button can be reached without a mouse and says whose it is.
+            Set<String> spoken = new HashSet<String>();
+            for (int step = 0; step < 40; step++) {
+                fixture.panel.key(UiKey.NEXT);
+                spoken.add(fixture.panel.narration());
+            }
+            check(spoken.containsAll(Arrays.asList("Lite: offline.installed", "Lite: engine.delete",
+                    "Quality: offline.partial: 0%", "Quality: offline.resume", "Quality: engine.delete")),
+                    "read out: " + spoken);
+
+            fixture.press("engine.delete");
+            fixture.draw();
+            check(!fixture.canvas.has("offline.in_use"), "the reason is gone");
             fixture.draw();
             fixture.canvas.find("offline.delete_title: Lite");
             check(Files.exists(lite), "asks first");
             fixture.answer("engine.delete");
             check(!Files.exists(lite), "the file is gone");
             fixture.draw();
-            fixture.canvas.find("offline.absent: 491 MB");
+            fixture.canvas.find("offline.absent");
             fixture.canvas.find("offline.needed");
-            fixture.press("engine.delete");
+            // Too narrow for two cards side by side, so each has a line and room for two buttons.
+            fixture.draw(360, 400, 0, 0);
+            check(fixture.canvas.exactly("Quality").y > fixture.canvas.exactly("Lite").y, "one below the other");
+            fixture.canvas.exactly("offline.resume");
+            button = fixture.canvas.exactly("engine.delete");
+            fixture.panel.click(button.x + 1, button.y + 1);
             fixture.answer("engine.delete");
             check(!Files.exists(partial), "an unfinished download can be deleted as well");
             fixture.press("offline.folder");
