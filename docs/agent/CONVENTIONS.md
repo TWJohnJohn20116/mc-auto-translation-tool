@@ -58,6 +58,8 @@
   （64×64 PNG，檔名是服務 id 或介面名稱），放在 26.4 層的 `textures/gui/services/`，來源寫進 `notice.txt`；
   不要自己畫替代圖。離線模型的狀態、下載與刪除只走 `OfflineModelFiles`，模型路徑一律用
   `OfflineModel.file(...)`，不要自行拼接。
+- **檔案鎖不要蓋到檔案內容**：Windows 的鎖是強制的，連同一個程式用另一個 channel 寫入也會被擋；CI 只跑 Linux，
+  看不出來。`VerifiedDownloader` 因此只鎖 `CLAIM_POSITION` 那一個位元組，由 `CoreSelfTest` 檢查。
 - **Fabric 新增模組自己的畫面時要實作 `TranslatorSubScreen`**：共用層的 `isTranslatorScreen` 靠它排除翻譯，
   漏掉的畫面會把自己的標籤與玩家輸入的內容送去翻譯；設定與診斷畫面由共用層直接指名，不必實作。
 - **`TargetLanguage.displayName()` 保持各語言的自稱**（简体中文／繁體中文／日本語）：`TranslationPrompt`

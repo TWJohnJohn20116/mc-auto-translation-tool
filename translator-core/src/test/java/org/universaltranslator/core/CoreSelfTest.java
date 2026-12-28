@@ -684,14 +684,42 @@ public final class CoreSelfTest {
         Path partial = directory.resolve("model.gguf.part");
         byte[] bytes = "complete-model".getBytes(StandardCharsets.UTF_8);
         Files.write(partial, bytes);
+        AtomicLong claimsSeen = new AtomicLong();
         VerifiedDownloader.download(
                 Arrays.asList(URI.create("https://example.invalid/model")),
                 destination,
                 bytes.length,
-                VerifiedDownloader.sha256(partial));
+                VerifiedDownloader.sha256(partial),
+                (current, expected) -> {
+                    checkClaimLeavesTheContentAlone(partial);
+                    claimsSeen.incrementAndGet();
+                });
+        assertEquals(1L, claimsSeen.get());
         assertTrue(Files.isRegularFile(destination));
         assertFalse(Files.exists(partial));
         assertEquals("complete-model", new String(Files.readAllBytes(destination), StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Windows refuses to write what another handle has locked, also within one process, so a claim
+     * that covers the content stops its own download. Only Windows shows that; where the lock is
+     * can be checked everywhere.
+     */
+    private static void checkClaimLeavesTheContentAlone(Path partial) {
+        try (java.nio.channels.FileChannel other = java.nio.channels.FileChannel.open(
+                partial, java.nio.file.StandardOpenOption.WRITE)) {
+            // Fails with an OverlappingFileLockException when the claim covers any of it.
+            other.tryLock(0L, 1L << 40, false).release();
+            boolean refused = false;
+            try {
+                other.tryLock();
+            } catch (java.nio.channels.OverlappingFileLockException claimed) {
+                refused = true;
+            }
+            assertTrue(refused);
+        } catch (java.io.IOException failure) {
+            throw new AssertionError(failure);
+        }
     }
 
     private static void extractsOfflineEngineArchivesSafely() throws Exception {
