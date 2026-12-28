@@ -943,8 +943,8 @@ public final class CoreSelfTest {
             public String translate(TranslationRequest request) {
                 asked.add(request.getText());
                 return request.getText().startsWith("Ask")
-                        ? "到 n42.example 向 N41 索取 44 把鑰匙中的 43 把"
-                        : "競技場將在 41 秒後關閉。立即離開";
+                        ? "到 n72.example 向 N71 索取 74 把鑰匙中的 73 把"
+                        : "競技場將在 71 秒後關閉。立即離開";
             }
         };
         try (RenderTranslationSession session = new RenderTranslationSession(
@@ -953,11 +953,11 @@ public final class CoreSelfTest {
                     lookupUntilTranslated(session,
                             "Ask DragonSlayer_99 at play.example.net for 3 of 12 keys", TextKind.CHAT));
             // Names, addresses and numbers stay on the player's computer, as the guide promises.
-            assertEquals("Ask N41 at n42.example for 43 of 44 keys", asked.get(0));
+            assertEquals("Ask N71 at n72.example for 73 of 74 keys", asked.get(0));
 
             assertEquals("<Steve> 競技場將在 30 秒後關閉。立即離開", lookupUntilTranslated(session,
                     "<Steve> The arena closes in 30 seconds. Leave now", TextKind.CHAT));
-            assertEquals("The arena closes in 41 seconds. Leave now", asked.get(1));
+            assertEquals("The arena closes in 71 seconds. Leave now", asked.get(1));
             // The next second is the same sentence and needs neither a request nor a worker.
             assertEquals("<Steve> 競技場將在 29 秒後關閉。立即離開", session.lookup(
                     "<Steve> The arena closes in 29 seconds. Leave now", TextKind.CHAT));
@@ -969,12 +969,12 @@ public final class CoreSelfTest {
         assertTrue(null == frameOf("\u00a7aWins today \u00a7c5 \u00a7aand losses"));
         assertTrue(null == frameOf("First 5 lines\nof two pages"));
         SentenceFrame frame = frameOf("Pay 5 of 5 coins (5% tax) to Steve_1 at https://a.example/x now");
-        assertEquals("Pay 41 of 42 coins (43% tax) to N44 at https://n45.example now", frame.request());
-        String template = frame.templateOf("到 https://n45.example 付 N44 42 枚中的 41 枚（稅 43%）");
+        assertEquals("Pay 71 of 72 coins (73% tax) to N74 at https://n75.example now", frame.request());
+        String template = frame.templateOf("到 https://n75.example 付 N74 72 枚中的 71 枚（稅 73%）");
         assertEquals("到 {4} 付 {3} {1} 枚中的 {0} 枚（稅 {2}）", template);
         assertEquals("到 https://a.example/x 付 Steve_1 5 枚中的 5 枚（稅 5%）", frame.fill(template));
-        assertTrue(null == frame.templateOf("到 https://n45.example 付 N44 42 枚（稅 43%）"));
-        assertTrue(null == frame.templateOf("到 https://n45.example 付 N44 42 枚中的 410 枚（稅 43%）"));
+        assertTrue(null == frame.templateOf("到 https://n75.example 付 N74 72 枚（稅 73%）"));
+        assertTrue(null == frame.templateOf("到 https://n75.example 付 N74 72 枚中的 710 枚（稅 73%）"));
         assertTrue(null == frame.fill("{0} {1} {2} {3}"));
     }
 
@@ -993,7 +993,7 @@ public final class CoreSelfTest {
 
             @Override
             public String translate(TranslationRequest request) {
-                if (request.getText().contains("41")) {
+                if (request.getText().contains("71")) {
                     wholes.incrementAndGet();
                     return "競技場即將關閉";
                 }

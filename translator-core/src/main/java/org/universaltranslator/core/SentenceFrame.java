@@ -15,15 +15,19 @@ import java.util.regex.Pattern;
  *
  * <p>The provider still must not see the values: that names, addresses and numbers stay on the
  * player's computer is documented behaviour. It gets the whole line with a made-up value of the same
- * sort in each place, {@code "The arena closes in 41 seconds. Leave now"}, and its answer only counts
+ * sort in each place, {@code "The arena closes in 71 seconds. Leave now"}, and its answer only counts
  * when each of them comes back exactly once. Lines that differ in their values alone are one request.
  */
 final class SentenceFrame {
     /** Longer lines are more likely to lose a value than to gain from being read as a whole. */
     private static final int MAXIMUM_LENGTH = 600;
     private static final int MAXIMUM_VALUES = 24;
-    /** Two digits throughout, so that no stand-in begins with another one. */
-    private static final int FIRST_STAND_IN = 41;
+    /**
+     * Two digits throughout, so that no stand-in begins with another one. They depend on nothing but
+     * the place in the line: choosing them by the values would tell something about those, and every
+     * step of a countdown would be a sentence of its own.
+     */
+    private static final int FIRST_STAND_IN = 71;
     private static final Pattern NUMBER = Pattern.compile("[0-9][0-9.,]*(%|ms|s|m|h|d)?");
     private static final Pattern SLOT = Pattern.compile("\\{(\\d{1,2})}");
     private static final String BRACKETS = "()[]\uff08\uff09\u3010\u3011\u300c\u300d\u300e\u300f\u300a\u300b";
@@ -251,7 +255,7 @@ final class SentenceFrame {
         return output.toString();
     }
 
-    /** Like {@code indexOf}, but the 41 in "141", "41.5" and "41st" is not the value "41". */
+    /** Like {@code indexOf}, but the 71 in "171", "71.5" and "71st" is not the value "71". */
     private static int find(String text, String value, int from) {
         for (int at = text.indexOf(value, from); at >= 0; at = text.indexOf(value, at + 1)) {
             int end = at + value.length();
