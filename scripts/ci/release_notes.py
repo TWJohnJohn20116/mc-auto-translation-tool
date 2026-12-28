@@ -202,15 +202,21 @@ def changelog_anchor(version, text):
     return re.sub(r"[^\w\- ]", "", heading[1].strip().lower()).replace(" ", "-")
 
 
+def banner_path(version, language, root=ROOT):
+    return root / "docs" / "releases" / "banner" / language / f"{version}.webp"
+
+
+def missing_banners(version, root=ROOT):
+    """缺少專屬橫幅的語言。"""
+    return [language for language in TEXT if not banner_path(version, language, root).is_file()]
+
+
 def render(version, names, changelog, language, *, release=False, root=ROOT):
     """release=True 時是 Release 說明：網址用絕對路徑，技術紀錄直接收在頁尾。"""
     fields, bodies = read_source(version, root)
     text, body = TEXT[language], bodies[language]
     assets, pages = (RAW, BLOB) if release else (RELATIVE, RELATIVE)
     preview = re.search(r"[-_]", version) is not None
-    banner = version
-    if not (root / "docs" / "releases" / "banner" / language / f"{version}.webp").is_file():
-        banner = "preview" if preview else "stable"
 
     body = body.replace(DOWNLOAD, download_section(version, names, fields, language, assets))
     body = body.replace('src="../readme/', f'src="{assets}readme/')
@@ -218,7 +224,7 @@ def render(version, names, changelog, language, *, release=False, root=ROOT):
         body = body.replace(f"\n## {title}\n",
                             f'\n## <img src="{assets}readme/icon-{icon}.svg" width="26" alt=""> {title}\n')
     parts = [
-        f'<p align="center"><img src="{assets}releases/banner/{language}/{banner}.webp" width="900" '
+        f'<p align="center"><img src="{assets}releases/banner/{language}/{version}.webp" width="900" '
         f'alt="{text["brand"]} {version} {text["kinds"][preview]}"></p>',
         language_tabs(version, language, assets, pages), body,
     ]
@@ -255,6 +261,9 @@ def main():
     args = parser.parse_args()
     names = [line.strip() for line in args.assets.read_text(encoding="utf-8").splitlines() if line.strip()]
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    if missing := missing_banners(args.version):
+        raise SystemExit(f"{args.version} 缺少 {'、'.join(missing)} 的專屬橫幅，"
+                         "先執行 scripts/ci/release_banner.py --version")
     for language in TEXT:
         path = page_path(args.version, language)
         page = render_page(args.version, names, changelog, language)

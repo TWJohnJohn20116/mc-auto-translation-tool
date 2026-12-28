@@ -2,7 +2,8 @@ name: 準備發布資產
 
 # 一鍵準備 <mod_version> 的發布產物：建置 54 個目標、用標準檔名收集到 build/prepared-release/、
 # 產生 SHA256SUMS.txt 並跑 verify_release_jars.py 驗證。原始 JAR 以 Actions artifact
-# prepared-release-<version> 交接給 publish-release；PR 只提交 downloads/<version>/release-assets.txt。
+# prepared-release-<version> 交接給 publish-release；PR 只提交 downloads/<version>/release-assets.txt、
+# 自動產生的三語橫幅與日誌頁。
 # 在 main 以外的手動觸發只驗證與上傳 artifact，不開 PR、不建立 Release。
 #
 # 刻意不放在 PR 路徑上：54 個目標各要 2-8 分鐘，一次約 10～20 分鐘牆鐘時間。
@@ -183,6 +184,24 @@ jobs:
           PY
             echo "只建置指定的目標：$requested（不會開 PR，也不會動 downloads/）"
           fi
+
+      - name: 設定 Python
+        if: steps.resolve.outputs.full == 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # 橫幅與日誌頁要在 assemble 自動產生，缺 CHANGELOG 區段或三語日誌就做不出來。
+      # 在這裡幾秒內先擋下，不要等 54 個目標建完才失敗。
+      - name: 確認日誌已寫好且做得出橫幅
+        if: steps.resolve.outputs.full == 'true'
+        env:
+          VERSION: ${{ steps.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check -r scripts/ci/banner-requirements.txt
+          python scripts/ci/release_banner.py --version "$VERSION"
+          PYTHONPATH=scripts/ci python -c 'import sys, release_notes; release_notes.read_source(sys.argv[1])' "$VERSION"
 
   build-target:
     name: 建置 ${{ matrix.target }}
@@ -383,6 +402,27 @@ jobs:
           cp "$RUNNER_TEMP/release-assets.txt" "downloads/$VERSION/release-assets.txt"
           echo "可安裝清單 $(grep -c . "downloads/$VERSION/release-assets.txt") 行"
 
+      - name: 產生三語橫幅與日誌頁
+        if: needs.plan.outputs.full == 'true'
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check -r scripts/ci/banner-requirements.txt
+          python scripts/ci/release_banner.py --version "$VERSION"
+          python scripts/ci/release_notes.py --version "$VERSION" \
+            --assets "downloads/$VERSION/release-assets.txt" --write
+
+      # 非 main 分支不開 PR，仍可從這裡下載圖來看。
+      - name: 上傳橫幅供預覽
+        if: needs.plan.outputs.full == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-banners-${{ needs.plan.outputs.version }}
+          path: docs/releases/banner/*/${{ needs.plan.outputs.version }}.webp
+          if-no-files-found: error
+          retention-days: 30
+
       - name: 保留已準備的發布產物給 publish-release
         if: needs.plan.outputs.full == 'true'
         uses: actions/upload-artifact@v7
@@ -421,9 +461,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
           # 用 -A：除了新增／更新目前版本，也要把上面移除的舊版本目錄一併納入。
-          git add -A downloads
+          git add -A downloads docs/releases
           if git diff --cached --quiet; then
-            echo "downloads/$VERSION 與目前內容相同，不需要開 PR"
+            echo "downloads/$VERSION、橫幅與日誌頁都與目前內容相同，不需要開 PR"
             exit 0
           fi
           git commit -m "chore(release): 準備 $VERSION 的發布資產"
@@ -455,6 +495,20 @@ jobs:
             lease=(--force-with-lease="refs/heads/$branch:$remote_sha")
           fi
           git push "${lease[@]}" origin "$branch"
+          # 圖直接放在 PR 說明裡給使用者看過再合併。用 commit SHA 的網址，重跑後不會看到快取的舊圖。
+          # 同一份內容也寫進執行摘要：下面沒有權限開 PR 時，摘要仍看得到圖，人工補開 PR 也能直接用。
+          images="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(git rev-parse HEAD)/docs/releases/banner"
+          body="$RUNNER_TEMP/pr-body.md"
+          {
+            echo "由「準備發布資產」workflow 自動產生。二進位產物在本次 workflow run 的 prepared-release-$VERSION artifact（保留 30 天）；這個 PR 只提交清單、三語橫幅與日誌頁。合併後 push 到 main 會觸發發布流程，由 publish-release 下載同一份 artifact、驗證並上傳 GitHub Releases。"
+            echo ""
+            echo "## 橫幅：請先看過再合併"
+            for language in zh-tw zh-cn en; do
+              echo ""
+              echo "![$language $VERSION]($images/$language/$VERSION.webp)"
+            done
+          } > "$body"
+          cat "$body" >> "$GITHUB_STEP_SUMMARY"
           # 不要用 `gh pr create ... || echo`：那會讓建立失敗（權限、暫時性 API 錯誤）變成
           # 綠燈，2026-10-21 與 2026-10-21 之後各發生一次，兩次都是人工補開 PR。
           if gh pr view "$branch" --json number >/dev/null 2>&1; then
@@ -462,7 +516,7 @@ jobs:
           else
             gh pr create --base main --head "$branch" \
               --title "chore(release): 準備 $VERSION 的發布資產" \
-              --body "由「準備發布資產」workflow 自動產生。這個 PR 只提交 downloads/$VERSION/release-assets.txt 清單；二進位產物在本次 workflow run 的 prepared-release-$VERSION artifact（保留 30 天）。合併後 push 到 main 會觸發發布流程，由 publish-release 下載同一份 artifact、驗證並上傳 GitHub Releases。"
+              --body-file "$body"
           fi
           # 用 GITHUB_TOKEN 開的 PR 不會觸發其他 workflow，所以手動觸發一次建置，
           # 讓分支保護要求的 CI 總結 能在這個 PR 上產生。

@@ -100,8 +100,12 @@ class ReleaseNotesTest(unittest.TestCase):
             self.assertIn(f"(../../releases/{language}/9.9.md)", self.build_sample(SAMPLE))
         self.assertNotIn("../", release)
 
-    def test_new_version_uses_the_generic_banner(self):
-        self.assertIn("releases/banner/en/stable.webp", self.build_sample(SAMPLE))
+    def test_every_version_shows_its_own_banner(self):
+        self.assertIn("releases/banner/en/9.9.webp", self.build_sample(SAMPLE))
+
+    def test_missing_banners_are_named(self):
+        self.assertEqual(list(release_notes.TEXT), release_notes.missing_banners("9.9"))
+        self.assertEqual([], release_notes.missing_banners("1.4.1.2"))
 
     def test_languages_that_drift_apart_are_rejected(self):
         broken = {
