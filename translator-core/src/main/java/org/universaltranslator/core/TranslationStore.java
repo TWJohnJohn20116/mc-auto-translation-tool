@@ -14,6 +14,16 @@ package org.universaltranslator.core;
 public interface TranslationStore {
     String get(String key);
 
+    /**
+     * Reads a mapping without waiting for the disk, for callers on the render thread.
+     *
+     * <p>{@code null} also means "not known yet": a store that still has to read its file answers
+     * that instead of reading it here.
+     */
+    default String peek(String key) {
+        return get(key);
+    }
+
     void put(String key, String value);
 
     /**

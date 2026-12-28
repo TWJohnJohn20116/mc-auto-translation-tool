@@ -28,6 +28,17 @@ public final class RenderTranslationSession implements AutoCloseable {
     // How many render lookups accumulate before the debug log gets one summary line.
     private static final int PROBE_REPORT_INTERVAL = 1_024;
     private static final int MAX_FAILED_TRANSLATIONS = 1_024;
+    /** Most texts {@link #storeMisses} keeps before it starts over. */
+    private static final int MAX_STORE_MISSES = 4_096;
+    /** How long a text the store could not answer is not looked up there again. */
+    private static final long STORE_MISS_MILLIS = 250L;
+    /**
+     * How much of each {@link #STORE_LOOKUP_WINDOW_NANOS} the store lookups may take from the render
+     * thread. A lobby can show thousands of new texts at once; past this share they go through the
+     * workers as before.
+     */
+    private static final long STORE_LOOKUP_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(2L);
+    private static final long STORE_LOOKUP_WINDOW_NANOS = TimeUnit.MILLISECONDS.toNanos(10L);
     // A request whose future is never completed (for example an Error escaping the coordinator's
     // worker) would otherwise hold a pending slot forever, so the guard is kept. It has to be
     // longer than the slowest request the provider wiring can produce, including retries, or a
@@ -92,6 +103,21 @@ public final class RenderTranslationSession implements AutoCloseable {
     private final ConcurrentHashMap<RenderKey, String> translated = new ConcurrentHashMap<RenderKey, String>();
     private final ConcurrentHashMap<String, Boolean> translatedOutputs =
             new ConcurrentHashMap<String, Boolean>();
+    /**
+     * The same outputs by text alone, whatever surface asked for them.
+     *
+     * <p>The same words appear on several surfaces: a sign and the chat, an item in the hotbar and
+     * in its tooltip. Each used to wait for a request of its own, so one showed the translation while
+     * the other still showed the original.
+     */
+    private final ConcurrentHashMap<String, String> translatedTexts =
+            new ConcurrentHashMap<String, String>();
+    /** Texts the store could not answer, with the time they were looked up. */
+    private final ConcurrentHashMap<RenderKey, Long> storeMisses =
+            new ConcurrentHashMap<RenderKey, Long>();
+    // Render thread only; a lost update costs a little of the budget and nothing else.
+    private long storeLookupWindowStartedAt = System.nanoTime();
+    private long storeLookupNanos;
     // Maps an in-flight lookup to the time it was submitted, so an abandoned future can be
     // reclaimed instead of permanently consuming one of the MAX_PENDING_TRANSLATIONS slots.
     private final ConcurrentHashMap<RenderKey, Long> pending = new ConcurrentHashMap<RenderKey, Long>();
@@ -297,6 +323,12 @@ public final class RenderTranslationSession implements AutoCloseable {
             rememberStrippedVariant(ready);
             return ready;
         }
+        // Another surface may have it already. Ahead of the backoff on purpose: a failed request for
+        // these words here says nothing about the translation that is on screen over there.
+        String shared = translatedTexts.get(original);
+        if (shared != null && publishKnown(key, shared)) {
+            return shared;
+        }
         if (rejected.containsKey(key)) {
             return original;
         }
@@ -331,6 +363,14 @@ public final class RenderTranslationSession implements AutoCloseable {
             return original;
         }
 
+        // A text whose words are all stored needs no provider, so it neither waits for a worker nor
+        // spends the budget below. Without this every new number in a countdown, and every line on
+        // screen after a settings change, showed the original first.
+        String stored = lookupStored(key, original, effectiveKind, now);
+        if (stored != null) {
+            return stored;
+        }
+
         // A busy multiplayer lobby can expose thousands of rapidly changing
         // strings in a few frames. Drop excess render-time work and try again on
         // a later frame instead of growing an unbounded queue and freezing MC.
@@ -358,12 +398,7 @@ public final class RenderTranslationSession implements AutoCloseable {
             window.refund();
             return original;
         }
-        Iterable<String> literals;
-        try {
-            literals = protectedLiterals.get();
-        } catch (RuntimeException ignored) {
-            literals = Collections.emptyList();
-        }
+        Iterable<String> literals = currentLiterals();
         CompletableFuture<TranslationResult> request;
         try {
             // The heuristic verdict for this exact text and these exact target properties was reached
@@ -399,6 +434,61 @@ public final class RenderTranslationSession implements AutoCloseable {
             }
         });
         return original;
+    }
+
+    /** The literals to protect right now; none when the platform cannot name them. */
+    private Iterable<String> currentLiterals() {
+        try {
+            return protectedLiterals.get();
+        } catch (RuntimeException ignored) {
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * Answers {@code original} from the store within this frame.
+     *
+     * @return what to draw, or {@code null} when the text has to be requested
+     */
+    private String lookupStored(RenderKey key, String original, TextKind kind, long now) {
+        Long missedAt = storeMisses.get(key);
+        if (missedAt != null && Math.abs(now - missedAt.longValue()) < STORE_MISS_MILLIS) {
+            return null;
+        }
+        long startedAt = System.nanoTime();
+        if (startedAt - storeLookupWindowStartedAt >= STORE_LOOKUP_WINDOW_NANOS) {
+            storeLookupWindowStartedAt = startedAt;
+            storeLookupNanos = 0L;
+        } else if (storeLookupNanos >= STORE_LOOKUP_BUDGET_NANOS) {
+            return null;
+        }
+        TranslationResult result = coordinator.answerFromCache(
+                original, sourceLanguage, targetLanguage, kind, currentLiterals(), preserveHanText,
+                chineseTarget, traditionalTarget);
+        storeLookupNanos += System.nanoTime() - startedAt;
+        if (result == null) {
+            if (storeMisses.size() >= MAX_STORE_MISSES) {
+                storeMisses.clear();
+            }
+            storeMisses.put(key, Long.valueOf(now));
+            return null;
+        }
+        if (!result.isTranslated()) {
+            rememberRejected(key);
+            return original;
+        }
+        String output = formatOutput(original, result.getTranslatedText());
+        return publishKnown(key, output) ? output : original;
+    }
+
+    /** Publishes an output that needed no request; false once this session is closed. */
+    private synchronized boolean publishKnown(RenderKey key, String output) {
+        if (closed) {
+            return false;
+        }
+        retryAfter.remove(key);
+        publish(key, output);
+        return true;
     }
 
     /**
@@ -504,24 +594,7 @@ public final class RenderTranslationSession implements AutoCloseable {
         lastFailureStatus = "";
         retryAfter.remove(key);
         if (result.isTranslated()) {
-            if (translated.size() >= MAX_RENDERED_TRANSLATIONS) {
-                // Evict the oldest entries instead of clearing the map: a full clear dropped every
-                // cached line at once, so the whole screen fell back to the original text and had
-                // to be translated again over the next few dozen frames. Only the translation map
-                // is evicted here. translatedOutputs is the re-entry guard that stops the mod from
-                // translating its own rendered output; losing it would re-submit every evicted line
-                // (and compound the bilingual prefix). Its own bound is larger and evicts the same
-                // fraction of its cap, so it still outlives the keys this map retains.
-                evictOldestRenderedTranslations(MAX_RENDERED_TRANSLATIONS / 8);
-            }
-            if (translatedOutputs.size() >= MAX_RENDERED_OUTPUTS) {
-                evictOldestRenderedOutputs(MAX_RENDERED_OUTPUTS / 8);
-            }
-            if (translated.put(key, published) == null) {
-                renderedTranslationOrder.add(key);
-            }
-            rememberRenderedOutput(published);
-            rememberStrippedVariant(published);
+            publish(key, published);
             return true;
         }
         // The text held nothing translatable -- every segment was a protected value such as a server
@@ -529,6 +602,29 @@ public final class RenderTranslationSession implements AutoCloseable {
         // therefore re-parsed and re-validated, on every single frame for the whole session.
         rememberRejected(key);
         return false;
+    }
+
+    /** Makes {@code output} what {@code key} is drawn as. Called under the session monitor. */
+    private void publish(RenderKey key, String output) {
+        if (translated.size() >= MAX_RENDERED_TRANSLATIONS) {
+            // Evict the oldest entries instead of clearing the map: a full clear dropped every
+            // cached line at once, so the whole screen fell back to the original text and had
+            // to be translated again over the next few dozen frames. Only the translation map
+            // is evicted here. translatedOutputs is the re-entry guard that stops the mod from
+            // translating its own rendered output; losing it would re-submit every evicted line
+            // (and compound the bilingual prefix). Its own bound is larger and evicts the same
+            // fraction of its cap, so it still outlives the keys this map retains.
+            evictOldestRenderedTranslations(MAX_RENDERED_TRANSLATIONS / 8);
+        }
+        if (translatedOutputs.size() >= MAX_RENDERED_OUTPUTS) {
+            evictOldestRenderedOutputs(MAX_RENDERED_OUTPUTS / 8);
+        }
+        if (translated.put(key, output) == null) {
+            renderedTranslationOrder.add(key);
+        }
+        translatedTexts.put(key.text, output);
+        rememberRenderedOutput(output);
+        rememberStrippedVariant(output);
     }
 
     /**
@@ -565,7 +661,14 @@ public final class RenderTranslationSession implements AutoCloseable {
 
     /** Removes roughly {@code count} of the oldest rendered translation entries. */
     private void evictOldestRenderedTranslations(int count) {
-        evictOldest(renderedTranslationOrder, translated, count);
+        for (int index = 0; index < count; index++) {
+            RenderKey oldest = renderedTranslationOrder.poll();
+            if (oldest == null) {
+                return;
+            }
+            translated.remove(oldest);
+            translatedTexts.remove(oldest.text);
+        }
     }
 
     /** Removes roughly {@code count} of the oldest re-entry guard entries. */
@@ -679,16 +782,30 @@ public final class RenderTranslationSession implements AutoCloseable {
         if (failed != null && failed.matches(originals, effectiveKind, translatedText)) {
             // This very translation of these very lines already came back with the wrong number of
             // lines, and neither of them changed since, so splitting it again cannot answer anything.
-            return Collections.unmodifiableList(originals);
+            return lookupEachLine(originals, effectiveKind);
         }
         List<String> translatedLines = splitLines(translatedText);
         if (translatedLines.size() != originals.size()) {
             rememberSplitFailure(slot, originals, effectiveKind, translatedText, translatedLines.size());
-            return Collections.unmodifiableList(originals);
+            return lookupEachLine(originals, effectiveKind);
         }
         LinesMemo rebuilt = new LinesMemo(originals, effectiveKind, translatedLines);
         translatedLinesMemo.set(slot, rebuilt);
         return rebuilt.output();
+    }
+
+    /**
+     * Translates every line on its own, for a list whose joined translation has another line count.
+     *
+     * <p>That translation is final, so showing the original list instead meant the description was
+     * never translated at all.
+     */
+    private List<String> lookupEachLine(List<String> originals, TextKind kind) {
+        List<String> lines = new ArrayList<String>(originals.size());
+        for (int index = 0; index < originals.size(); index++) {
+            lines.add(lookup(originals.get(index), kind));
+        }
+        return Collections.unmodifiableList(lines);
     }
 
     /**
@@ -697,7 +814,8 @@ public final class RenderTranslationSession implements AutoCloseable {
      * <p>Written only when the verdict is new, so the log line appears once per mismatching list
      * instead of once per frame. The mismatch itself is the answer to "why is this tooltip never
      * translated": the translation is stored under the joined text and stays there, so without the
-     * record nothing anywhere said the line count was the reason.
+     * record nothing anywhere said the line count was the reason. Such a list is translated line by
+     * line instead; see {@link #lookupEachLine}.
      */
     private void rememberSplitFailure(
             int slot,
@@ -991,12 +1109,7 @@ public final class RenderTranslationSession implements AutoCloseable {
         if (blockedKeywords.matches(original)) {
             return CompletableFuture.completedFuture(TranslationResult.unchanged(original));
         }
-        Iterable<String> literals;
-        try {
-            literals = protectedLiterals.get();
-        } catch (RuntimeException ignored) {
-            literals = Collections.emptyList();
-        }
+        Iterable<String> literals = currentLiterals();
         TextKind effectiveKind = kind == null ? TextKind.CHAT : kind;
         if (!streaming) {
             return coordinator.translate(
@@ -1296,6 +1409,8 @@ public final class RenderTranslationSession implements AutoCloseable {
 
     public synchronized void clearRenderedTranslations() {
         translated.clear();
+        translatedTexts.clear();
+        storeMisses.clear();
         translatedOutputs.clear();
         renderedTranslationOrder.clear();
         renderedOutputOrder.clear();

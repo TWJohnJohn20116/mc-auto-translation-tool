@@ -260,6 +260,38 @@ public final class ProtectedText {
     }
 
     /**
+     * Whether {@link #parse(String, Iterable, boolean)} can answer for this snapshot without walking
+     * it or compiling its pattern, so that the render thread may call it.
+     */
+    static boolean isPrepared(Iterable<String> protectedLiterals, boolean preserveHanText) {
+        if (protectedLiterals == null
+                || (protectedLiterals instanceof List && ((List<String>) protectedLiterals).isEmpty())) {
+            return true;
+        }
+        PreparedLiterals[] current = preparedLiterals;
+        for (int index = 0; index < current.length; index++) {
+            PreparedLiterals entry = current[index];
+            if (entry != null && entry.matches(protectedLiterals, preserveHanText)) {
+                return entry.literals.isEmpty() || compiledPattern(entry) != null;
+            }
+        }
+        return false;
+    }
+
+    /** The pattern already compiled for {@code prepared}, or {@code null}. */
+    private static Pattern compiledPattern(PreparedLiterals prepared) {
+        PatternCacheEntry[] current = patternCache;
+        for (int index = 0; index < current.length; index++) {
+            PatternCacheEntry entry = current[index];
+            if (entry != null && entry.matches(
+                    prepared.signature, prepared.preserveHanText, prepared.literals)) {
+                return entry.pattern;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Filters, deduplicates and orders the raw literals.
      *
      * <p>Both bounds are part of the contract rather than an implementation detail: an entry longer
@@ -378,28 +410,20 @@ public final class ProtectedText {
      * collision can never hand back a pattern built from different literals.
      */
     private static Pattern cachedPattern(PreparedLiterals prepared) {
-        PatternCacheEntry[] current = patternCache;
-        for (int index = 0; index < current.length; index++) {
-            PatternCacheEntry entry = current[index];
-            if (entry != null && entry.matches(
-                    prepared.signature, prepared.preserveHanText, prepared.literals)) {
-                return entry.pattern;
-            }
+        Pattern ready = compiledPattern(prepared);
+        if (ready != null) {
+            return ready;
         }
         synchronized (PATTERN_CACHE_LOCK) {
             // Re-scan under the lock: a worker that missed outside may have been beaten to the
             // compilation by another thread, and compiling twice for one snapshot is the cost this
             // section exists to avoid.
-            current = patternCache;
-            for (int index = 0; index < current.length; index++) {
-                PatternCacheEntry entry = current[index];
-                if (entry != null && entry.matches(
-                        prepared.signature, prepared.preserveHanText, prepared.literals)) {
-                    return entry.pattern;
-                }
+            ready = compiledPattern(prepared);
+            if (ready != null) {
+                return ready;
             }
             Pattern compiled = compilePattern(prepared.literals, prepared.preserveHanText);
-            PatternCacheEntry[] next = current.clone();
+            PatternCacheEntry[] next = patternCache.clone();
             next[patternCacheCursor] = new PatternCacheEntry(
                     prepared.signature, prepared.preserveHanText, prepared.literals, compiled);
             patternCacheCursor = (patternCacheCursor + 1) % next.length;
