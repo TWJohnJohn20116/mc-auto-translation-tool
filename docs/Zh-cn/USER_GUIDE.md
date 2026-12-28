@@ -46,7 +46,8 @@ NeoForge 也只在排除 `neoforge.mods.toml` 后 payload 逐 entry 相同的版
 ## 第一次设置
 
 以下图形设置步骤适用于 Fabric、Forge 和 NeoForge。Minecraft 主界面右上角的“翻译设置”、
-游戏中的 `U`，以及已安装 Mod Menu 的 Fabric 模组列表，都会打开同一设置页。
+游戏中的 `U`，以及已安装 Mod Menu 的 Fabric 模组列表，都会打开同一设置页。Fabric 26.4 与 26.4.1
+的主界面没有这个按钮，改为“语言”界面搜索框右边的对话图标，游戏中也能从“选项 → 语言”打开。
 全新现代化界面采用四大分页（🌐 常规、🎯 范围、⚡ 引擎、💬 发送），排版清晰直观：
 
 1. **🌐 常规分页 (General)**：

@@ -9,10 +9,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.universaltranslator.fabric.HomeButtonFactory;
 
-/** Adds a single title-screen entry that opens translation settings. */
+/** Settings entry of Minecraft 26.1-26.3, on the title screen; api/26.4 puts it on the language screen. */
 @Mixin(TitleScreen.class)
-abstract class TitleScreenMixin extends Screen {
-    protected TitleScreenMixin(Component title) {
+abstract class SettingsEntryMixin extends Screen {
+    protected SettingsEntryMixin(Component title) {
         super(title);
     }
 

@@ -203,7 +203,7 @@
 | <kbd>F8</kbd> | 开启或关闭翻译 |
 | <kbd>U</kbd> | 打开翻译设置 |
 
-两个按键都能在游戏的按键设置里更改（Fabric 1.13–1.13.2 要改 `config/universal-translator.properties` 里的 `settings-key` 与 `toggle-key`）。主界面右上角的「翻译设置」也能打开同一页；装了 Mod Menu 的话，从模组列表也能进去。
+两个按键都能在游戏的按键设置里更改（Fabric 1.13–1.13.2 要改 `config/universal-translator.properties` 里的 `settings-key` 与 `toggle-key`）。主界面右上角的「翻译设置」也能打开同一页；Fabric 26.4 与 26.4.1 则改成语言界面搜索框右边的对话图标；装了 Mod Menu 的话，从模组列表也能进去。
 
 ## 隐私
 

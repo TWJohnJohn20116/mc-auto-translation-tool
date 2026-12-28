@@ -1047,14 +1047,11 @@ public final class UiPanelSelfTest {
 
     private static void drawsTheEntryButton() {
         UiTheme theme = UiAppearance.DEFAULT.theme();
-        int width = UiEntryButton.width(METRICS, "OPEN", 132);
-        check(width < 132, "the button fits its label");
-        equal(132, UiEntryButton.width(METRICS, "A very long label that does not fit the button", 132));
         for (boolean highlighted : new boolean[] {false, true}) {
             Recorder canvas = new Recorder();
-            UiEntryButton.draw(canvas, METRICS, theme, new UiRect(0, 0, width, 20), "OPEN", highlighted);
-            equal("OPEN", canvas.find("OPEN").value);
-            canvas.checkInside(width, 20, "entry button");
+            // As tall as the search box of the language screen.
+            UiEntryButton.draw(canvas, theme, new UiRect(0, 0, 20, 15), highlighted);
+            canvas.checkInside(20, 15, "entry button");
         }
     }
 

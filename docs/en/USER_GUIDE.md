@@ -50,7 +50,9 @@ NeoForge also shares one JAR only between versions whose payloads are byte-ident
 The graphical steps below apply to Fabric, Forge, and NeoForge. Open the same
 settings screen from the “Translation settings” button at the top-right of
 Minecraft's title screen, by pressing `U` in-game, or from Mod Menu's mods list
-when that mod is installed.
+when that mod is installed. Fabric 26.4 and 26.4.1 have no button on the title
+screen; use the speech-bubble icon to the right of the search box on the Language
+screen, which you can also reach in-game from Options → Language.
 The newly redesigned interface features a clean, tabbed layout organized into four categories (🌐 General, 🎯 Scopes, ⚡ Engine, 💬 Outgoing):
 
 1. **🌐 General Tab**:
