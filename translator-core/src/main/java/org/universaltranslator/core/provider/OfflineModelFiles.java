@@ -168,6 +168,10 @@ public final class OfflineModelFiles {
 
     /** Starts or resumes a download in the background; a running one is left alone. */
     public void download(final OfflineModel model) {
+        if (downloading(file(model))) {
+            // Looking at the disk now would only leave a count that is outdated when it ends.
+            return;
+        }
         long present = scan(model).bytes;
         final Transfer transfer = begin(file(model));
         if (transfer == null) {
