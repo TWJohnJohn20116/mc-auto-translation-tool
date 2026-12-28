@@ -17,8 +17,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The offline models on disk, for a screen that shows, downloads and deletes them.
  *
- * <p>A download belongs to the game and not to the screen that started it, so it goes on after the
- * screen is closed and the next screen shows it again. An instance is used by one thread.
+ * <p>A download belongs to the game and not to the screen or the engine that started it, so it goes
+ * on after the screen is closed and every screen shows it. An instance is used by one thread.
  */
 public final class OfflineModelFiles {
     public enum State {
@@ -35,9 +35,16 @@ public final class OfflineModelFiles {
                 throws IOException, InterruptedException;
     }
 
+    /** Fetches one file, whoever asked for it. */
+    interface Fetch {
+        void run(ProgressListener progress, CancellationCheck cancelled) throws IOException, InterruptedException;
+    }
+
     private static final class Transfer {
         private volatile boolean running = true;
         private volatile boolean cancelled;
+        /** Set once the player's wish has ended it, and not when it was finished before that. */
+        private volatile boolean stopped;
         private volatile long bytes;
         private volatile String failure = "";
     }
@@ -74,6 +81,64 @@ public final class OfflineModelFiles {
         return transfer != null && transfer.running;
     }
 
+    /** Whether the player stopped the latest download, which then waits for the player to go on. */
+    static boolean stopped(Path file) {
+        Transfer transfer = TRANSFERS.get(file);
+        return transfer != null && transfer.stopped;
+    }
+
+    /**
+     * Runs the engine's own download, which screens show and can stop like one of theirs.
+     *
+     * @param superseded whether the engine has no use for it any more
+     * @return false when nothing was fetched, because another download is running or the player stopped this
+     */
+    static boolean downloadForEngine(Path file, final ProgressListener progress,
+            final CancellationCheck superseded, Fetch fetch) throws IOException, InterruptedException {
+        final Transfer transfer = begin(file);
+        if (transfer == null) {
+            return false;
+        }
+        // Until the source has answered, a resumed download shows what it had.
+        Path partial = file.resolveSibling(file.getFileName() + ".part");
+        transfer.bytes = Files.isRegularFile(partial) ? partial.toFile().length() : 0L;
+        try {
+            carryOut(transfer, (listener, cancelled) -> fetch.run((done, total) -> {
+                listener.onProgress(done, total);
+                progress.onProgress(done, total);
+            }, () -> cancelled.isCancelled() || superseded.isCancelled()));
+            return true;
+        } catch (InterruptedException ended) {
+            if (transfer.stopped) {
+                return false;
+            }
+            throw ended;
+        }
+    }
+
+    /** @return a new download of {@code file}, or null while one is running */
+    private static Transfer begin(Path file) {
+        final Transfer started = new Transfer();
+        return TRANSFERS.compute(file, (path, known) -> known != null && known.running ? known : started) == started
+                ? started : null;
+    }
+
+    private static void carryOut(final Transfer transfer, Fetch fetch) throws IOException, InterruptedException {
+        try {
+            fetch.run((done, total) -> transfer.bytes = done, () -> transfer.cancelled);
+        } catch (InterruptedException ended) {
+            transfer.stopped = transfer.cancelled;
+            throw ended;
+        } catch (IOException | RuntimeException error) {
+            String message = error.getMessage();
+            transfer.failure = message == null || message.trim().isEmpty()
+                    ? error.getClass().getSimpleName() : message;
+            throw error;
+        } finally {
+            transfer.running = false;
+        }
+    }
+
     static long downloaded(Path file) {
         Transfer transfer = TRANSFERS.get(file);
         return transfer == null ? 0L : transfer.bytes;
@@ -103,24 +168,18 @@ public final class OfflineModelFiles {
 
     /** Starts or resumes a download in the background; a running one is left alone. */
     public void download(final OfflineModel model) {
-        if (downloading(file(model))) {
+        long present = scan(model).bytes;
+        final Transfer transfer = begin(file(model));
+        if (transfer == null) {
             return;
         }
-        final Transfer transfer = new Transfer();
-        transfer.bytes = scan(model).bytes;
-        TRANSFERS.put(file(model), transfer);
+        transfer.bytes = present;
         scans.remove(model);
         Thread worker = new Thread(() -> {
             try {
-                installer.install(model, (done, total) -> transfer.bytes = done, () -> transfer.cancelled);
-            } catch (InterruptedException stopped) {
-                // Cancelled by the player; what has arrived stays for the next time.
-            } catch (Exception error) {
-                String message = error.getMessage();
-                transfer.failure = message == null || message.trim().isEmpty()
-                        ? error.getClass().getSimpleName() : message;
-            } finally {
-                transfer.running = false;
+                carryOut(transfer, (progress, cancelled) -> installer.install(model, progress, cancelled));
+            } catch (InterruptedException | IOException | RuntimeException ended) {
+                // The transfer knows why; what has arrived stays for the next time.
             }
         }, "universal-translator-model-download");
         // Leaving the game must not wait for a gigabyte; the partial file is resumed.

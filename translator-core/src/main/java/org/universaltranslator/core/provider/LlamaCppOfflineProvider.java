@@ -573,24 +573,33 @@ public final class LlamaCppOfflineProvider
      */
     private Path ensureModel(long token) throws IOException, InterruptedException {
         Path model = OfflineModel.file(root, modelId, modelFile);
-        // The settings screen may be downloading the same file. Two writers of one partial file
-        // refuse each other, which would end this startup and delay the next one by minutes.
-        while (OfflineModelFiles.downloading(model)) {
+        while (true) {
             requireCurrentStartup(token);
-            progressListener("正在下载离线模型").onProgress(OfflineModelFiles.downloaded(model), modelSize);
+            // The settings screen may be downloading the same file. Two writers of one partial file
+            // refuse each other, which would end this startup and delay the next one by minutes.
+            if (OfflineModelFiles.downloading(model)) {
+                progressListener("正在下载离线模型").onProgress(OfflineModelFiles.downloaded(model), modelSize);
+            } else if (autoDownload && OfflineModelFiles.stopped(model)) {
+                // Starting it again would undo what the player just did; the screen can go on with it.
+                status = "离线模型已停止";
+            } else {
+                if (Files.isRegularFile(model) && isInstalledModelVerified(model)) {
+                    return model;
+                }
+                if (!autoDownload) {
+                    throw new IOException("离线模型未安装，且自动下载已关闭");
+                }
+                status = "正在下载离线模型（国内源优先，约 "
+                        + Math.max(1L, modelSize / 1_000_000L) + " MB）";
+                if (OfflineModelFiles.downloadForEngine(model, progressListener("正在下载离线模型"),
+                        () -> !isCurrentStartup(token),
+                        (progress, cancelled) -> downloadModel(model, progress, cancelled))) {
+                    status = "离线模型下载并校验完成";
+                    return model;
+                }
+            }
             Thread.sleep(500L);
         }
-        if (Files.isRegularFile(model) && isInstalledModelVerified(model)) {
-            return model;
-        }
-        if (!autoDownload) {
-            throw new IOException("离线模型未安装，且自动下载已关闭");
-        }
-        status = "正在下载离线模型（国内源优先，约 "
-                + Math.max(1L, modelSize / 1_000_000L) + " MB）";
-        downloadModel(model, progressListener("正在下载离线模型"), () -> !isCurrentStartup(token));
-        status = "离线模型下载并校验完成";
-        return model;
     }
 
     private void downloadModel(Path model, VerifiedDownloader.ProgressListener progress,

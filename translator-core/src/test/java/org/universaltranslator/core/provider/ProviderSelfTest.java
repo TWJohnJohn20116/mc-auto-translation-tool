@@ -2100,12 +2100,52 @@ public final class ProviderSelfTest {
             assertEquals(OfflineModelFiles.State.ABSENT, files.state(model));
             assertTrue(!Files.exists(partial));
             assertTrue(Files.isDirectory(files.folder()));
+            sharesTheDownloadOfTheEngine(files, model, model.file(root.toAbsolutePath().normalize()));
         } finally {
             Files.deleteIfExists(partial);
             Files.deleteIfExists(partial.getParent());
             Files.deleteIfExists(root.resolve(OfflineModel.DIRECTORY));
             Files.deleteIfExists(root);
         }
+    }
+
+    /** The card used to offer a download while the engine was fetching the same file. */
+    private static void sharesTheDownloadOfTheEngine(final OfflineModelFiles files, final OfflineModel model,
+            Path file) throws Exception {
+        final AtomicInteger seen = new AtomicInteger();
+        final OfflineModelFiles.Fetch untilStopped = (progress, cancelled) -> {
+            progress.onProgress(5L, model.expectedBytes());
+            assertEquals(OfflineModelFiles.State.DOWNLOADING, files.state(model));
+            assertEquals(5L, files.bytes(model));
+            // A second one would only be refused by the lock on the file.
+            files.download(model);
+            assertEquals("", files.failure(model));
+            files.cancel(model);
+            assertTrue(files.stopping(model));
+            assertTrue(cancelled.isCancelled());
+            throw new InterruptedException();
+        };
+        assertTrue(!OfflineModelFiles.downloadForEngine(file, (done, total) -> seen.addAndGet((int) done),
+                () -> false, untilStopped));
+        assertEquals(5, seen.get());
+        assertTrue(OfflineModelFiles.stopped(file));
+        assertTrue(!OfflineModelFiles.downloading(file));
+
+        // Going on clears that, and an engine that is closed meanwhile did not stop anything.
+        boolean interrupted = false;
+        try {
+            OfflineModelFiles.downloadForEngine(file, (done, total) -> { }, () -> true, (progress, cancelled) -> {
+                assertTrue(cancelled.isCancelled());
+                throw new InterruptedException();
+            });
+        } catch (InterruptedException superseded) {
+            interrupted = true;
+        }
+        assertTrue(interrupted);
+        assertTrue(!OfflineModelFiles.stopped(file));
+        assertTrue(OfflineModelFiles.downloadForEngine(file, (done, total) -> { }, () -> false,
+                (progress, cancelled) -> { }));
+        assertTrue(!OfflineModelFiles.downloading(file));
     }
 
     private static void waitForTheDownload(OfflineModelFiles files, OfflineModel model) throws Exception {
