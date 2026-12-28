@@ -202,6 +202,15 @@ def changelog_anchor(version, text):
     return re.sub(r"[^\w\- ]", "", heading[1].strip().lower()).replace(" ", "-")
 
 
+def banner_path(version, language, root=ROOT):
+    return root / "docs" / "releases" / "banner" / language / f"{version}.webp"
+
+
+def missing_banners(version, root=ROOT):
+    """缺少專屬橫幅的語言；這些頁面會退回沒有版本號的通用圖。"""
+    return [language for language in TEXT if not banner_path(version, language, root).is_file()]
+
+
 def render(version, names, changelog, language, *, release=False, root=ROOT):
     """release=True 時是 Release 說明：網址用絕對路徑，技術紀錄直接收在頁尾。"""
     fields, bodies = read_source(version, root)
@@ -209,7 +218,7 @@ def render(version, names, changelog, language, *, release=False, root=ROOT):
     assets, pages = (RAW, BLOB) if release else (RELATIVE, RELATIVE)
     preview = re.search(r"[-_]", version) is not None
     banner = version
-    if not (root / "docs" / "releases" / "banner" / language / f"{version}.webp").is_file():
+    if not banner_path(version, language, root).is_file():
         banner = "preview" if preview else "stable"
 
     body = body.replace(DOWNLOAD, download_section(version, names, fields, language, assets))
@@ -265,6 +274,10 @@ def main():
         elif not path.is_file() or path.read_text(encoding="utf-8") != page:
             # Release 上的按鈕會連到這三份文件；不存在或內容過期時不能發布。
             raise SystemExit(f"{path.relative_to(ROOT)} 不存在或已過期，先執行 release_notes.py --write 並提交")
+    # 通用圖不會讓頁面破圖，所以缺圖不擋發布；但要說出來，否則會一直沒人發現。
+    for language in missing_banners(args.version):
+        print(f"::warning::缺少專屬橫幅 docs/releases/banner/{language}/{args.version}.webp，"
+              "改用沒有版本號的通用圖")
     if args.output:
         release = render(args.version, names, changelog, "zh-cn", release=True)
         args.output.write_text(release, encoding="utf-8", newline="\n")

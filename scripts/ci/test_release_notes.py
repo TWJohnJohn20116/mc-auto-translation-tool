@@ -103,6 +103,10 @@ class ReleaseNotesTest(unittest.TestCase):
     def test_new_version_uses_the_generic_banner(self):
         self.assertIn("releases/banner/en/stable.webp", self.build_sample(SAMPLE))
 
+    def test_missing_banners_are_named(self):
+        self.assertEqual(list(release_notes.TEXT), release_notes.missing_banners("9.9"))
+        self.assertEqual([], release_notes.missing_banners("1.4.1.2"))
+
     def test_languages_that_drift_apart_are_rejected(self):
         broken = {
             "少一種語言": SAMPLE.split("<!-- lang: en -->")[0],
