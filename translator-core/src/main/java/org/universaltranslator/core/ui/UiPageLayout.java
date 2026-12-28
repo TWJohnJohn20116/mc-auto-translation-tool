@@ -10,5 +10,10 @@ interface UiPageLayout {
     /** @return false when the area is too small; the page then falls back to its plain, scrolling rows */
     boolean fits(int width, int height);
 
+    /** Whether the note under the page is still wanted; a layout that says it itself gets the room. */
+    default boolean needsNote() {
+        return true;
+    }
+
     void draw(UiPanel.Stage stage, UiRect area);
 }

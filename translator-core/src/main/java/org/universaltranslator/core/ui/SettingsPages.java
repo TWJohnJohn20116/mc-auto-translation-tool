@@ -38,12 +38,12 @@ import java.util.function.Supplier;
 public final class SettingsPages {
     public static final String PAGE_ENGINE = "engine";
     public static final String FIELD_BLOCKED = "blocked-keywords";
-    public static final String FIELD_KINDS = "disabled-kinds";
 
     static final String SCREEN = "screen.universal_translator.";
     static final String OPTION = SCREEN + "option.";
     static final String VALUE = "value.universal_translator.";
     private static final String HUD = SCREEN + "hud.";
+    private static final String SCOPES = SCREEN + "scopes.";
 
     /** What the pages need from the platform screen that owns them. */
     public interface Host {
@@ -141,7 +141,7 @@ public final class SettingsPages {
     private UiPage general() {
         List<UiRow> rows = new ArrayList<UiRow>();
         rows.add(toggle("enabled", OPTION + "automatic", draft::enabled, draft::toggleEnabled));
-        rows.add(selection("target-language", OPTION + "target_preset",
+        rows.add(selection("target-language", SCREEN + "general.target",
                 SettingsSelectionList.Kind.TARGET_LANGUAGE, draft::targetLanguage, draft::setTargetLanguage));
         final TranslationDisplayMode[] modes = {
                 TranslationDisplayMode.TRANSLATED_ONLY, TranslationDisplayMode.ORIGINAL_AND_TRANSLATED};
@@ -160,26 +160,64 @@ public final class SettingsPages {
         rows.add(toggle("cache", OPTION + "cache", draft::diskCache, draft::toggleDiskCache));
         rows.add(toggle("animation", SCREEN + "ui.animation", draft::animatedUi, draft::toggleAnimatedUi));
         rows.add(UiRow.action("diagnostics", tr(SCREEN + "diagnostics.title"), host::openDiagnostics));
-        return page("general", rows).note(constant(tr(SCREEN + "info.keybind")));
+        GeneralPageLayout.Captions captions = new GeneralPageLayout.Captions();
+        captions.hotkey = tr(SCREEN + "general.hotkey");
+        captions.before = tr(SCREEN + "general.before");
+        captions.after = tr(SCREEN + "general.after");
+        return page("general", rows).note(constant(tr(SCREEN + "info.keybind")))
+                .arrangedBy(new GeneralPageLayout(draft, captions));
     }
 
     private UiPage scopes() {
-        List<UiRow> rows = new ArrayList<UiRow>();
-        rows.add(toggle("chat", OPTION + "chat", draft::translateChat, draft::toggleTranslateChat));
-        rows.add(toggle("other", OPTION + "other", draft::translateOther, draft::toggleTranslateOther));
-        rows.add(toggle("vanilla", OPTION + "vanilla", draft::translateVanilla, draft::toggleTranslateVanilla));
-        rows.add(toggle("player-names", OPTION + "player_names",
-                draft::translatePlayerNames, draft::toggleTranslatePlayerNames));
-        rows.add(toggle("mixed", OPTION + "mixed",
-                draft::translateEnglishOnly, draft::toggleTranslateEnglishOnly));
-        rows.add(field(FIELD_BLOCKED, tr(SCREEN + "blocked_keywords"), UiLimits.KEYWORDS_MAX_CHARS,
-                draft::blockedKeywords, draft::setBlockedKeywords)
-                .hint(tr(SCREEN + "blocked_keywords_hint",
-                        UiLimits.KEYWORDS_MAX_ENTRIES, UiLimits.KEYWORD_MAX_CHARS)));
-        String kindsHint = tr(SCREEN + "disabled_kinds_hint", UiLimits.KINDS_MAX_ENTRIES);
-        rows.add(field(FIELD_KINDS, tr(SCREEN + "disabled_kinds"), UiLimits.KINDS_MAX_CHARS,
-                draft::disabledKinds, draft::setDisabledKinds).hint(kindsHint));
-        return page("scopes", rows).note(constant(kindsHint));
+        final ScopeCards cards = new ScopeCards(draft);
+        List<UiRow> fixed = new ArrayList<UiRow>();
+        fixed.add(UiRow.action("areas-on", tr(SCOPES + "all_on"), () -> cards.setAll(true)).columns(2));
+        fixed.add(UiRow.action("areas-off", tr(SCOPES + "all_off"), () -> cards.setAll(false)).columns(2));
+        ScopesPageLayout.Captions captions = new ScopesPageLayout.Captions();
+        captions.question = tr(SCOPES + "question");
+        captions.partial = tr(SCOPES + "partial");
+        captions.words = tr(SCOPES + "words");
+        final String on = tr(UiTextKeys.onOff(true));
+        final String off = tr(UiTextKeys.onOff(false));
+        ScopeCards.Area[] areas = ScopeCards.Area.values();
+        captions.areas = new String[areas.length];
+        for (int index = 0; index < areas.length; index++) {
+            final ScopeCards.Area area = areas[index];
+            String name = tr(SCOPES + "area." + area.id.replace('-', '_'));
+            captions.areas[index] = name;
+            String id = ScopesPageLayout.CARD_ROW + area.id;
+            fixed.add(track(id, UiRow.toggle(id, name, () -> cards.state(area) == ScopeCards.State.ON,
+                    () -> cards.press(area)).columns(2)
+                    .hint(tr(SCOPES + "hint." + area.id.replace('-', '_')))
+                    .value(() -> {
+                        ScopeCards.State state = cards.state(area);
+                        return state == ScopeCards.State.PARTIAL ? captions.partial
+                                : state == ScopeCards.State.ON ? on : off;
+                    }), () -> cards.state(area)));
+        }
+        // Asked the other way round than it is stored, because keeping the names is the usual choice.
+        final BooleanSupplier keepsNames = () -> !draft.translatePlayerNames();
+        fixed.add(track("player-names", UiRow.toggle("player-names", tr(SCOPES + "keep_names"), keepsNames,
+                draft::toggleTranslatePlayerNames).columns(2).hint(tr(SCOPES + "keep_names_hint"))
+                .value(() -> keepsNames.getAsBoolean() ? on : off), keepsNames::getAsBoolean));
+        fixed.add(track("mixed", UiRow.toggle("mixed", tr(SCOPES + "mixed"), draft::translateEnglishOnly,
+                draft::toggleTranslateEnglishOnly).columns(2).hint(tr(SCOPES + "mixed_hint"))
+                .value(() -> draft.translateEnglishOnly() ? on : off), draft::translateEnglishOnly));
+
+        final BlockedWords words = new BlockedWords(draft, tr(SCOPES + "remove"),
+                () -> host.refreshField(FIELD_BLOCKED));
+        fields.add(new UiField(FIELD_BLOCKED, captions.words, UiField.Kind.LINE, UiLimits.KEYWORDS_MAX_CHARS,
+                words::typed, words::type));
+        fixed.add(track(FIELD_BLOCKED, UiRow.text(FIELD_BLOCKED, captions.words, words::typed)
+                .hint(tr(SCOPES + "words_hint", UiLimits.KEYWORDS_MAX_ENTRIES, UiLimits.KEYWORD_MAX_CHARS))
+                .placeholder(constant(tr(SCOPES + "word")))
+                .button(tr(SCOPES + "add"), () -> true, words::add)
+                .submit(words::add), () -> BlockedWords.split(draft.blockedKeywords())));
+        return page("scopes", () -> {
+            List<UiRow> rows = new ArrayList<UiRow>(fixed);
+            rows.addAll(words.rows());
+            return rows;
+        }).note(constant(tr(SCOPES + "note"))).arrangedBy(new ScopesPageLayout(cards, words, captions));
     }
 
     private UiPage outgoing() {
@@ -315,12 +353,6 @@ public final class SettingsPages {
             return -1;
         }, index -> select.accept(values[index])), current::getAsInt)
                 .value(() -> Integer.toString(current.getAsInt()));
-    }
-
-    private UiRow field(String id, String label, int maxLength, Supplier<String> current,
-            Consumer<String> change) {
-        fields.add(new UiField(id, label, UiField.Kind.LINE, maxLength, current, change));
-        return track(id, UiRow.text(id, label, current), current::get);
     }
 
     UiRow track(String id, UiRow row, Supplier<Object> state) {

@@ -74,6 +74,12 @@ public final class UiPanelSelfTest {
         writesThePrompt();
         setsTheSpeedWithSliders();
         countsUnsavedChanges();
+        showsWhatTheGeneralPageDoes();
+        switchesTheScopeCards();
+        keepsSurfacesSetByHand();
+        editsTheBlockedWords();
+        showsMoreWordsThanFit();
+        fallsBackToPlainScopeRows();
         dragsTheHudPreview();
         setsTheHudFromThePicture();
         reachesThePictureByKeyboard();
@@ -199,16 +205,17 @@ public final class UiPanelSelfTest {
 
     private static void keepsAnOpenListModal() {
         Fixture fixture = new Fixture("deepseek", false);
-        fixture.click("target_preset");
+        fixture.click("general.target");
         check(fixture.panel.listOpen(), "drop-down opens");
-        Text save = fixture.canvas.find("SAVE");
+        // The list is long enough to cover the other button.
+        Text cancel = fixture.canvas.find("CANCEL");
         fixture.draw();
-        check(!fixture.panel.click(save.x + 1, save.y + 1), "the dismissing click is not a control click");
+        check(!fixture.panel.click(cancel.x + 1, cancel.y + 1), "the dismissing click is not a control click");
         check(!fixture.panel.listOpen(), "a click outside closes the list");
-        check(fixture.calls.isEmpty(), "the dismissing click must not save");
+        check(fixture.calls.isEmpty(), "the dismissing click must not cancel");
         check(!fixture.panel.closeList(), "nothing left for ESC to close");
 
-        fixture.click("target_preset");
+        fixture.click("general.target");
         check(fixture.panel.closeList(), "ESC closes the list first");
         check(!fixture.panel.listOpen(), "closed");
     }
@@ -294,6 +301,10 @@ public final class UiPanelSelfTest {
         equal("SAVE", fixture.panel.narration());
         fixture.panel.key(UiKey.ACTIVATE);
         check(fixture.calls.contains("save"), "save by keyboard");
+        fixture.panel.key(UiKey.NEXT);
+        fixture.panel.key(UiKey.NEXT);
+        fixture.panel.key(UiKey.ENTER);
+        check(fixture.draft.enabled(), "enter works like space on anything but a field");
     }
 
     private static void leavesTypingToTheFocusedField() {
@@ -307,8 +318,11 @@ public final class UiPanelSelfTest {
         check(!fixture.panel.key(UiKey.LEFT), "arrow belongs to the text cursor");
         check(!fixture.panel.key(UiKey.ACTIVATE), "space belongs to the text");
         check(fixture.panel.key(UiKey.NEXT), "tab leaves the field");
-        equal(SettingsPages.FIELD_KINDS, fixture.panel.focusedField());
-        fixture.panel.openList("chat", new String[] {"x"}, -1, index -> { });
+        equal(null, fixture.panel.focusedField());
+        equal("scopes.words: scopes.add", fixture.panel.narration());
+        fixture.panel.key(UiKey.PREVIOUS);
+        equal(SettingsPages.FIELD_BLOCKED, fixture.panel.focusedField());
+        fixture.panel.openList("mixed", new String[] {"x"}, -1, index -> { });
         equal(null, fixture.panel.focusedField());
         fixture.panel.closeList();
         fixture.click("tab.general");
@@ -789,6 +803,204 @@ public final class UiPanelSelfTest {
         check(fixture.draft.serviceEdits().isEmpty(), "a value set back is no edit");
     }
 
+    private static void showsWhatTheGeneralPageDoes() {
+        String sample = "\u6B61\u8FCE\u4F86\u5230\u4F3A\u670D\u5668\uFF01";
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.draw();
+        fixture.canvas.find("general.hotkey");
+        check(!fixture.canvas.has("info.keybind"), "the picture says it itself");
+        check(!fixture.canvas.has(sample), "nothing is translated while it is off");
+        fixture.click("automatic");
+        fixture.draw();
+        equal(HudIndicatorColor.AQUA.argb(), fixture.canvas.exactly(sample).color);
+
+        Fill gold = fixture.canvas.findFill(HudIndicatorColor.GOLD.argb());
+        fixture.panel.click(gold.left + 1, gold.top + 1);
+        equal(TranslationTextColor.GOLD, fixture.draft.translatedTextColor());
+        fixture.draw();
+        equal(HudIndicatorColor.GOLD.argb(), fixture.canvas.exactly(sample).color);
+        Fill aqua = fixture.canvas.findFill(HudIndicatorColor.AQUA.argb());
+        fixture.panel.click(aqua.left - 15, aqua.top + 1);
+        equal(TranslationTextColor.ORIGINAL, fixture.draft.translatedTextColor());
+        fixture.draw();
+        equal(fixture.appearance.theme().sceneText, fixture.canvas.exactly(sample).color);
+
+        check(!fixture.canvas.has("Welcome to the server! |"), "one text only");
+        fixture.click("display_bilingual");
+        fixture.draw();
+        fixture.canvas.exactly("|");
+        fixture.canvas.exactly(sample);
+        fixture.draft.setDisplayMode(TranslationDisplayMode.TRANSLATED_ONLY);
+        fixture.draft.setTargetLanguage("en");
+        fixture.draw();
+        fixture.canvas.exactly("Welcome to the server!");
+        check(!fixture.canvas.has(sample), "the preview follows the target language");
+
+        fixture.draw(320, 200, 0, 0);
+        check(!fixture.canvas.has("general.before"), "too small for the picture");
+        fixture.canvas.find("info.keybind");
+    }
+
+    private static void switchesTheScopeCards() {
+        Fixture fixture = new Fixture("deepseek", false);
+        SettingsDraft draft = fixture.draft;
+        fixture.click("tab.scopes");
+        fixture.click("scopes.all_on");
+        check(draft.translateChat() && draft.translateOther() && draft.translateVanilla(), "everything on");
+        fixture.pages.markSaved();
+
+        fixture.click("area.items");
+        equal("items", draft.disabledKinds());
+        equal(1, fixture.pages.changes());
+        fixture.click("area.chat");
+        check(!draft.translateChat(), "chat has a switch of its own");
+        fixture.click("area.vanilla");
+        check(!draft.translateVanilla() && draft.translateOther(), "the screens of the game alone");
+        fixture.click("area.mods");
+        equal("items,misc", draft.disabledKinds());
+        // The text of both is of one kind, so the game's screens cannot be on without the others.
+        fixture.click("area.vanilla");
+        check(draft.translateVanilla(), "on again");
+        equal("items", draft.disabledKinds());
+
+        fixture.click("scopes.all_off");
+        check(!draft.translateChat() && !draft.translateOther() && !draft.translateVanilla(), "everything off");
+        equal("", draft.disabledKinds());
+        fixture.click("area.titles");
+        check(draft.translateOther() && !draft.translateChat() && !draft.translateVanilla(), "only one lights up");
+        equal("scoreboard,player-list,items,world,misc", draft.disabledKinds());
+        fixture.click("area.mods");
+        check(!draft.translateVanilla(), "what was dark stays dark");
+
+        check(!draft.translatePlayerNames(), "names are kept at first");
+        fixture.click("scopes.keep_names");
+        check(draft.translatePlayerNames(), "the switch says the opposite of the setting");
+
+        Text card = fixture.canvas.find("area.items");
+        fixture.draw(WIDTH, HEIGHT, card.x + 1, card.y + 1);
+        fixture.canvas.find("hint.items");
+
+        fixture.panel.key(UiKey.NEXT);
+        Set<String> spoken = new HashSet<String>();
+        for (int step = 0; step < 16; step++) {
+            fixture.panel.key(UiKey.NEXT);
+            fixture.draw();
+            fixture.canvas.checkInside(WIDTH, HEIGHT, "focused card");
+            fixture.canvas.checkNoOverlap("focused card");
+            String narration = fixture.panel.narration();
+            int separator = narration.indexOf(": ");
+            spoken.add(separator < 0 ? narration : narration.substring(0, separator));
+        }
+        for (String expected : new String[] {"scopes.all_on", "scopes.all_off", "area.chat", "area.player_list",
+                "area.vanilla", "scopes.keep_names", "scopes.mixed", "scopes.words"}) {
+            check(spoken.contains(expected), expected + " in " + spoken);
+        }
+    }
+
+    private static void keepsSurfacesSetByHand() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.scopes");
+        fixture.click("scopes.all_on");
+        check(!fixture.shows("scopes.partial"), "all of it is on");
+        fixture.draft.setDisabledKinds("sign");
+        check(fixture.shows("scopes.partial"), "signs are off, books are not");
+        fixture.canvas.checkNoOverlap("partial card");
+        fixture.click("area.items");
+        equal("sign,items", fixture.draft.disabledKinds());
+        fixture.click("area.world");
+        equal("items", fixture.draft.disabledKinds());
+        fixture.click("area.world");
+        equal("items,world", fixture.draft.disabledKinds());
+        // Every surface of a group named one by one is the same as naming the group.
+        fixture.draft.setDisabledKinds("scoreboard-title,scoreboard-line");
+        check(!fixture.shows("scopes.partial"), "completely off");
+        fixture.click("area.scoreboard");
+        equal("", fixture.draft.disabledKinds());
+    }
+
+    private static void editsTheBlockedWords() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.scopes");
+        fixture.type(SettingsPages.FIELD_BLOCKED, "Alpha, beta");
+        // Saving at this point must not lose what was typed.
+        equal("Alpha,beta", fixture.draft.blockedKeywords());
+        equal(1, fixture.pages.changes());
+        fixture.draw();
+        check(!fixture.canvas.has("Alpha"), "no tag yet");
+        UiRect bounds = fixture.panel.fieldBounds(SettingsPages.FIELD_BLOCKED);
+        fixture.panel.click(bounds.left + 1, bounds.top + 1);
+        check(!fixture.panel.key(UiKey.ACTIVATE), "space belongs to the text");
+        check(fixture.panel.key(UiKey.ENTER), "enter adds the words");
+        equal(SettingsPages.FIELD_BLOCKED, fixture.panel.focusedField());
+        check(fixture.calls.contains("refresh " + SettingsPages.FIELD_BLOCKED), "the box is emptied");
+        equal("", fixture.typed(SettingsPages.FIELD_BLOCKED));
+        equal("Alpha,beta", fixture.draft.blockedKeywords());
+
+        fixture.draw();
+        Text word = fixture.canvas.exactly("Alpha");
+        fixture.panel.click(word.x + 1, word.y + 1);
+        equal("Alpha,beta", fixture.draft.blockedKeywords());
+        fixture.draw();
+        fixture.panel.click(word.x + METRICS.width("Alpha") + 4, word.y + 2);
+        equal("beta", fixture.draft.blockedKeywords());
+
+        fixture.type(SettingsPages.FIELD_BLOCKED, "BETA;gamma");
+        fixture.click("scopes.add");
+        equal("beta,gamma", fixture.draft.blockedKeywords());
+    }
+
+    private static void showsMoreWordsThanFit() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.scopes");
+        StringBuilder many = new StringBuilder();
+        for (int index = 100; index <= 200; index++) {
+            many.append("word-").append(index).append(',');
+        }
+        fixture.type(SettingsPages.FIELD_BLOCKED, many.toString());
+        fixture.click("scopes.add");
+        equal("word-200", fixture.typed(SettingsPages.FIELD_BLOCKED));
+        fixture.draw();
+        fixture.canvas.exactly("word-100");
+        fixture.canvas.find("100/100");
+        check(!fixture.canvas.has("word-199"), "no room for all of them");
+        Text more = null;
+        for (Text text : fixture.canvas.texts) {
+            more = text.value.matches("\\+[0-9]+") ? text : more;
+        }
+        check(more != null, "how many are hidden");
+        fixture.panel.click(more.x + 1, more.y + 1);
+        fixture.draw();
+        check(!fixture.canvas.has("word-100"), "the next ones");
+
+        // The keyboard reaches every word, and brings it into view.
+        boolean reached = false;
+        for (int step = 0; step < 130 && !reached; step++) {
+            fixture.panel.key(UiKey.NEXT);
+            fixture.draw();
+            fixture.canvas.checkInside(WIDTH, HEIGHT, "many words");
+            fixture.canvas.checkNoOverlap("many words");
+            String narration = fixture.panel.narration();
+            if (narration.startsWith("word-")) {
+                fixture.canvas.exactly(narration.substring(0, narration.indexOf(": ")));
+            }
+            reached = narration.startsWith("word-199");
+        }
+        check(reached, "the last word");
+        fixture.panel.key(UiKey.ACTIVATE);
+        check(!fixture.draft.blockedKeywords().contains("word-199"), "removed by keyboard");
+        fixture.draw();
+    }
+
+    private static void fallsBackToPlainScopeRows() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.scopes");
+        fixture.draw(320, 200, 0, 0);
+        check(!fixture.canvas.has("scopes.question"), "too small for the cards");
+        Text chat = fixture.canvas.find("area.chat");
+        fixture.panel.click(chat.x + 1, chat.y + 1);
+        check(fixture.draft.translateChat(), "a card is an ordinary switch there");
+    }
+
     private static void dragsTheHudPreview() {
         Fixture fixture = new Fixture("deepseek", false);
         fixture.click("tab.hud");
@@ -1181,6 +1393,15 @@ public final class UiPanelSelfTest {
                 if (field.id.equals(id)) {
                     field.write.accept(text);
                     return;
+                }
+            }
+            throw new AssertionError("No box for " + id);
+        }
+
+        private String typed(String id) {
+            for (UiField field : pages.fields()) {
+                if (field.id.equals(id)) {
+                    return field.read.get();
                 }
             }
             throw new AssertionError("No box for " + id);

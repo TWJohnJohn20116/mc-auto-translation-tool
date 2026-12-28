@@ -78,7 +78,13 @@ The newly redesigned interface features a clean, tabbed layout organized into fo
 > Fabric 26.4 and 26.4.1 use a new self-drawn screen: the tabs sit on the left with a separate HUD
 > tab, every setting has its own row, longer choices open as a drop-down list, and the footer shows
 > how many changes are unsaved. “Animated / Classic” is now an animation switch. The arrow keys, Tab,
-> and Enter work throughout, and Esc closes an open list first. The HUD tab shows a
+> and Enter work throughout, and Esc closes an open list first. The General tab
+> starts with a live preview that follows the language, the display mode, and the translation color, which
+> is picked from swatches; the first one keeps the original color. The Scopes tab has eight cards, and lit
+> ones are translated. A card with only some of its surfaces off, for example when the file names just
+> `sign`, says “Partly on” and is switched on completely only when you press it. The text of the game's own
+> screens is of the same kind as that of mod screens, so switching off “Mod screens” switches it off too.
+> Under “Never translate”, press Enter or Add to turn a word into a tag and its × to remove it. The HUD tab shows a
 > miniature of the game screen: drag the square or click a corner to place it, and set its colour,
 > size, margin, text, and when it is shown beside and below; a small window gets a plain list instead.
 > The Engine tab starts with the service in use, and its Change button lists the others. Below it are the
@@ -395,7 +401,8 @@ that contains either keyword.
 `chat`, `scoreboard`, `player-list`, `titles`, `items`, `world`, and `misc`, or a single surface
 such as `sign`, `book`, `hologram`, `entity-name`, `container-title`, `item-name`, `item-lore`,
 `tooltip`, `boss-bar`, `disconnect-reason`, `toast`, or `other`. A surface named there always keeps
-its source text. The configuration key behind the field is `disabled-kinds`. The two coarse switches still come first: a surface has to be allowed by “Chat” or
+its source text. The configuration key behind the field is `disabled-kinds`; Fabric 26.4 and 26.4.1 switch the groups with
+cards instead, and single surfaces can still be named in the file. The two coarse switches still come first: a surface has to be allowed by “Chat” or
 “Other UI” before this list is consulted, so the list can only shrink the translated range and never
 switches a disabled surface back on. Names that mean nothing are ignored rather than guessed at.
 

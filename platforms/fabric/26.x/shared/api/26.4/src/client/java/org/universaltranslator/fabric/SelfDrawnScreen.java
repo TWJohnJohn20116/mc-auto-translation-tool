@@ -336,6 +336,9 @@ abstract class SelfDrawnScreen extends Screen {
         if (event.isRight()) {
             return UiKey.RIGHT;
         }
+        if (event.isConfirmation()) {
+            return UiKey.ENTER;
+        }
         return event.isSelection() ? UiKey.ACTIVATE : null;
     }
 

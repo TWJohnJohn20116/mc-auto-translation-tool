@@ -46,10 +46,13 @@
   （`SelfDrawnScreen`）接上，其餘平台仍用按鈕畫面。新增或調整設定項時，兩邊都要改，直到按鈕畫面移除為止。
   滑鼠左鍵要跟 `InputConstants.MOUSE_BUTTON_LEFT` 比對：26.3 起它是 `1`，寫死 `0` 會讓所有點擊失效，而
   自測只測共用層，抓不到這種錯。
-  分頁可用 `UiPageLayout` 自訂排版（目前是 HUD 的 `HudPageLayout`），但設定仍要是 `UiRow`，鍵盤、朗讀與
+  分頁可用 `UiPageLayout` 自訂排版（`GeneralPageLayout`、`ScopesPageLayout`、`HudPageLayout`），但設定仍要是 `UiRow`，鍵盤、朗讀與
   未儲存計數才會一致；`fits` 回傳 false 時退回一般列表。`UiShapes.roundFill` 的矩形互相重疊，只能用不透明色，
   不要改回細橫條：26.x 用取整後的外框決定疊放順序，不足一個介面像素的橫條會被畫到底層。
   可點區域一律在繪製時登記，不要另外算一份座標；行為改動要補 `UiPanelSelfTest`。
+  範圍分頁的八張圖卡只是 `translate-chat`／`translate-other`／`translate-vanilla` 與 `disabled-kinds` 的另一種
+  呈現，對應規則集中在 `ScopeCards`：不要新增設定鍵，個別內容面只有在玩家點該圖卡時才能移除。
+  `GeneralPageLayout` 的預覽排法要跟 `RenderTranslationSession.formatOutput` 一致。
   引擎分頁由 `EnginePage` 負責，各服務的欄位只宣告在 `ServiceField`：新增服務或設定鍵時改這張表，不要在畫面
   另外列欄位；`ProviderSelfTest` 會比對它與 `OnlineProviderConfig.create` 是否一致。金鑰欄位一律用
   `Kind.SECRET`，已儲存的內容不得傳給畫面。

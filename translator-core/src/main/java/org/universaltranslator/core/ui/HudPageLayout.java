@@ -31,7 +31,6 @@ final class HudPageLayout implements UiPageLayout {
     private static final int CARD_HEIGHT = 26;
     private static final int CARD_GAP = 3;
     private static final int SWATCH_ROW = 16;
-    private static final int SWATCH = 12;
     private static final int SLIDER = UiControls.SLIDER;
     private static final int CONTROLS = CAPTION + SWATCH_ROW + SLIDER * 2;
     private static final int MIN_PREVIEW = CONTROLS + 12;
@@ -102,28 +101,12 @@ final class HudPageLayout implements UiPageLayout {
             final int option = index;
             // The first and the last circle line up with the ends of the sliders below them.
             int center = area.left + SWATCH_ROW / 2 + index * (area.width() - SWATCH_ROW) / (colors.length - 1);
-            int middle = top + SWATCH_ROW / 2;
             UiRect target = new UiRect(center - SWATCH_ROW / 2, top, center + SWATCH_ROW / 2, top + SWATCH_ROW);
-            if (index == row.number.getAsInt()) {
-                circle(stage.canvas, center, middle, SWATCH + 4, enabled ? stage.theme.text : stage.theme.textDisabled);
-                circle(stage.canvas, center, middle, SWATCH + 2, stage.theme.panel);
-            } else if (enabled && stage.over(target)) {
-                circle(stage.canvas, center, middle, SWATCH + 4, stage.theme.border);
-                circle(stage.canvas, center, middle, SWATCH + 2, stage.theme.panel);
-            }
-            // White would vanish on the light theme without an edge.
-            circle(stage.canvas, center, middle, SWATCH, stage.theme.trackOff);
-            circle(stage.canvas, center, middle, SWATCH - 2, enabled ? colors[index].argb() : stage.theme.disabledFill);
+            UiControls.swatch(stage, target, colors[index].argb(), index == row.number.getAsInt(), enabled);
             if (enabled) {
                 stage.click(target, () -> row.change.accept(option));
             }
         }
-    }
-
-    private static void circle(UiCanvas canvas, int centerX, int centerY, int size, int argb) {
-        int left = centerX - size / 2;
-        int top = centerY - size / 2;
-        canvas.roundFill(left, top, left + size, top + size, size / 2, argb);
     }
 
     private static void drawCards(UiPanel.Stage stage, final UiRow row, String caption, String[] names,

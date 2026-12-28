@@ -6,8 +6,10 @@ public enum UiKey {
     DOWN,
     LEFT,
     RIGHT,
-    /** Enter or Space. */
+    /** Space. */
     ACTIVATE,
+    /** Enter: finishes a text field that has something to finish, and is {@link #ACTIVATE} elsewhere. */
+    ENTER,
     /** Tab. */
     NEXT,
     /** Shift+Tab. */

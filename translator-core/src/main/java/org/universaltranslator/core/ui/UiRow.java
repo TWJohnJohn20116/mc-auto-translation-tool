@@ -52,6 +52,8 @@ public final class UiRow {
     /** A text row whose content is covered while it is typed. */
     boolean secret;
     boolean multiline;
+    /** What the enter key does in a text row; null when it does nothing. */
+    Runnable submit;
     BooleanSupplier missing = () -> false;
     private Supplier<String> placeholder;
     /** From left to right; which of them are shown may change from one frame to the next. */
@@ -165,6 +167,11 @@ public final class UiRow {
 
     UiRow multiline() {
         multiline = true;
+        return this;
+    }
+
+    UiRow submit(Runnable finish) {
+        submit = finish;
         return this;
     }
 

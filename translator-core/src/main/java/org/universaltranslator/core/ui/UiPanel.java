@@ -298,7 +298,13 @@ public final class UiPanel {
 
         UiPage page = pages.get(pageIndex);
         List<UiRow> rows = visibleRows();
-        layout = UiPanelLayout.calculate(screenWidth, screenHeight, wantedSidebarWidth(), hasNote(page, rows));
+        boolean noted = hasNote(page, rows);
+        layout = UiPanelLayout.calculate(screenWidth, screenHeight, wantedSidebarWidth(),
+                noted && (page.layout == null || page.layout.needsNote()));
+        arranged = page.layout != null && page.layout.fits(layout.content.width(), layout.content.height());
+        if (!arranged && page.layout != null) {
+            layout = UiPanelLayout.calculate(screenWidth, screenHeight, wantedSidebarWidth(), noted);
+        }
         canvas.fill(0, 0, screenWidth, screenHeight, theme.backdrop);
         UiRect panel = layout.panel;
         canvas.roundFill(panel.left - 1, panel.top - 1, panel.right + 1, panel.bottom + 1,
@@ -311,13 +317,13 @@ public final class UiPanel {
             drawSidebar(canvas, hoverX, hoverY);
         }
         stage = new Stage(canvas, screenWidth, screenHeight, hoverX, hoverY);
-        arranged = page.layout != null && page.layout.fits(layout.content.width(), layout.content.height());
         UiRow hovered = null;
         UiRect content = layout.content;
         int headerHeight = page.header == null ? 0 : page.header.height(content.width(), content.height());
         body = new UiRect(content.left, content.top + headerHeight, content.right, content.bottom);
         if (arranged) {
             page.layout.draw(stage, content);
+            hovered = rowAt(rows, hoverX, hoverY);
         } else {
             if (headerHeight > 0) {
                 page.header.draw(stage, new UiRect(content.left, content.top, content.right, body.top));
@@ -326,6 +332,17 @@ public final class UiPanel {
         }
         drawNote(canvas, page, hovered);
         drawFooter(canvas, hoverX, hoverY);
+    }
+
+    /** The row a page layout has placed under the pointer, or null. */
+    private UiRow rowAt(List<UiRow> rows, int x, int y) {
+        for (UiRow row : rows) {
+            UiRect area = rowBounds.get(row.id);
+            if (area != null && area.contains(x, y)) {
+                return row;
+            }
+        }
+        return null;
     }
 
     private void drawHeader(UiCanvas canvas) {
@@ -1081,6 +1098,13 @@ public final class UiPanel {
 
     /** @return true when the panel used the key; a focused text box gets everything else */
     public boolean key(UiKey key) {
+        if (key == UiKey.ENTER) {
+            if (focusedField() != null && focusedRowModel().submit != null) {
+                focusedRowModel().submit.run();
+                return true;
+            }
+            return key(UiKey.ACTIVATE);
+        }
         UiDialog question = dialog();
         if (question != null) {
             dialogKey(question, key);

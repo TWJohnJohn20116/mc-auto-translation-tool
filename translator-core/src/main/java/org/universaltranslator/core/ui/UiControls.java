@@ -12,6 +12,7 @@ final class UiControls {
     private static final int KNOB = 8;
     static final int SLIDER = CAPTION + KNOB;
     private static final int BUTTON_GAP = 4;
+    private static final int SWATCH = 12;
 
     private UiControls() {
     }
@@ -81,6 +82,26 @@ final class UiControls {
                 }
             });
         }
+    }
+
+    /** A round colour sample in the middle of {@code area}, ringed when it is the chosen one. */
+    static void swatch(UiPanel.Stage stage, UiRect area, int argb, boolean chosen, boolean enabled) {
+        UiTheme theme = stage.theme;
+        int x = area.left + area.width() / 2;
+        int y = area.top + area.height() / 2;
+        if (chosen || enabled && stage.over(area)) {
+            circle(stage.canvas, x, y, SWATCH + 4, !chosen ? theme.border : enabled ? theme.text : theme.textDisabled);
+            circle(stage.canvas, x, y, SWATCH + 2, theme.panel);
+        }
+        // White would vanish on the light theme without an edge.
+        circle(stage.canvas, x, y, SWATCH, theme.trackOff);
+        circle(stage.canvas, x, y, SWATCH - 2, enabled ? argb : theme.disabledFill);
+    }
+
+    private static void circle(UiCanvas canvas, int centerX, int centerY, int size, int argb) {
+        int left = centerX - size / 2;
+        int top = centerY - size / 2;
+        canvas.roundFill(left, top, left + size, top + size, size / 2, argb);
     }
 
     /** Background of a card; the chosen one is outlined in the accent colour. */
