@@ -10,6 +10,8 @@
     "TextFieldWidgetMixin",
     "TextRendererMixin",
     "InGameHudContextMixin",
+    "GuiMessageMixin",
+    "ChatComponentMixin",
     "PlayerListHudContextMixin",
     "BossBarHudContextMixin",
     "InGameHudStatusIndicatorMixin"

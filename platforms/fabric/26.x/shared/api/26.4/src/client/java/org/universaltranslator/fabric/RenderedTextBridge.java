@@ -173,6 +173,11 @@ public final class RenderedTextBridge {
         if (text == null) {
             return null;
         }
+        // Lines of the chat belong to a message that is translated as a whole. Ahead of the switch
+        // below, because they also have to notice that translation was turned off.
+        if (ChatMessages.isLine(text)) {
+            return text;
+        }
         // This is the measurement path: Font.width(...) reaches it hundreds to thousands of times
         // per frame, so the "is there anything to translate" answer has to be free. Walking the
         // sequence to build the original string before asking costs a StringBuilder, an
@@ -224,8 +229,8 @@ public final class RenderedTextBridge {
     }
 
     /**
-     * Rebuilds a multi-style ordered line from the caller's one translation, carrying the style of
-     * the run its visible text starts with, or null when it cannot.
+     * Rebuilds a multi-style ordered line from the caller's one translation, with the styles
+     * {@link StyledLines} finds for it, or null when it cannot.
      *
      * <p>The line is translated once, by the caller: a run boundary is a style change, not a
      * sentence boundary, and per-run translation sent one request per segment with neither half
@@ -268,9 +273,23 @@ public final class RenderedTextBridge {
         if (visible.equals(translated)) {
             return null;
         }
+        Component styled = StyledLines.restyle(text, visible, translated, null);
+        if (styled != null) {
+            return styled.getVisualOrderText();
+        }
         MutableComponent rebuilt = Component.literal(translated)
                 .setStyle(applyColor(styles.get(firstRun), color));
         return rebuilt.getVisualOrderText();
+    }
+
+    /** {@code translated} in the style the original starts with, for a line that has only one. */
+    static Component singleStyle(FormattedCharSequence original, String translated) {
+        AtomicReference<Style> first = new AtomicReference<Style>(Style.EMPTY);
+        original.accept((index, style, codePoint) -> {
+            first.set(style);
+            return false;
+        });
+        return Component.literal(translated).setStyle(translatedStyle(first.get()));
     }
 
     private static void addRun(
@@ -370,8 +389,10 @@ public final class RenderedTextBridge {
                 if (replacement == null) {
                     replacement = new ArrayList<Component>(lines);
                 }
-                replacement.set(index,
-                        Component.literal(translated).setStyle(translatedStyle(line.getStyle())));
+                Component styled = line.getSiblings().isEmpty() ? null
+                        : translateStyledSiblings(line, original, translated);
+                replacement.set(index, styled != null ? styled
+                        : Component.literal(translated).setStyle(translatedStyle(line.getStyle())));
             }
         }
         if (itemTooltip && replacement != null
@@ -391,9 +412,8 @@ public final class RenderedTextBridge {
     }
 
     /**
-     * Rebuilds the line from the caller's one translation, carrying the style of the run its visible
-     * text starts with: server-provided styles cannot be mapped segment by segment onto a translation
-     * that no longer aligns with them. Returns {@code null} when the visible text already renders
+     * Rebuilds the line from the caller's one translation, with the styles {@link StyledLines} finds
+     * for it, or else the one its visible text starts with. Returns {@code null} when the visible text already renders
      * with the root's own style, or when it came back unchanged, so the caller keeps the ordinary
      * path.
      */
@@ -422,6 +442,10 @@ public final class RenderedTextBridge {
         }
         if (visible.equals(translated)) {
             return null;
+        }
+        Component restyled = StyledLines.restyle(text.getVisualOrderText(), visible, translated, null);
+        if (restyled != null) {
+            return restyled;
         }
         MutableComponent rebuilt = Component.literal(translated)
                 .setStyle(applyColor(styles.get(firstRun), color));
@@ -465,7 +489,7 @@ public final class RenderedTextBridge {
         return own;
     }
 
-    private static Style applyColor(Style original, TranslationTextColor color) {
+    static Style applyColor(Style original, TranslationTextColor color) {
         if (color == null) {
             return original;
         }

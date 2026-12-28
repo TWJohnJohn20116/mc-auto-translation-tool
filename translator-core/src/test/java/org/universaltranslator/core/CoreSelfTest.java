@@ -55,6 +55,10 @@ public final class CoreSelfTest {
         translatesHanTextForATraditionalTarget();
         writesTraditionalCharactersOnly();
         keepsTheSenderOfAChatLine();
+        translatesALineAsAWhole();
+        fallsBackToThePartsOfALine();
+        keepsNamesAndCommandsWhole();
+        stylesTheWordsOfATranslation();
         enforcesSafeEndpoints();
         handlesJsonStrings();
         updatesRenderLookupsWithoutBlocking();
@@ -922,6 +926,161 @@ public final class CoreSelfTest {
         for (String correct : new String[] {"皇后走了一公里，只是系統的幹部不乾淨", "控制作用與控制造成的結果",
                 "表面包含全面團結", "Steve: OK, 42%", "日本語のテキスト", ""}) {
             assertTrue(correct == TraditionalChinese.convert(correct));
+        }
+    }
+
+    /** Fragments between the values of a line gave translations that did not make a sentence. */
+    private static void translatesALineAsAWhole() throws Exception {
+        final java.util.List<String> asked =
+                Collections.synchronizedList(new java.util.ArrayList<String>());
+        TranslationProvider provider = new TranslationProvider() {
+            @Override
+            public String id() {
+                return "sentence-test";
+            }
+
+            @Override
+            public String translate(TranslationRequest request) {
+                asked.add(request.getText());
+                return request.getText().startsWith("Ask")
+                        ? "到 n42.example 向 N41 索取 44 把鑰匙中的 43 把"
+                        : "競技場將在 41 秒後關閉。立即離開";
+            }
+        };
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                provider, "auto", "zh-TW", 20, 1)) {
+            assertEquals("到 play.example.net 向 DragonSlayer_99 索取 12 把鑰匙中的 3 把",
+                    lookupUntilTranslated(session,
+                            "Ask DragonSlayer_99 at play.example.net for 3 of 12 keys", TextKind.CHAT));
+            // Names, addresses and numbers stay on the player's computer, as the guide promises.
+            assertEquals("Ask N41 at n42.example for 43 of 44 keys", asked.get(0));
+
+            assertEquals("<Steve> 競技場將在 30 秒後關閉。立即離開", lookupUntilTranslated(session,
+                    "<Steve> The arena closes in 30 seconds. Leave now", TextKind.CHAT));
+            assertEquals("The arena closes in 41 seconds. Leave now", asked.get(1));
+            // The next second is the same sentence and needs neither a request nor a worker.
+            assertEquals("<Steve> 競技場將在 29 秒後關閉。立即離開", session.lookup(
+                    "<Steve> The arena closes in 29 seconds. Leave now", TextKind.CHAT));
+            assertEquals(2, asked.size());
+        }
+
+        // A label with its value has nothing to gain, and neither has text around a formatting code.
+        assertTrue(null == frameOf("Coins: 1,250"));
+        assertTrue(null == frameOf("\u00a7aWins today \u00a7c5 \u00a7aand losses"));
+        assertTrue(null == frameOf("First 5 lines\nof two pages"));
+        SentenceFrame frame = frameOf("Pay 5 of 5 coins (5% tax) to Steve_1 at https://a.example/x now");
+        assertEquals("Pay 41 of 42 coins (43% tax) to N44 at https://n45.example now", frame.request());
+        String template = frame.templateOf("到 https://n45.example 付 N44 42 枚中的 41 枚（稅 43%）");
+        assertEquals("到 {4} 付 {3} {1} 枚中的 {0} 枚（稅 {2}）", template);
+        assertEquals("到 https://a.example/x 付 Steve_1 5 枚中的 5 枚（稅 5%）", frame.fill(template));
+        assertTrue(null == frame.templateOf("到 https://n45.example 付 N44 42 枚（稅 43%）"));
+        assertTrue(null == frame.templateOf("到 https://n45.example 付 N44 42 枚中的 410 枚（稅 43%）"));
+        assertTrue(null == frame.fill("{0} {1} {2} {3}"));
+    }
+
+    private static SentenceFrame frameOf(String text) {
+        return SentenceFrame.of(ProtectedText.parse(text), true, true);
+    }
+
+    private static void fallsBackToThePartsOfALine() throws Exception {
+        final java.util.concurrent.atomic.AtomicInteger wholes =
+                new java.util.concurrent.atomic.AtomicInteger();
+        TranslationProvider forgetful = new TranslationProvider() {
+            @Override
+            public String id() {
+                return "forgetful-test";
+            }
+
+            @Override
+            public String translate(TranslationRequest request) {
+                if (request.getText().contains("41")) {
+                    wholes.incrementAndGet();
+                    return "競技場即將關閉";
+                }
+                return request.getText().startsWith("The arena") ? "競技場關閉倒數" : "秒，請離開";
+            }
+        };
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                forgetful, "auto", "zh-TW", 20, 1)) {
+            assertEquals("競技場關閉倒數 30 秒，請離開", lookupUntilTranslated(session,
+                    "The arena closes in 30 seconds. Leave now", TextKind.CHAT));
+            assertEquals("競技場關閉倒數 29 秒，請離開", session.lookup(
+                    "The arena closes in 29 seconds. Leave now", TextKind.CHAT));
+            assertEquals(1, wholes.get());
+        }
+    }
+
+    private static void keepsNamesAndCommandsWhole() {
+        assertEquals("Player __UT_0__ joined", ProtectedText.parse("Player DragonSlayer_99 joined").getTemplate());
+        assertEquals("Player __UT_0__ joined",
+                ProtectedText.parse("Player \u00a7bDragonSlayer_99 joined").getTemplate());
+        assertEquals("Give __UT_0__ now", ProtectedText.parse("Give minecraft:diamond_sword now").getTemplate());
+        assertEquals("Type __UT_0__ to return", ProtectedText.parse("Type /spawn to return").getTemplate());
+        assertEquals("yes and/or no", ProtectedText.parse("yes and/or no").getTemplate());
+        assertEquals("a _single_ word", ProtectedText.parse("a _single_ word").getTemplate());
+    }
+
+    private static void stylesTheWordsOfATranslation() {
+        String original = "WARNING! The arena closes in 30 seconds. Leave now";
+        int[] styles = new int[original.length()];
+        paint(original, styles, "WARNING!", 1);
+        paint(original, styles, " The arena closes in ", 2);
+        paint(original, styles, "30 seconds", 3);
+        paint(original, styles, ". ", 2);
+        paint(original, styles, "Leave now", 4);
+        String translated = "警告！競技場將在 30 秒後關閉。立即離開";
+        int[] mapped = StyledTranslation.map(original, styles, translated, null);
+        assertStyle(1, translated, mapped, "警告！");
+        assertStyle(2, translated, mapped, "競技場將在");
+        assertStyle(3, translated, mapped, "30 秒");
+        assertStyle(4, translated, mapped, "立即離開");
+
+        // Both languages in one line: the first half is the original, character by character.
+        String both = original + " \u00a78| \u00a7f" + translated;
+        mapped = StyledTranslation.map(original, styles, both, null);
+        assertStyle(3, both, mapped, "30 seconds");
+        assertStyle(1, both, mapped, "警告！");
+
+        // A highlighted phrase is found by its own translation, or the part of it that is there.
+        original = "You received a Legendary reward from the Frozen Chest!";
+        styles = new int[original.length()];
+        paint(original, styles, "Legendary", 1);
+        paint(original, styles, "Frozen Chest", 2);
+        translated = "你從冰凍寶箱獲得了傳說獎勵！";
+        mapped = StyledTranslation.map(original, styles, translated, new StyledTranslation.Phrases() {
+            @Override
+            public String translate(String phrase) {
+                return "Legendary".equals(phrase) ? "傳說" : "Frozen Chest".equals(phrase) ? "冰凍箱子" : phrase;
+            }
+        });
+        assertStyle(1, translated, mapped, "傳說");
+        assertStyle(2, translated, mapped, "冰凍");
+        assertStyle(0, translated, mapped, "獲得了");
+        mapped = StyledTranslation.map(original, styles, translated, null);
+        assertStyle(0, translated, mapped, "傳說");
+
+        // A name or a link keeps its style wherever the translation puts it.
+        original = "Vote with DragonSlayer_99 at https://example.com/vote?id=42 today.";
+        styles = new int[original.length()];
+        paint(original, styles, "DragonSlayer_99", 1);
+        paint(original, styles, "https://example.com/vote?id=42", 2);
+        translated = "今天就到 https://example.com/vote?id=42 和 DragonSlayer_99 一起投票。";
+        mapped = StyledTranslation.map(original, styles, translated, null);
+        assertStyle(1, translated, mapped, "DragonSlayer_99");
+        assertStyle(2, translated, mapped, "https://example.com/vote?id=42");
+        assertStyle(0, translated, mapped, "一起投票。");
+        assertEquals(0, StyledTranslation.map("", new int[0], "", null).length);
+    }
+
+    private static void paint(String text, int[] styles, String part, int style) {
+        java.util.Arrays.fill(styles, text.indexOf(part), text.indexOf(part) + part.length(), style);
+    }
+
+    private static void assertStyle(int expected, String text, int[] styles, String part) {
+        int from = text.lastIndexOf(part);
+        assertTrue(from >= 0);
+        for (int index = from; index < from + part.length(); index++) {
+            assertEquals(expected, styles[index]);
         }
     }
 

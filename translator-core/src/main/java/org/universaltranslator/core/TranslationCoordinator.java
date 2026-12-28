@@ -114,6 +114,13 @@ public final class TranslationCoordinator implements AutoCloseable {
      * sent to the provider again for every new number.
      */
     private final Set<String> unchangedSegments = ConcurrentHashMap.newKeySet();
+    /** Marks the entries of {@link SentenceFrame} among the cache keys. */
+    private static final String SENTENCE_KEY = "sentence\n";
+    /**
+     * Sentences whose stand-ins the provider did not keep, by cache key. Their parts are translated one
+     * by one instead, and the next line of the same shape goes there directly.
+     */
+    private final Set<String> brokenSentences = ConcurrentHashMap.newKeySet();
     /** The last literal snapshot a worker has prepared; see {@link #answerFromCache}. */
     private volatile Iterable<String> preparedLiterals;
     /** Guards the once-per-coordinator {@link #migrateStoredGeneration()} run. */
@@ -270,6 +277,20 @@ public final class TranslationCoordinator implements AutoCloseable {
         String keyPrefix = cacheKeyPrefix(provider.id(),
                 sourceLanguage == null ? TargetLanguage.AUTO : sourceLanguage.trim(), targetLanguage,
                 kind == null ? TextKind.OTHER : kind);
+        SentenceFrame frame = SentenceFrame.of(protectedText, chineseTarget, traditionalTarget);
+        if (frame != null) {
+            String cacheKey = keyPrefix + SENTENCE_KEY + frame.request();
+            if (!brokenSentences.contains(cacheKey)) {
+                String stored = cache.peek(cacheKey);
+                String sentence = stored == null ? null
+                        : finishSentence(frame, stored, traditionalTarget);
+                if (sentence == null) {
+                    return null;
+                }
+                TranslationStats.global().recordCacheHits(1);
+                return TranslationResult.success(text, frame.prefix() + sentence + frame.suffix());
+            }
+        }
         StringBuilder output = new StringBuilder(text.length() + 16);
         int hits = 0;
         for (ProtectedText.Segment part : protectedText.getSegments()) {
@@ -885,6 +906,14 @@ public final class TranslationCoordinator implements AutoCloseable {
             Submission submission,
             PendingCommit pendingCommit
     ) throws Exception {
+        SentenceFrame frame = SentenceFrame.of(
+                protectedText, submission.chineseTarget, submission.traditionalTarget);
+        if (frame != null) {
+            String sentence = translateSentence(frame, submission, pendingCommit);
+            if (sentence != null) {
+                return frame.prefix() + sentence + frame.suffix();
+            }
+        }
         StringBuilder output = new StringBuilder(protectedText.getOriginal().length() + 16);
         for (ProtectedText.Segment segment : protectedText.getSegments()) {
             if (segment.isProtectedValue()) {
@@ -1062,6 +1091,88 @@ public final class TranslationCoordinator implements AutoCloseable {
             cache.put(cacheKey, translated);
         }
         return translated;
+    }
+
+    /**
+     * Translates a line as a whole; see {@link SentenceFrame}.
+     *
+     * @return {@code null} when the answer cannot be used, and the parts have to be translated
+     */
+    private String translateSentence(
+            final SentenceFrame frame, final Submission submission, PendingCommit pendingCommit
+    ) throws Exception {
+        String cacheKey = submission.cacheKeyPrefix + SENTENCE_KEY + frame.request();
+        if (brokenSentences.contains(cacheKey)) {
+            return null;
+        }
+        String providerId = submission.providerId;
+        String stored = cache.get(cacheKey);
+        if (stored != null) {
+            String sentence = finishSentence(frame, stored, submission.traditionalTarget);
+            if (sentence != null) {
+                pendingCommit.recordHit(providerId);
+                pendingCommit.recordAdopted(cacheKey, stored);
+                return sentence;
+            }
+        }
+        pendingCommit.recordMiss(providerId);
+        TranslationRequest request = new TranslationRequest(frame.request(),
+                submission.sourceLanguage, submission.targetLanguage, submission.kind);
+        long startedAt = System.nanoTime();
+        String answer;
+        try {
+            answer = submission.listener == null
+                    ? provider.translate(request)
+                    : provider.translateStreaming(request,
+                            partialText -> submission.listener.onPartialText(
+                                    frame.prefix() + frame.preview(partialText)));
+        } catch (Exception failure) {
+            if (!closed.get()) {
+                TranslationStats.global().recordFailure(providerId, TranslationStats.reasonOf(failure),
+                        elapsedMillis(startedAt));
+            }
+            pendingCommit.recordFailure();
+            DebugLog.global().logFailure(providerId, failure);
+            throw failure;
+        }
+        if (closed.get()) {
+            pendingCommit.recordFailure();
+            throw new SessionClosedException("Translation session was closed");
+        }
+        String template = null;
+        String sentence = null;
+        try {
+            template = frame.templateOf(TranslationOutputValidator.requireValid(frame.request(), answer));
+            sentence = template == null
+                    ? null : finishSentence(frame, template, submission.traditionalTarget);
+        } catch (IllegalArgumentException unusable) {
+            // Also a sentence that came back as it was; its parts may still have translations.
+            DebugLog.global().logFailure(providerId, unusable);
+        }
+        if (sentence == null) {
+            if (brokenSentences.size() >= MAXIMUM_UNCHANGED_SEGMENTS) {
+                brokenSentences.clear();
+            }
+            brokenSentences.add(cacheKey);
+            return null;
+        }
+        pendingCommit.recordSuccess(providerId, elapsedMillis(startedAt));
+        pendingCommit.recordStored(cacheKey, template);
+        cache.put(cacheKey, template);
+        return sentence;
+    }
+
+    /** The sentence a stored template makes for this line, or {@code null} when it does not fit. */
+    private static String finishSentence(SentenceFrame frame, String stored, boolean traditionalTarget) {
+        String sentence = frame.fill(traditionalTarget ? TraditionalChinese.convert(stored) : stored);
+        if (sentence == null) {
+            return null;
+        }
+        try {
+            return TranslationOutputValidator.requireDisplaySafe(frame.original(), sentence);
+        } catch (IllegalArgumentException notDisplayable) {
+            return null;
+        }
     }
 
     private void rememberUnchangedSegment(String cacheKey) {
