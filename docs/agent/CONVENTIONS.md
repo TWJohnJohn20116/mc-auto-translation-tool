@@ -39,6 +39,8 @@
   清單只能把面關掉，不能把粗開關關掉的面打開。認不得的名稱直接忽略（`Parsed.unknown()`），不要因此報錯或
   讓整份設定失效。新增 `TextKind` 時要同時更新 `TranslationKindPolicy` 的分組與
   `CoreSelfTest.narrowsSurfacesWithExplicitExclusions`。
+- **檔案鎖不要蓋到檔案內容**：Windows 的鎖是強制的，連同一個程式用另一個 channel 寫入也會被擋；CI 只跑 Linux，
+  看不出來。`VerifiedDownloader` 因此只鎖 `CLAIM_POSITION` 那一個位元組，由 `CoreSelfTest` 檢查。
 - **`TargetLanguage.displayName()` 保持各語言的自稱**（简体中文／繁體中文／日本語）：`TranslationPrompt`
   用它組提示詞，`CoreSelfTest` 也把它當契約測，不要改成語言鍵。
 - **改到非 PR 路徑的程式碼要手動觸發 `legacy-targets.yml` 驗證**：`platforms/forge/shared/legacy-common`

@@ -33,6 +33,17 @@ public final class VerifiedDownloader {
      */
     private static final long MINIMUM_WINDOW_BYTES = 256L * 1024L;
 
+    /**
+     * The one byte a claim locks, far behind anything a file can contain.
+     *
+     * <p>Windows enforces a lock against every other handle, those of the same process included.
+     * Locking the whole partial file therefore refused the transfer's own writes with "another
+     * process has locked a portion of the file", and nothing could be downloaded there at all. A
+     * lock may lie beyond the end of the file, and it still collides with that of every other
+     * instance, also with one of an older version, which locks everything.
+     */
+    private static final long CLAIM_POSITION = Long.MAX_VALUE - 1L;
+
     /** Never cancels, so the overloads without a cancellation hook keep their old behaviour. */
     private static final OfflineProcessSupport.CancellationCheck NEVER_CANCELLED =
             new OfflineProcessSupport.CancellationCheck() {
@@ -353,7 +364,7 @@ public final class VerifiedDownloader {
         }
         java.nio.channels.FileLock lock;
         try {
-            lock = channel.tryLock();
+            lock = channel.tryLock(CLAIM_POSITION, 1L, false);
         } catch (java.nio.channels.OverlappingFileLockException claimedHere) {
             // Same process, other download: the file is being written by us already.
             closeQuietly(channel);
