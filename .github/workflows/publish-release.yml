@@ -174,6 +174,9 @@ jobs:
             echo "Missing CHANGELOG section for $VERSION" >&2
             exit 1
           fi
+          # 圖上的版本號或日期和 CHANGELOG 不同就不發布。
+          python3 -m pip install --disable-pip-version-check -r scripts/ci/banner-requirements.txt
+          python3 scripts/ci/release_banner.py --version "$VERSION" --check
           python3 scripts/ci/release_notes.py \
             --version "$VERSION" \
             --assets "$RELEASE_DIR/release-assets.txt" \

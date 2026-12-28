@@ -152,16 +152,18 @@ prev: 1.4.1-beta3
 
 - 每種語言一張，檔案是 `docs/releases/banner/<語言>/<版本>.webp`，尺寸 1350×390。正式版亮燈，測試版不亮燈。
 - **每個版本發布前，三種語言都要有專屬橫幅**，修復版也一樣。圖上要有版本號、發布日期與「正式版／測試版」招牌。
-- **做好先給使用者看過，同意後才能發布。**
-- 沒有製圖工具。用現有橫幅的背景與字形拼出新的版本號和日期，字距與位置照舊圖；先確認日期和 `CHANGELOG.md` 一致。
-- 沒有專屬橫幅時會退回寫著「新版本」的 `stable.webp` 或 `preview.webp`。這只是避免破圖的保險，不能當作發版的做法；`release_notes.py` 遇到時會列出缺少的檔案。1.4.1、1.4.1.1 與 1.4.1.2 就是這樣漏掉的。
+- **不要手工製圖。** 「準備發布資產」會執行 `scripts/ci/release_banner.py --version <版本>` 產生三張圖，放進發版 PR；日期取自 `CHANGELOG.md` 的版本標題，招牌依版本號決定。
+- **發版 PR 的圖要先給使用者看過，同意後才能合併發布。** 圖在 PR 說明裡；PR 沒開成時看該次執行的摘要。
+- 改了 `CHANGELOG.md` 的發布日期就要重新執行 `release_banner.py` 並提交。`publish-release` 會用 `--check` 核對圖上的版本號與日期，缺圖或不一致就不發布；沒有通用圖可以頂替。
+- 沒有字的背景在 `docs/releases/banner/blank/`，字型是網站的 `lantern-16`／`lantern-24`。`stable.webp` 與 `preview.webp` 是舊的通用圖，不再使用。
+- 本機要看圖時可以執行這支腳本，需要 `scripts/ci/banner-requirements.txt` 的 Pillow。
 
 ## 發版前檢查
 
 - [ ] `CHANGELOG.md` 已有這一版的區段
 - [ ] `docs/releases/source/<版本>.md` 三語都寫好，也都讀過一遍
-- [ ] `docs/releases/banner/<語言>/<版本>.webp` 三語都有，使用者看過並同意
-- [ ] 已執行 `release_notes.py --write`，沒有缺少橫幅的警告，三份獨立文件一起提交
+- [ ] 發版 PR 裡的三語橫幅使用者看過並同意
+- [ ] 三份獨立文件是最新的；PR 裡又改過 `source` 或 `CHANGELOG.md` 時，已重新執行 `release_notes.py --write`
 - [ ] 每一條都能在 `CHANGELOG.md`、程式碼或實際檔案裡找到根據
 - [ ] 還沒測過的項目寫進「升級前先看」
 - [ ] 上一版的提示框已更新

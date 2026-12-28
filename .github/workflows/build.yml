@@ -285,7 +285,7 @@ jobs:
 
       # scripts/*.py 的單元測試原本沒有任何 CI 入口（AGENTS.md 也禁止本機執行），於是
       # 「有測試」等於紙上覆蓋：600 KiB 分片尺寸、ZIP metadata、Forge 版本範圍這些契約
-      # 都沒有東西守著。這裡只跑純 Python、不裝第三方依賴、不碰 Gradle，成本是幾秒。
+      # 都沒有東西守著。這裡只跑純 Python、不碰 Gradle，成本是幾秒；唯一的第三方依賴是畫橫幅的 Pillow。
       - name: 設定 Python
         uses: actions/setup-python@v7
         with:
@@ -297,6 +297,7 @@ jobs:
         # 任何入口（prepare-release.yml 的註解卻宣稱那段「也要能被單獨測試」）。兩個起點都跑。
         run: |
           set -euo pipefail
+          python -m pip install --disable-pip-version-check -r scripts/ci/banner-requirements.txt
           python -m unittest discover -s scripts -p "test_*.py" -v
           python -m unittest discover -s scripts/ci -p "test_*.py" -v
 

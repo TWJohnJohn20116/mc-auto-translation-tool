@@ -16,7 +16,7 @@
 
 Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手動上傳資產或手動開 Release**。
 
-1. 更新 `gradle.properties` 的 `mod_version`。
+1. 更新 `gradle.properties` 的 `mod_version`，並在 `CHANGELOG.md` 加上 `## <mod_version> - <日期>` 區段、寫好 `docs/releases/source/<mod_version>.md` 的三語日誌。三者要先進 `main`：下一步要用它們產生橫幅與日誌頁，缺少任何一項，`plan` 會在幾秒內失敗。
 2. 執行準備：
 
    ```bash
@@ -25,14 +25,14 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
 
    它會建置 54 個目標（52 個一般目標 + 2 個獨立 Forge 舊版），用標準檔名 `MCAutoTranslationTool-<version>-mc<版本>-<載入器>.jar` 收集到 runner 的 `build/prepared-release/<version>/`，對完整 JAR 產生 `SHA256SUMS.txt` 並跑 `verify_release_jars.py`，再用 `prepare_release_assets.py --manifest-only` 推出 `release-assets.txt`。**不會**把 JAR 或分片寫進版控。
 
-   全量（未指定 `targets`）時，`assemble` 把原始 JAR、`SHA256SUMS.txt` 與 `release-assets.txt` 上傳為 Actions artifact **`prepared-release-<version>`**（`retention-days: 30`），這是 `publish-release` 唯一的二進位輸入。在 `main` 上執行時會開一個 `release/prepare-<version>-<run_id>` PR：diff 只有新增 `downloads/<version>/release-assets.txt` 與移除舊版本清單目錄，commit 仍由 bot 產生（`chore(release): 準備 <version> 的發布資產`）。在非 `main` 分支手動全量執行只驗證並上傳 artifact，不開 PR、不建立 Release，可用來端到端驗證流程。只指定部分 `targets` 的煙霧測試只建置、驗證暫存目錄，不上傳 prepared artifact、不開 PR、不碰 `downloads/`。
+   全量（未指定 `targets`）時，`assemble` 把原始 JAR、`SHA256SUMS.txt` 與 `release-assets.txt` 上傳為 Actions artifact **`prepared-release-<version>`**（`retention-days: 30`），這是 `publish-release` 唯一的二進位輸入。在 `main` 上執行時會開一個 `release/prepare-<version>-<run_id>` PR：diff 只有新增 `downloads/<version>/release-assets.txt`、移除舊版本清單目錄，以及自動產生的三語橫幅與日誌頁，commit 仍由 bot 產生（`chore(release): 準備 <version> 的發布資產`）。橫幅另外上傳成 `release-banners-<version>` artifact。在非 `main` 分支手動全量執行只驗證並上傳 artifact，不開 PR、不建立 Release，可用來端到端驗證流程。只指定部分 `targets` 的煙霧測試只建置、驗證暫存目錄，不上傳 prepared artifact、不開 PR、不碰 `downloads/`。
 
    **artifact 只保留 30 天**：PR 合併前過期就重跑 `prepare-release.yml`（會產生新的 run id 分支與新 artifact）。PR 仍可人工加 CHANGELOG 等 commit；重跑時既有的 bot-commit 與 `--force-with-lease` 保護不變。
 
-   **注意：GitHub Actions 目前無權建立 PR**（2026-11-14 實測）。倉庫的 `can_approve_pull_request_reviews` 是 `false`，`GITHUB_TOKEN` 走到 `gh pr create` 會被 GraphQL 拒絕。此時 54 個目標其實都已建置成功、artifact 已上傳、分支也已推上去，只有 PR 沒開成；不要因此重跑（重跑要再等 10～20 分鐘且會換 artifact）。補救：用有權限的帳號 `gh pr create --base main --head release/prepare-<version>-<run_id>`，再 `gh workflow run build.yml --ref release/prepare-<version>-<run_id>`。要恢復自動開 PR，把 `can_approve_pull_request_reviews` 改成 `true`。
-3. 在 `CHANGELOG.md` 加上 `## <mod_version> - <日期>` 區段（可放在 prepare-release 的 PR 裡一起合併）；`publish-release` 會把它當成 release notes，缺少會失敗。
-   - 同時寫好 `docs/releases/source/<mod_version>.md` 的三語版本日誌，等 `release-assets.txt` 進到 PR 分支後執行 `release_notes.py --write`，把產生的三份語言文件一起提交。缺少、過期或三語不對齊都會失敗。寫法、欄位與橫幅見 [`CHANGELOG.md`](CHANGELOG.md)。
-   - 執行 `--write` 前先做好這一版三種語言的專屬橫幅，給使用者看過並同意。缺圖不會讓流程失敗，只會警告並改用沒有版本號的通用圖，所以要在這一步確認。
+   **注意：GitHub Actions 目前無權建立 PR**（2026-11-14 實測）。倉庫的 `can_approve_pull_request_reviews` 是 `false`，`GITHUB_TOKEN` 走到 `gh pr create` 會被 GraphQL 拒絕。此時 54 個目標其實都已建置成功、artifact 已上傳、分支也已推上去，只有 PR 沒開成；不要因此重跑（重跑要再等 10～20 分鐘且會換 artifact）。補救：用有權限的帳號 `gh pr create --base main --head release/prepare-<version>-<run_id>`（說明直接用該次執行摘要的內容，裡面有橫幅），再 `gh workflow run build.yml --ref release/prepare-<version>-<run_id>`。要恢復自動開 PR，把 `can_approve_pull_request_reviews` 改成 `true`。
+3. **把 PR 裡的三語橫幅給使用者看，同意後才能合併。**
+   - 發布日期若改變，或在 PR 裡又改了 `source`、`CHANGELOG.md`，要在 PR 分支重新執行 `release_banner.py --version <mod_version>` 與 `release_notes.py --write`，把結果一起提交。
+   - `publish-release` 用 `CHANGELOG.md` 的區段當 release notes，並核對橫幅上的版本號與日期；日誌缺少、過期、三語不對齊，或橫幅缺少、不一致都會失敗。寫法、欄位與橫幅見 [`CHANGELOG.md`](CHANGELOG.md)。
 4. 合併到 `main`。`publish-release.yml` 只在這些路徑變動時觸發：`.github/workflows/publish-release.yml`、`downloads/**`、`gradle.properties`、`CHANGELOG.md`。只改發布腳本不再觸發重傳；需要重建目前版本時用 `workflow_dispatch`。
    - `downloads/<mod_version>/release-assets.txt` 不存在（版本剛 bump、還沒準備）→ 印 notice 並跳過，不建立 tag。
    - push 只改 `CHANGELOG.md` → 只更新既有 Release 說明。
