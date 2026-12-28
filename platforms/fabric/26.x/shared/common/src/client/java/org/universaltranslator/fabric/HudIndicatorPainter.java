@@ -190,31 +190,7 @@ public final class HudIndicatorPainter {
             graphics.fill(left, top + 1, left + 1, bottom - 1, disabledColor);
             graphics.fill(right - 1, top + 1, right, bottom - 1, disabledColor);
         }
-        // The outgoing chat translation as far as it has been generated. Drawn from the same
-        // render path as the indicator and only while that translation is still running, so the
-        // player sees the answer arrive instead of waiting for the whole line.
-        String outgoingPreview = OutgoingTranslationPreview.text();
-        if (outgoingPreview != null) {
-            int previewCenterX = graphics.guiWidth() / 2;
-            int previewY = Math.max(0, graphics.guiHeight() - 60);
-            Font font = Minecraft.getInstance().font;
-            // Minecraft nulls the font while it reloads resources and the HUD keeps drawing, so
-            // this frame has to skip the preview instead of measuring with nothing.
-            if (font != null) {
-                // This string is already the translated answer, and centeredText is itself hooked,
-                // so it has to be marked as local text or the preview is translated again every
-                // frame — with an English target language the player then sees the translation of
-                // the translation drift from frame to frame. pushTextInput is the existing
-                // mechanism for "what this mod draws on purpose" (see SignEditScreenMixin).
-                TranslationRenderContext.pushTextInput();
-                try {
-                    graphics.centeredText(font, previewComponent(outgoingPreview),
-                            previewCenterX, previewY, 0xFFFFFFFF);
-                } finally {
-                    TranslationRenderContext.popTextInput();
-                }
-            }
-        }
+        paintOutgoingPreview(graphics);
 
         // The label is drawn in both states: the target language and the provider are settings, so
         // they stay informative even while translation is off.
@@ -257,6 +233,34 @@ public final class HudIndicatorPainter {
                             ? top + (size - font.lineHeight) / 2
                             : Math.max(0, top - font.lineHeight);
                     graphics.centeredText(font, text, labelCenterX, labelY, 0xFFFFFFFF);
+                } finally {
+                    TranslationRenderContext.popTextInput();
+                }
+            }
+        }
+    }
+
+    static void paintOutgoingPreview(GuiGraphicsExtractor graphics) {
+        // The outgoing chat translation as far as it has been generated. Drawn from the same
+        // render path as the indicator and only while that translation is still running, so the
+        // player sees the answer arrive instead of waiting for the whole line.
+        String outgoingPreview = OutgoingTranslationPreview.text();
+        if (outgoingPreview != null) {
+            int previewCenterX = graphics.guiWidth() / 2;
+            int previewY = Math.max(0, graphics.guiHeight() - 60);
+            Font font = Minecraft.getInstance().font;
+            // Minecraft nulls the font while it reloads resources and the HUD keeps drawing, so
+            // this frame has to skip the preview instead of measuring with nothing.
+            if (font != null) {
+                // This string is already the translated answer, and centeredText is itself hooked,
+                // so it has to be marked as local text or the preview is translated again every
+                // frame — with an English target language the player then sees the translation of
+                // the translation drift from frame to frame. pushTextInput is the existing
+                // mechanism for "what this mod draws on purpose" (see SignEditScreenMixin).
+                TranslationRenderContext.pushTextInput();
+                try {
+                    graphics.centeredText(font, previewComponent(outgoingPreview),
+                            previewCenterX, previewY, 0xFFFFFFFF);
                 } finally {
                     TranslationRenderContext.popTextInput();
                 }

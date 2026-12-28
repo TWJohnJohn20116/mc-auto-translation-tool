@@ -36,6 +36,7 @@ public final class UniversalTranslatorFabricClient implements ClientModInitializ
 
     @Override
     public void onInitializeClient() {
+        HudCapsulePainter.register();
         INSTANCE.onInitializeClient();
     }
 

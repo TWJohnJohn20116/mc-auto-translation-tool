@@ -54,7 +54,7 @@ final class GeneralPageLayout implements UiPageLayout {
 
     /** The hint about the key stands beside the switch it belongs to. */
     @Override
-    public boolean needsNote() {
+    public boolean needsNote(int height) {
         return false;
     }
 

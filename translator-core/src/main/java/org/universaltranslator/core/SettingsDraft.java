@@ -51,6 +51,7 @@ public final class SettingsDraft {
     private HudIndicatorVisibility hudIndicatorVisibility;
     private int hudIndicatorOffsetX;
     private int hudIndicatorOffsetY;
+    private boolean hudChatMarks = true;
     /** Volatile: request workers compare the provider they started with against this value. */
     private volatile String provider;
     private volatile String llmEndpoint;
@@ -117,6 +118,7 @@ public final class SettingsDraft {
         public Builder hudIndicatorVisibility(HudIndicatorVisibility value) { draft.hudIndicatorVisibility = value; return this; }
         public Builder hudIndicatorOffsetX(int value) { draft.hudIndicatorOffsetX = value; return this; }
         public Builder hudIndicatorOffsetY(int value) { draft.hudIndicatorOffsetY = value; return this; }
+        public Builder hudChatMarks(boolean value) { draft.hudChatMarks = value; return this; }
         public Builder provider(String value) { draft.provider = value; return this; }
         public Builder llmEndpoint(String value) { draft.llmEndpoint = value; return this; }
         public Builder llmApiKey(String value) { draft.llmApiKey = value; return this; }
@@ -164,6 +166,7 @@ public final class SettingsDraft {
     public HudIndicatorVisibility hudIndicatorVisibility() { return hudIndicatorVisibility; }
     public int hudIndicatorOffsetX() { return hudIndicatorOffsetX; }
     public int hudIndicatorOffsetY() { return hudIndicatorOffsetY; }
+    public boolean hudChatMarks() { return hudChatMarks; }
     public String provider() { return provider; }
     public String llmEndpoint() { return llmEndpoint; }
     public String llmApiKey() { return llmApiKey; }
@@ -187,6 +190,7 @@ public final class SettingsDraft {
     public void toggleTranslatePlayerNames() { translatePlayerNames = !translatePlayerNames; }
     public void toggleAnimatedUi() { animatedUi = !animatedUi; }
     public void toggleHudIndicator() { hudIndicator = !hudIndicator; }
+    public void toggleHudChatMarks() { hudChatMarks = !hudChatMarks; }
     public void toggleDiskCache() { diskCache = !diskCache; }
     public void toggleOfflineAutoDownload() { offlineAutoDownload = !offlineAutoDownload; }
     public void toggleApiFallback() { apiFallback = !apiFallback; }
@@ -238,8 +242,11 @@ public final class SettingsDraft {
         hudIndicatorContent = nextEnum(HudIndicatorContent.values(), hudIndicatorContent);
     }
 
+    /** Passes over the choice that needs a key, which the screens that cycle have none for. */
     public void nextHudIndicatorVisibility() {
-        hudIndicatorVisibility = nextEnum(HudIndicatorVisibility.values(), hudIndicatorVisibility);
+        do {
+            hudIndicatorVisibility = nextEnum(HudIndicatorVisibility.values(), hudIndicatorVisibility);
+        } while (hudIndicatorVisibility == HudIndicatorVisibility.WHILE_HOLDING);
     }
 
     /** The worker counts the Engine tab offers, for screens that show all of them at once. */
@@ -563,7 +570,7 @@ public final class SettingsDraft {
         return new HudIndicatorSettings(hudIndicator, hudIndicatorCorner,
                 hudIndicatorSize, hudIndicatorMargin, hudIndicatorColor,
                 hudIndicatorContent, hudIndicatorVisibility,
-                hudIndicatorOffsetX, hudIndicatorOffsetY);
+                hudIndicatorOffsetX, hudIndicatorOffsetY, hudChatMarks);
     }
 
     /** X of the indicator's top-left corner on a previewed screen of {@code previewWidth}. */

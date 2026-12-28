@@ -2,10 +2,14 @@ package org.universaltranslator.fabric;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.FormattedCharSink;
+import org.universaltranslator.core.HudStatus;
 import org.universaltranslator.core.StyledTranslation;
 import org.universaltranslator.core.TextKind;
+import org.universaltranslator.core.TextProgress;
 import org.universaltranslator.core.TranslationTextColor;
 
 import java.util.ArrayList;
@@ -13,6 +17,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 /**
  * Translates chat message by message instead of line by line.
@@ -32,6 +37,10 @@ public final class ChatMessages {
     private static final long LOOK_INTERVAL_NANOS = 15_000_000L;
     /** Translations arrive in bursts, and laying out wraps every message of the chat. */
     private static final long LAYOUT_INTERVAL_NANOS = 50_000_000L;
+    /** Most translations arrive sooner than this, and a mark for those would only flicker. */
+    private static final long MARK_DELAY_NANOS = 500_000_000L;
+    private static final int TRANSLATING_COLOR = 0x7CC4FF;
+    private static final int FAILED_COLOR = 0xFF7B7B;
 
     private static final Map<Component, Message> MESSAGES =
             new LinkedHashMap<Component, Message>(64, 0.75f, true) {
@@ -42,10 +51,20 @@ public final class ChatMessages {
                     return size() > REMEMBERED_MESSAGES;
                 }
             };
+    private static BooleanSupplier marked = () -> false;
     private static boolean layoutNeeded;
     private static long laidOutAt = System.nanoTime() - LAYOUT_INTERVAL_NANOS;
 
     private ChatMessages() {
+    }
+
+    /**
+     * Has messages that are still being translated, or could not be, end in a small mark.
+     *
+     * <p>Off unless a generation asks for it, because only 26.4 has the switch for it so far.
+     */
+    static void markWhen(BooleanSupplier condition) {
+        marked = condition;
     }
 
     /** What the chat has to wrap for {@code content}: its translation once there is one. */
@@ -108,6 +127,9 @@ public final class ChatMessages {
         private List<String> missing = Collections.emptyList();
         private long lookedAt;
         private boolean looked;
+        private TextProgress mark = TextProgress.NONE;
+        private boolean waiting;
+        private long waitingSince;
 
         private Message(Component original) {
             this.original = original;
@@ -126,14 +148,46 @@ public final class ChatMessages {
             String translated = FabricTranslationRuntime.translateForRender(text, TextKind.CHAT);
             boolean unchanged = translated.equals(text);
             TranslationTextColor color = unchanged ? null : FabricTranslationRuntime.translatedTextColor();
-            if (translated.equals(shownText) && color == shownColor && !phraseArrived()) {
+            TextProgress progress = unchanged ? progress(now) : TextProgress.NONE;
+            if (translated.equals(shownText) && color == shownColor && progress == mark && !phraseArrived()) {
                 return;
             }
             shownText = translated;
             shownColor = color;
+            mark = progress;
             missing = Collections.emptyList();
-            shown = unchanged ? original : style(translated);
+            shown = unchanged ? withMark() : style(translated);
             layoutNeeded = true;
+        }
+
+        /** What to mark; a wait counts only once it is long enough to be noticed. */
+        private TextProgress progress(long now) {
+            if (!marked.getAsBoolean()) {
+                return TextProgress.NONE;
+            }
+            TextProgress current = FabricTranslationRuntimeBase.renderProgress(text, TextKind.CHAT);
+            if (current != TextProgress.TRANSLATING) {
+                waiting = false;
+                return current;
+            }
+            if (!waiting) {
+                waiting = true;
+                waitingSince = now;
+            }
+            return now - waitingSince >= MARK_DELAY_NANOS ? current : mark;
+        }
+
+        /** Part of what the chat wraps, so a mark never sticks out of a full line. */
+        private Component withMark() {
+            if (mark == TextProgress.NONE) {
+                return original;
+            }
+            boolean failed = mark == TextProgress.FAILED;
+            Style style = Style.EMPTY.withColor(failed ? FAILED_COLOR : TRANSLATING_COLOR)
+                    .withHoverEvent(new HoverEvent.ShowText(Component.translatable(
+                            HudStatus.PREFIX + (failed ? "mark_failed" : "mark_working"))));
+            return Component.empty().append(original)
+                    .append(Component.literal(failed ? " !" : " \u2026").setStyle(style));
         }
 
         private boolean phraseArrived() {

@@ -10,8 +10,13 @@ interface UiPageLayout {
     /** @return false when the area is too small; the page then falls back to its plain, scrolling rows */
     boolean fits(int width, int height);
 
-    /** Whether the note under the page is still wanted; a layout that says it itself gets the room. */
-    default boolean needsNote() {
+    /**
+     * Whether the note under the page is still wanted; a layout that says it itself, or has no height
+     * to spare, gets the room.
+     *
+     * @param height height of the page without the note
+     */
+    default boolean needsNote(int height) {
         return true;
     }
 

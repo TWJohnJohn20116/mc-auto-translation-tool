@@ -3,6 +3,7 @@ package org.universaltranslator.core.ui;
 import org.universaltranslator.core.HudIndicatorColor;
 import org.universaltranslator.core.HudIndicatorContent;
 import org.universaltranslator.core.HudIndicatorVisibility;
+import org.universaltranslator.core.HudStatus;
 
 /** The HUD page as a picture: a large preview, colour swatches, sliders and illustrated cards. */
 final class HudPageLayout implements UiPageLayout {
@@ -31,6 +32,8 @@ final class HudPageLayout implements UiPageLayout {
     private static final int CARD_HEIGHT = 26;
     private static final int CARD_GAP = 3;
     private static final int SWATCH_ROW = 16;
+    /** How far the button with the key reaches above the caption it stands beside. */
+    private static final int KEY_RISE = 3;
     private static final int SLIDER = UiControls.SLIDER;
     private static final int CONTROLS = CAPTION + SWATCH_ROW + SLIDER * 2;
     private static final int MIN_PREVIEW = CONTROLS + 12;
@@ -51,10 +54,18 @@ final class HudPageLayout implements UiPageLayout {
         return width >= MIN_WIDTH && height >= MIN_HEIGHT;
     }
 
+    /** The hints are worth their line only where the picture keeps a sensible size without it. */
+    @Override
+    public boolean needsNote(int height) {
+        return height >= MIN_HEIGHT + UiPanelLayout.NOTE_HEIGHT;
+    }
+
     @Override
     public void draw(UiPanel.Stage stage, UiRect area) {
         int rowBottom = area.top + UiPanelLayout.ROW_HEIGHT;
-        stage.plainRow(stage.row("hud"), new UiRect(area.left, area.top, area.right, rowBottom));
+        int half = area.left + area.width() / 2;
+        stage.plainRow(stage.row("hud"), new UiRect(area.left, area.top, half, rowBottom));
+        stage.plainRow(stage.row("hud-marks"), new UiRect(half, area.top, area.right, rowBottom));
 
         int left = area.left + EDGE;
         int right = area.right - EDGE;
@@ -81,15 +92,27 @@ final class HudPageLayout implements UiPageLayout {
 
         int cards = top + height + BLOCK_GAP;
         int cardsBottom = cards + CAPTION + CARD_HEIGHT;
+        // Four choices on either side, so here the halves are equal.
+        split = left + (right - left - COLUMN_GAP) / 2;
+        second = split + COLUMN_GAP;
         final HudIndicatorContent[] contents = HudIndicatorContent.values();
         final UiRow content = stage.row("hud-content");
         drawCards(stage, content, captions.text, captions.contentCards, new UiRect(left, cards, split, cardsBottom),
                 (index, card) -> drawSample(stage, contents[index], card, content.enabled.getAsBoolean()));
         final HudIndicatorVisibility[] moments = HudIndicatorVisibility.values();
         final UiRow moment = stage.row("hud-visibility");
-        drawCards(stage, moment, captions.moments, captions.momentCards,
-                new UiRect(second, cards, right, cardsBottom),
+        UiRow key = stage.row("hud-key");
+        boolean keyed = key.visible.getAsBoolean();
+        String keyName = keyed ? key.value.get() : "";
+        int keyWidth = keyed ? UiControls.buttonWidth(stage.metrics, keyName, (right - second) / 2) : 0;
+        drawCards(stage, moment, UiText.ellipsize(stage.metrics, captions.moments, right - second - keyWidth - 4),
+                captions.momentCards, new UiRect(second, cards, right, cardsBottom),
                 (index, card) -> drawMoments(stage, moments[index], card, moment.enabled.getAsBoolean()));
+        if (keyed) {
+            UiRect button = new UiRect(right - keyWidth, cards - KEY_RISE, right, cards + CAPTION - KEY_RISE + 1);
+            stage.place(key, button);
+            UiControls.button(stage, button, keyName, key.enabled.getAsBoolean(), stage.focused(key.id), key.action);
+        }
     }
 
     private void drawSwatches(UiPanel.Stage stage, final UiRow row, UiRect area) {
@@ -132,21 +155,26 @@ final class HudPageLayout implements UiPageLayout {
         }
     }
 
-    /** The indicator square with the text this choice puts beside it. */
+    /** The icon with the text this choice puts beside it. */
     private void drawSample(UiPanel.Stage stage, HudIndicatorContent content, UiRect card, boolean enabled) {
         String text = UiText.ellipsize(stage.metrics, preview.label(content), card.width() - GLYPH_HEIGHT - 7);
         int width = GLYPH_HEIGHT + (text.isEmpty() ? 0 : 3 + stage.metrics.width(text));
         int left = card.left + (card.width() - width) / 2;
         int top = card.top + 4;
-        stage.canvas.fill(left, top, left + GLYPH_HEIGHT, top + GLYPH_HEIGHT, 0xFF000000);
-        stage.canvas.fill(left + 1, top + 1, left + GLYPH_HEIGHT - 1, top + GLYPH_HEIGHT - 1,
-                enabled ? preview.color() : stage.theme.trackOff);
+        boolean status = content == HudIndicatorContent.ACTIVITY;
+        HudCapsule.icon(stage.canvas, status ? HudStatus.State.WORKING : HudStatus.State.IDLE, left, top,
+                GLYPH_HEIGHT, !enabled ? stage.theme.trackOff : status ? stage.theme.accent : stage.theme.success, -1L);
         stage.canvas.text(text, left + GLYPH_HEIGHT + 3, top, enabled ? stage.theme.text : stage.theme.textDisabled);
     }
 
     /** Translation on, translating, translation off; the states in which the indicator shows are lit. */
     private static void drawMoments(UiPanel.Stage stage, HudIndicatorVisibility moment, UiRect card,
             boolean enabled) {
+        if (moment == HudIndicatorVisibility.WHILE_HOLDING) {
+            UiShapes.icon(stage.canvas, UiShapes.KEY, card.left + (card.width() - UiShapes.KEY[0].length()) / 2,
+                    card.top + 4, enabled ? stage.theme.success : stage.theme.trackOff);
+            return;
+        }
         boolean always = moment == HudIndicatorVisibility.ALWAYS;
         boolean[] lit = {always, always || moment == HudIndicatorVisibility.WHILE_TRANSLATING,
                 always || moment == HudIndicatorVisibility.WHEN_DISABLED};

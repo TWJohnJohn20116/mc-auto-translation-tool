@@ -654,7 +654,10 @@ tasks.register("validateDualLayerApiParity") {
         // field for F1, so that field and its one handler legitimately differ from the 26.3 mirror.
         def mirrorExemptMembers = [
                 ("${fabricApi}/26.3/${fabricHudMixin}".toString()):
-                        ['<fields>', 'universalTranslator$renderStatusIndicator'] as Set
+                        ['<fields>', 'universalTranslator$renderStatusIndicator'] as Set,
+                // 26.4 also registers the key of its HUD capsule there.
+                ("${fabricApi}/26.3/${fabricClient}".toString()):
+                        ['onInitializeClient'] as Set
         ]
         mirrorFilePairs.each { pair ->
             def left = project.file(pair[0])

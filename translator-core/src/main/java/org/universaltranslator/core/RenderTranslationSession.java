@@ -1237,6 +1237,23 @@ public final class RenderTranslationSession implements AutoCloseable {
     }
 
     /** Latest render-time failure, cleared after the next successful request. */
+    /**
+     * What is going on with a text {@link #lookup} just handed back unchanged.
+     *
+     * <p>A failure is reported until its retry has begun, not only until the retry is due, so a mark
+     * drawn from this does not blink in between.
+     */
+    public TextProgress progress(String original, TextKind kind) {
+        if (closed || original == null || original.isEmpty()) {
+            return TextProgress.NONE;
+        }
+        RenderKey key = new RenderKey(original, kind == null ? TextKind.OTHER : kind);
+        if (pending.containsKey(key)) {
+            return TextProgress.TRANSLATING;
+        }
+        return retryAfter.containsKey(key) ? TextProgress.FAILED : TextProgress.NONE;
+    }
+
     public String lastFailureStatus() {
         return lastFailureStatus;
     }

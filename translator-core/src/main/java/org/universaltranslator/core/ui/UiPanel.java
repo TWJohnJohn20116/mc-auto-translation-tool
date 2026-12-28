@@ -122,6 +122,11 @@ public final class UiPanel {
             return area.contains(mouseX, mouseY);
         }
 
+        /** Time of this frame in milliseconds, for drawings that move. */
+        long clock() {
+            return now / 1_000_000L;
+        }
+
         /** Remembers where a row is, so that a list opened from the keyboard hangs from it. */
         void place(UiRow row, UiRect area) {
             rowBounds.put(row.id, area);
@@ -300,7 +305,8 @@ public final class UiPanel {
         List<UiRow> rows = visibleRows();
         boolean noted = hasNote(page, rows);
         layout = UiPanelLayout.calculate(screenWidth, screenHeight, wantedSidebarWidth(),
-                noted && (page.layout == null || page.layout.needsNote()));
+                noted && (page.layout == null || page.layout.needsNote(UiPanelLayout.calculate(
+                        screenWidth, screenHeight, wantedSidebarWidth(), false).content.height())));
         arranged = page.layout != null && page.layout.fits(layout.content.width(), layout.content.height());
         if (!arranged && page.layout != null) {
             layout = UiPanelLayout.calculate(screenWidth, screenHeight, wantedSidebarWidth(), noted);

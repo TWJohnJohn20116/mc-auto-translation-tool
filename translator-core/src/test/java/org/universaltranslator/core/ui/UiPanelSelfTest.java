@@ -5,6 +5,7 @@ import org.universaltranslator.core.HudIndicatorContent;
 import org.universaltranslator.core.HudIndicatorCorner;
 import org.universaltranslator.core.HudIndicatorSettings;
 import org.universaltranslator.core.HudIndicatorVisibility;
+import org.universaltranslator.core.HudStatus;
 import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.SettingsDraft;
 import org.universaltranslator.core.SettingsSelectionList;
@@ -82,6 +83,8 @@ public final class UiPanelSelfTest {
         fallsBackToPlainScopeRows();
         dragsTheHudPreview();
         setsTheHudFromThePicture();
+        choosesTheKeyOfTheHud();
+        placesTheCapsule();
         reachesThePictureByKeyboard();
         fallsBackToPlainHudRows();
         leavesRoomAroundThePanel();
@@ -1020,7 +1023,7 @@ public final class UiPanelSelfTest {
         fixture.click("tab.hud");
         fixture.draw();
         check(!fixture.canvas.has("option.hud_corner"), "the picture replaces the plain rows");
-        fixture.clickUnder("hud.moments", 92);
+        fixture.clickUnder("hud.moments", 100);
         equal(HudIndicatorVisibility.WHEN_DISABLED, fixture.draft.hudIndicatorVisibility());
         fixture.clickUnder("hud.moments", 8);
         equal(HudIndicatorVisibility.ALWAYS, fixture.draft.hudIndicatorVisibility());
@@ -1071,11 +1074,73 @@ public final class UiPanelSelfTest {
         equal(HudIndicatorVisibility.ALWAYS, fixture.draft.hudIndicatorVisibility());
     }
 
+    private static void choosesTheKeyOfTheHud() {
+        Fixture fixture = new Fixture("deepseek", false);
+        fixture.click("tab.hud");
+        check(!fixture.shows("KEY"), "no key is needed yet");
+        fixture.clickUnder("hud.moments", 145);
+        equal(HudIndicatorVisibility.WHILE_HOLDING, fixture.draft.hudIndicatorVisibility());
+        fixture.draw();
+        fixture.canvas.checkInside(WIDTH, HEIGHT, "key");
+        fixture.canvas.checkNoOverlap("key");
+        fixture.click("KEY");
+        equal("choose-key", fixture.calls.get(fixture.calls.size() - 1));
+
+        check(fixture.draft.hudChatMarks(), "marks are on by default");
+        fixture.click("option.chat_marks");
+        check(!fixture.draft.hudChatMarks(), "marks switched off");
+        equal(2, fixture.pages.changes());
+
+        // The preview goes through what a player will see while the icon alone would explain little.
+        fixture.draft.setHudIndicatorContent(HudIndicatorContent.ACTIVITY);
+        Set<String> phrases = new HashSet<String>();
+        for (int step = 0; step < 6; step++) {
+            fixture.draw();
+            phrases.add(fixture.canvas.has("working: 3") ? "working" : fixture.canvas.has("done: 12") ? "done" : "");
+        }
+        equal(3, phrases.size());
+    }
+
+    private static void placesTheCapsule() {
+        String phrase = "abcdefghij";
+        for (HudIndicatorCorner corner : HudIndicatorCorner.values()) {
+            for (int size : new int[] {2, 6, 16}) {
+                int left = corner.isRight() ? 200 - 4 - size : 4;
+                int top = corner.isBottom() ? 100 - 4 - size : 4;
+                UiRect small = HudCapsule.place(METRICS, corner, left, top, size, "", 200, 100);
+                UiRect wide = HudCapsule.place(METRICS, corner, left, top, size, phrase, 200, 100);
+                check(wide.width() > small.width() + METRICS.width(phrase), "room for the phrase");
+                // The side at the edge of the screen stays where the settings put it.
+                equal(4, corner.isRight() ? 200 - small.right : small.left);
+                equal(4, corner.isRight() ? 200 - wide.right : wide.left);
+                equal(4, corner.isBottom() ? 100 - small.bottom : small.top);
+                equal(4, corner.isBottom() ? 100 - wide.bottom : wide.top);
+                for (HudStatus.State state : HudStatus.State.values()) {
+                    Recorder canvas = new Recorder();
+                    HudCapsule.draw(canvas, wide, state, 0xFF123456, size, corner.isRight(), phrase, 700L);
+                    canvas.checkInside(200, 100, state + " at " + size);
+                    for (Fill fill : canvas.fills) {
+                        check(fill.left >= wide.left && fill.right <= wide.right && fill.top >= wide.top
+                                && fill.bottom <= wide.bottom, state + " sticks out at " + size);
+                    }
+                    readable(canvas.texts.get(0).color, 0xFF10161D, "phrase");
+                }
+            }
+        }
+        // Dragged to where the phrase would leave the screen, and longer than the screen.
+        UiRect moved = HudCapsule.place(METRICS, HudIndicatorCorner.TOP_LEFT, 190, 95, 6, phrase, 200, 100);
+        equal(200, moved.right);
+        equal(100, moved.bottom);
+        String cut = HudCapsule.fit(METRICS, phrase + phrase + phrase + phrase, 6, 200);
+        check(HudCapsule.place(METRICS, HudIndicatorCorner.TOP_RIGHT, 190, 4, 6, cut, 200, 100).width() <= 200,
+                "cut to the screen");
+    }
+
     private static void reachesThePictureByKeyboard() {
         Fixture fixture = new Fixture("deepseek", false);
         fixture.click("tab.hud");
         Set<String> spoken = new HashSet<String>();
-        for (int step = 0; step < 14; step++) {
+        for (int step = 0; step < 16; step++) {
             fixture.panel.key(UiKey.NEXT);
             fixture.draw();
             fixture.canvas.checkInside(WIDTH, HEIGHT, "focused picture");
@@ -1173,6 +1238,20 @@ public final class UiPanelSelfTest {
                 }
                 if (radius >= 3 && size >= 14) {
                     equal(0, covered[0][0]);
+                }
+                Recorder soft = new Recorder();
+                UiShapes.softFill(soft, 0, 0, size + 3, size, radius, 0x80FFFFFF);
+                for (Fill fill : soft.fills) {
+                    for (int y = fill.top; y < fill.bottom; y++) {
+                        for (int x = fill.left; x < fill.right; x++) {
+                            covered[y][x]--;
+                        }
+                    }
+                }
+                for (int[] line : covered) {
+                    for (int left : line) {
+                        equal(0, left);
+                    }
                 }
             }
         }
@@ -1475,6 +1554,12 @@ public final class UiPanelSelfTest {
 
         @Override
         public void openFolder(Path directory) { calls.add("open " + directory.getFileName()); }
+
+        @Override
+        public String hudKey() { return "KEY"; }
+
+        @Override
+        public void chooseHudKey() { calls.add("choose-key"); }
     }
 
     private static final class Text {

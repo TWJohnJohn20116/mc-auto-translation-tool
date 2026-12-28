@@ -74,6 +74,10 @@ public final class CoreSelfTest {
         publishesOutgoingTranslationWhileItIsGenerated();
         boundsOutgoingPreviewState();
         exposesRenderTranslationFailures();
+        tellsWhatBecameOfAText();
+        announcesOnlyWorkThatLasts();
+        keepsProblemsReadable();
+        saysWhatTheEngineIsWaitingFor();
         stopsRetryingAProviderThatRepeatsTheSource();
         sanitizesProviderLabelsForLogs();
         protectsLiteralsOffTheRenderThread();
@@ -1346,6 +1350,123 @@ public final class CoreSelfTest {
         }
     }
 
+    private static void tellsWhatBecameOfAText() throws Exception {
+        long failed = TranslationActivity.failed();
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                new CountingProvider(true), "auto", "zh-CN", 100, 1)) {
+            assertEquals(TextProgress.NONE, session.progress("Server restarting", TextKind.CHAT));
+            session.lookup("Server restarting", TextKind.CHAT);
+            waitUntil(() -> session.progress("Server restarting", TextKind.CHAT) == TextProgress.FAILED
+                    && TranslationActivity.failed() > failed);
+            assertEquals(TranslationStats.REASON_OTHER, TranslationActivity.lastFailureReason());
+        }
+        long translated = TranslationActivity.translated();
+        BlockingProvider slow = new BlockingProvider();
+        try (RenderTranslationSession session = new RenderTranslationSession(slow, "auto", "zh-CN", 100, 1)) {
+            session.lookup("Coins: 8", TextKind.CHAT);
+            assertEquals(TextProgress.TRANSLATING, session.progress("Coins: 8", TextKind.CHAT));
+            slow.release.countDown();
+            waitUntil(() -> session.progress("Coins: 8", TextKind.CHAT) == TextProgress.NONE);
+            assertEquals(TextProgress.NONE, session.progress("", TextKind.CHAT));
+        }
+        assertTrue(TranslationActivity.translated() >= translated);
+    }
+
+    private static void waitUntil(java.util.function.BooleanSupplier condition) throws Exception {
+        long deadline = System.currentTimeMillis() + 5_000L;
+        while (!condition.getAsBoolean() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(5L);
+        }
+        assertTrue(condition.getAsBoolean());
+    }
+
+    /** Resolves a phrase to its key without the common beginning, followed by what is filled in. */
+    private static String said(HudStatus.View view) {
+        return view.text((key, arguments) -> {
+            StringBuilder text = new StringBuilder(key.substring(HudStatus.PREFIX.length()));
+            for (Object argument : arguments) {
+                text.append(' ').append(argument);
+            }
+            return text.toString();
+        }, "U", "F8");
+    }
+
+    private static void announcesOnlyWorkThatLasts() {
+        HudStatus status = new HudStatus();
+        Object session = new Object();
+        assertEquals(HudStatus.State.IDLE, status.update(0L, session, true, "", 0, 7L, 0L, "").state());
+        assertEquals("", said(status.update(0L, session, true, "", 0, 7L, 0L, "")));
+
+        // Over within a moment: nothing is announced, not even the result.
+        assertEquals(HudStatus.State.IDLE, status.update(100L, session, true, "", 2, 7L, 0L, "").state());
+        assertEquals(HudStatus.State.IDLE, status.update(300L, session, true, "", 0, 9L, 0L, "").state());
+        assertEquals(HudStatus.State.IDLE, status.update(2_000L, session, true, "", 0, 9L, 0L, "").state());
+
+        assertEquals(HudStatus.State.IDLE, status.update(3_000L, session, true, "", 5, 9L, 0L, "").state());
+        HudStatus.View working = status.update(3_400L, session, true, "", 5, 9L, 0L, "");
+        assertEquals("working 5", said(working));
+        assertTrue(working == status.update(3_410L, session, true, "", 5, 9L, 0L, ""));
+        assertEquals("working 2", said(status.update(3_500L, session, true, "", 2, 12L, 0L, "")));
+        // A short pause belongs to the same work and keeps the last number instead of showing none.
+        assertEquals("working 2", said(status.update(3_600L, session, true, "", 0, 14L, 0L, "")));
+        assertEquals("working 1", said(status.update(4_000L, session, true, "", 1, 14L, 0L, "")));
+        assertEquals("working 1", said(status.update(4_100L, session, true, "", 0, 15L, 0L, "")));
+        assertEquals("done 6", said(status.update(4_700L, session, true, "", 0, 15L, 0L, "")));
+        assertEquals("done 6", said(status.update(6_600L, session, true, "", 0, 15L, 0L, "")));
+        assertEquals(HudStatus.State.IDLE, status.update(6_700L, session, true, "", 0, 15L, 0L, "").state());
+
+        // Work that brought no translation has no result to announce.
+        status.update(7_000L, session, true, "", 1, 15L, 0L, "");
+        assertEquals("working 1", said(status.update(7_500L, session, true, "", 1, 15L, 0L, "")));
+        status.update(7_600L, session, true, "", 0, 15L, 0L, "");
+        assertEquals(HudStatus.State.IDLE, status.update(8_200L, session, true, "", 0, 15L, 0L, "").state());
+
+        assertEquals("off_key F8", said(status.update(8_300L, new Object(), false, "", 0, 15L, 0L, "")));
+    }
+
+    private static void keepsProblemsReadable() {
+        HudStatus status = new HudStatus();
+        Object session = new Object();
+        // What failed before this game or before these settings is not news.
+        assertEquals(HudStatus.State.IDLE, status.update(0L, session, true, "", 0, 0L, 3L, "auth").state());
+        assertEquals("fix_key failed.auth U", said(status.update(10L, session, true, "", 1, 0L, 4L, "auth")));
+        assertEquals("fix_key failed.auth U", said(status.update(90_000L, session, true, "", 0, 0L, 4L, "auth")));
+        assertEquals("failed.rate_limit",
+                said(status.update(100_000L, session, true, "", 0, 0L, 5L, "rate-limit")));
+        // Works again, but the reason can still be read.
+        assertEquals(HudStatus.State.FAILED,
+                status.update(100_100L, session, true, "", 0, 1L, 5L, "rate-limit").state());
+        assertEquals(HudStatus.State.IDLE,
+                status.update(103_000L, session, true, "", 0, 1L, 5L, "rate-limit").state());
+
+        // One text that could not be translated passes by itself.
+        assertEquals("failed.invalid_output",
+                said(status.update(110_000L, session, true, "", 0, 1L, 6L, "invalid-output")));
+        assertEquals(HudStatus.State.IDLE,
+                status.update(116_000L, session, true, "", 0, 1L, 6L, "invalid-output").state());
+
+        status.update(120_000L, session, true, "", 0, 1L, 7L, "network");
+        assertEquals(HudStatus.State.IDLE,
+                status.update(120_010L, new Object(), true, "", 0, 1L, 7L, "network").state());
+    }
+
+    private static void saysWhatTheEngineIsWaitingFor() {
+        HudStatus status = new HudStatus();
+        Object session = new Object();
+        String[][] expected = {
+                {"正在下载离线模型（国内源优先，约 491 MB）", "model"},
+                {"正在下载离线模型：43%（211/491 MB）", "model_percent 43%"},
+                {"正在下载离线引擎：5%（1/20 MB）", "engine_percent 5%"},
+                {"正在安装离线引擎", "starting"},
+                {"正在启动离线模型", "starting"},
+                {"离线引擎启动失败，正在使用兼容模式重试", "starting"},
+                {"离线翻译失败：正在", "fix_key failed.offline U"},
+                {"离线模型运行中", ""}};
+        for (String[] line : expected) {
+            assertEquals(line[1], said(status.update(0L, session, true, line[0], 1, 0L, 0L, "")));
+        }
+    }
+
     private static void sanitizesProviderLabelsForLogs() {
         assertEquals("libretranslate", RenderTranslationSession.safeProviderCategoryForLog(
                 "libretranslate:http://127.0.0.1:5000/translate?api_key=secret"));
@@ -1858,6 +1979,10 @@ public final class CoreSelfTest {
         assertEquals(HudIndicatorColor.YELLOW, draft.hudIndicatorColor());
         draft.nextHudIndicatorContent();
         assertEquals(HudIndicatorContent.PROVIDER, draft.hudIndicatorContent());
+        // Screens that cycle have no key to hold, so they never offer the choice that needs one.
+        draft.nextHudIndicatorVisibility();
+        assertEquals(HudIndicatorVisibility.ALWAYS, draft.hudIndicatorVisibility());
+        draft.setHudIndicatorVisibility(HudIndicatorVisibility.WHILE_HOLDING);
         draft.nextHudIndicatorVisibility();
         assertEquals(HudIndicatorVisibility.ALWAYS, draft.hudIndicatorVisibility());
 
@@ -3255,6 +3380,16 @@ public final class CoreSelfTest {
         ConfigSnapshot savedForm = styled.withDraft(plain.toDraft());
         assertTrue(savedForm.uiAppearance.light());
         assertEquals("pink", savedForm.uiAppearance.accent().configName());
+
+        SettingsDraft held = plain.toDraft();
+        assertTrue(held.hudChatMarks());
+        held.toggleHudChatMarks();
+        held.setHudIndicatorVisibility(HudIndicatorVisibility.WHILE_HOLDING);
+        ConfigSnapshot stored = plain.withDraft(held);
+        assertEquals("false", stored.properties().getProperty("hud-chat-marks"));
+        ConfigSnapshot reread = ConfigSnapshot.of(stored.properties(), appearanceFile, appearanceFile, null);
+        assertFalse(reread.hudIndicatorSettings().isChatMarks());
+        assertEquals(HudIndicatorVisibility.WHILE_HOLDING, reread.hudIndicatorVisibility);
 
         Properties handWritten = new Properties();
         handWritten.setProperty("display-mode", "bilingual");

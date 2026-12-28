@@ -19,6 +19,11 @@ public interface UiCanvas {
         UiShapes.roundFill(this, left, top, right, bottom, radius, argb);
     }
 
+    /** Like {@link #roundFill}, for a colour that lets the background through. */
+    default void softFill(int left, int top, int right, int bottom, int radius, int argb) {
+        UiShapes.softFill(this, left, top, right, bottom, radius, argb);
+    }
+
     /** Draws the logo {@code textures/gui/services/<name>.png} as a square of {@code size}. */
     void logo(String name, int left, int top, int size);
 

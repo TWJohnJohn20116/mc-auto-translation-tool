@@ -99,6 +99,64 @@ public final class UiShapes {
             "#.......#",
             "#.#####.#",
             "#########"};
+    /** The HUD shows its icons in two sizes, because an icon of seven pixels cannot be made smaller. */
+    static final String[] CHECK = {
+            "......#",
+            ".....##",
+            "#...##.",
+            "##.##..",
+            ".###...",
+            "..#...."};
+    static final String[] CHECK_SMALL = {
+            "....#",
+            "...##",
+            "#.##.",
+            "###..",
+            ".#..."};
+    static final String[] ARROW = {
+            "...#...",
+            "...#...",
+            "...#...",
+            "#..#..#",
+            ".#.#.#.",
+            "..###..",
+            "...#..."};
+    static final String[] ARROW_SMALL = {
+            "..#..",
+            "..#..",
+            "#.#.#",
+            ".###.",
+            "..#.."};
+    static final String[] ALERT = {
+            "##",
+            "##",
+            "##",
+            "##",
+            "..",
+            "##",
+            "##"};
+    static final String[] ALERT_SMALL = {
+            "#",
+            "#",
+            "#",
+            ".",
+            "#"};
+    static final String[] POWER_SMALL = {
+            "..#..",
+            "#.#.#",
+            "#.#.#",
+            "#...#",
+            ".###."};
+    /** A held key. */
+    static final String[] KEY = {
+            ".#######.",
+            "#.......#",
+            "#...#...#",
+            "#..#.#..#",
+            "#...#...#",
+            "#.......#",
+            "#########",
+            ".#######."};
     static final String[] CROSS = {
             "#...#",
             ".#.#.",
@@ -147,6 +205,31 @@ public final class UiShapes {
         }
     }
 
+    /** Like {@link #roundFill}, but no pixel is covered twice, which would show in a translucent colour. */
+    public static void softFill(UiCanvas canvas, int left, int top, int right, int bottom, int radius,
+            int argb) {
+        int width = right - left;
+        int height = bottom - top;
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        int corner = Math.max(0, Math.min(radius, Math.min(width, height) / 2));
+        int row = 0;
+        while (row < corner) {
+            int inset = inset(corner, row);
+            int end = row + 1;
+            while (end < corner && inset(corner, end) == inset) {
+                end++;
+            }
+            canvas.fill(left + inset, top + row, right - inset, top + end, argb);
+            canvas.fill(left + inset, bottom - end, right - inset, bottom - row, argb);
+            row = end;
+        }
+        if (top + corner < bottom - corner) {
+            canvas.fill(left, top + corner, right, bottom - corner, argb);
+        }
+    }
+
     /** Pixels cut from each end of the given row, measured at the middle of that row. */
     private static int inset(int radius, int row) {
         double distance = radius - row - 0.5D;
@@ -174,6 +257,11 @@ public final class UiShapes {
     }
 
     static void icon(UiCanvas canvas, String[] rows, int left, int top, int argb) {
+        icon(canvas, rows, left, top, 1, argb);
+    }
+
+    /** @param scale how many interface pixels one character stands for */
+    static void icon(UiCanvas canvas, String[] rows, int left, int top, int scale, int argb) {
         for (int y = 0; y < rows.length; y++) {
             String row = rows[y];
             int x = 0;
@@ -183,7 +271,8 @@ public final class UiShapes {
                     end++;
                 }
                 if (end > x) {
-                    canvas.fill(left + x, top + y, left + end, top + y + 1, argb);
+                    canvas.fill(left + x * scale, top + y * scale, left + end * scale, top + (y + 1) * scale,
+                            argb);
                 }
                 x = end + 1;
             }

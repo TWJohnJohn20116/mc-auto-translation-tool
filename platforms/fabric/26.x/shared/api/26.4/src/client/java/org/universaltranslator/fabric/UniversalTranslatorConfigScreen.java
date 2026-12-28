@@ -8,6 +8,8 @@ import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.SettingsDraft;
@@ -51,6 +53,8 @@ final class UniversalTranslatorConfigScreen extends SelfDrawnScreen {
     private boolean cachedStatusIsFailure;
     private long cachedStatusAt;
     private long openedAtNanos;
+    /** True while the next key the player presses becomes the one that shows the HUD. */
+    private boolean choosingHudKey;
 
     UniversalTranslatorConfigScreen(Screen parent, FabricConfig config) {
         super(parent, Component.translatable("screen.universal_translator.settings.title"));
@@ -106,6 +110,28 @@ final class UniversalTranslatorConfigScreen extends SelfDrawnScreen {
                 graphics.fill(0, 0, this.width, this.height, alpha << 24);
             }
         }
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (!choosingHudKey) {
+            return super.keyPressed(event);
+        }
+        choosingHudKey = false;
+        if (!event.isEscape()) {
+            HudCapsulePainter.changeKey(event);
+        }
+        return true;
+    }
+
+    /** A click anywhere gives up waiting for a key, and does nothing else. */
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (choosingHudKey) {
+            choosingHudKey = false;
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
     }
 
     private void showMessage(String text, boolean error) {
@@ -298,6 +324,17 @@ final class UniversalTranslatorConfigScreen extends SelfDrawnScreen {
         @Override
         public void openFolder(Path directory) {
             Blaze3D.openPath(directory);
+        }
+
+        @Override
+        public String hudKey() {
+            String name = choosingHudKey ? "" : HudCapsulePainter.keyName();
+            return name.isEmpty() ? tr("screen.universal_translator.hud.key_press") : name;
+        }
+
+        @Override
+        public void chooseHudKey() {
+            choosingHudKey = true;
         }
     }
 }

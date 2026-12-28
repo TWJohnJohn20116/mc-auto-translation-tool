@@ -6,6 +6,7 @@ import org.universaltranslator.core.HomeQuickSettingsState;
 import org.universaltranslator.core.TargetLanguage;
 import org.universaltranslator.core.PersistentTranslationCache;
 import org.universaltranslator.core.TextKind;
+import org.universaltranslator.core.TextProgress;
 import org.universaltranslator.core.TranslationCache;
 import org.universaltranslator.core.TranslationProvider;
 import org.universaltranslator.core.TranslationProviderStatus;
@@ -361,6 +362,21 @@ public abstract class FabricTranslationRuntimeBase {
         }
         FabricConfig config = runtime.activeConfig;
         return runtime.session != null && config != null && config.enabled;
+    }
+
+    /** What the provider says about itself, without the failures of single texts {@link #status()} adds. */
+    static String engineStatus() {
+        FabricTranslationRuntimeBase runtime = activeRuntime;
+        TranslationProvider provider = runtime == null ? null : runtime.activeProvider;
+        return provider instanceof TranslationProviderStatus
+                ? ((TranslationProviderStatus) provider).status() : "";
+    }
+
+    /** What is going on with a text {@link #translateForRender} just handed back unchanged. */
+    static TextProgress renderProgress(String original, TextKind kind) {
+        FabricTranslationRuntimeBase runtime = activeRuntime;
+        RenderTranslationSession active = runtime == null ? null : runtime.session;
+        return active == null ? TextProgress.NONE : active.progress(original, kind);
     }
 
     String translateForRender(String original, TextKind kind) {

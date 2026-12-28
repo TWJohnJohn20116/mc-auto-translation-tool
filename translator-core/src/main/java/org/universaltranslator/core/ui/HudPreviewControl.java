@@ -4,13 +4,14 @@ import org.universaltranslator.core.HudIndicatorColor;
 import org.universaltranslator.core.HudIndicatorContent;
 import org.universaltranslator.core.HudIndicatorCorner;
 import org.universaltranslator.core.HudIndicatorVisibility;
+import org.universaltranslator.core.HudStatus;
 import org.universaltranslator.core.SettingsDraft;
 
 /**
  * Miniature game screen on which the HUD indicator is dragged, or snapped to a corner.
  *
- * <p>The indicator keeps its real size, because a few pixels scaled down could not show what the size
- * setting does. Only its position is scaled, over the distance it can actually travel in the player's
+ * <p>The indicator is drawn by {@link HudCapsule} like in the game and keeps its real size, because a
+ * few pixels scaled down could not show what the size setting does. Only its position is scaled, over the distance it can actually travel in the player's
  * window, so every place on the real screen can be reached and the edges are exact.
  */
 final class HudPreviewControl implements UiCustomControl {
@@ -20,21 +21,29 @@ final class HudPreviewControl implements UiCustomControl {
     private static final int WIDTH = 80;
     private static final int HEIGHT = 45;
     private static final int RADIUS = 4;
-    /** Height of a line of game text, which the in-game painter centres its label by. */
-    private static final int LINE_HEIGHT = 9;
     private static final int HOTBAR_WIDTH = 182;
     private static final int HOTBAR_HEIGHT = 22;
-    private static final int BORDER = 0xFF000000;
-    /** The hollow frame the game draws while translation is switched off. */
-    private static final int OFF_COLOR = 0xFFFF5555;
+    /** How long each state is shown while the preview goes through what a player will see. */
+    private static final long STATE_MILLIS = 2_000L;
+    private static final HudStatus.State[] TOUR = {
+            HudStatus.State.IDLE, HudStatus.State.WORKING, HudStatus.State.DONE};
+
+    /** Example phrases, one per state the preview shows. */
+    static final class Phrases {
+        /** Short form for the card. */
+        String status;
+        String working;
+        String done;
+        String off;
+    }
 
     private final SettingsDraft draft;
-    private final String activityLabel;
+    private final Phrases phrases;
     private boolean dragging;
 
-    HudPreviewControl(SettingsDraft draft, String activityLabel) {
+    HudPreviewControl(SettingsDraft draft, Phrases phrases) {
         this.draft = draft;
-        this.activityLabel = activityLabel;
+        this.phrases = phrases;
     }
 
     @Override
@@ -47,7 +56,7 @@ final class HudPreviewControl implements UiCustomControl {
         return HEIGHT;
     }
 
-    /** The text the game would show beside the square for the given setting. */
+    /** What the given setting adds beside the icon. */
     String label(HudIndicatorContent content) {
         if (content == HudIndicatorContent.LANGUAGE) {
             return draft.targetLanguage();
@@ -55,12 +64,42 @@ final class HudPreviewControl implements UiCustomControl {
         if (content == HudIndicatorContent.PROVIDER) {
             return draft.providerLabel();
         }
-        return content == HudIndicatorContent.ACTIVITY ? activityLabel : "";
+        return content == HudIndicatorContent.ACTIVITY ? phrases.status : "";
     }
 
     int color() {
         HudIndicatorColor color = draft.hudIndicatorColor();
         return (color == null ? HudIndicatorColor.GREEN : color).argb();
+    }
+
+    /** The state worth showing for the current choices. */
+    private HudStatus.State state(long clock) {
+        HudIndicatorVisibility visibility = draft.hudIndicatorVisibility();
+        if (visibility == HudIndicatorVisibility.WHEN_DISABLED) {
+            return HudStatus.State.OFF;
+        }
+        if (visibility == HudIndicatorVisibility.WHILE_TRANSLATING) {
+            return HudStatus.State.WORKING;
+        }
+        return draft.hudIndicatorContent() == HudIndicatorContent.ACTIVITY
+                ? TOUR[(int) (clock / STATE_MILLIS % TOUR.length)] : HudStatus.State.IDLE;
+    }
+
+    private String text(HudStatus.State state) {
+        HudIndicatorContent content = draft.hudIndicatorContent();
+        if (content == HudIndicatorContent.DOT) {
+            return "";
+        }
+        switch (state) {
+            case WORKING:
+                return phrases.working;
+            case DONE:
+                return phrases.done;
+            case OFF:
+                return phrases.off;
+            default:
+                return content == HudIndicatorContent.ACTIVITY ? "" : label(content);
+        }
     }
 
     @Override
@@ -117,48 +156,33 @@ final class HudPreviewControl implements UiCustomControl {
     private void drawIndicator(UiPanel.Stage stage, UiRect area, boolean enabled) {
         UiCanvas canvas = stage.canvas;
         int size = draft.hudIndicatorSize();
-        // One pixel is kept free on every side for the indicator's own black border.
-        int travelX = area.width() - 2 - size;
-        int travelY = area.height() - 2 - size;
-        int left = area.left + 1 + scaled(draft.hudLeft(stage.screenWidth), travelX, stage.screenWidth - size);
-        int top = area.top + 1 + scaled(draft.hudTop(stage.screenHeight), travelY, stage.screenHeight - size);
-        int right = left + size;
-        int bottom = top + size;
-        canvas.fill(left - 1, top - 1, right + 1, bottom + 1, dragging ? stage.theme.sceneText : BORDER);
-        if (!enabled) {
-            canvas.fill(left, top, right, bottom, stage.theme.sceneDash);
-        } else if (draft.hudIndicatorVisibility() == HudIndicatorVisibility.WHEN_DISABLED) {
-            // Shown only while translation is off, and then the game never uses the chosen colour.
-            canvas.fill(left, top, right, bottom, stage.theme.scene);
-            UiShapes.frame(canvas, new UiRect(left, top, right, bottom), OFF_COLOR);
-        } else {
-            canvas.fill(left, top, right, bottom, color());
+        int travelX = area.width() - size;
+        int travelY = area.height() - size;
+        int left = scaled(draft.hudLeft(stage.screenWidth), travelX, stage.screenWidth - size);
+        int top = scaled(draft.hudTop(stage.screenHeight), travelY, stage.screenHeight - size);
+        HudIndicatorCorner corner = draft.hudIndicatorCorner() == null
+                ? HudIndicatorCorner.TOP_LEFT : draft.hudIndicatorCorner();
+        long clock = stage.clock();
+        HudStatus.State state = enabled ? state(clock) : HudStatus.State.IDLE;
+        String text = enabled ? HudCapsule.fit(stage.metrics, text(state), size, area.width()) : "";
+        UiRect place = HudCapsule.place(stage.metrics, corner, left, top, size, text, area.width(), area.height());
+        UiRect capsule = new UiRect(area.left + place.left, area.top + place.top,
+                area.left + place.right, area.top + place.bottom);
+        if (dragging) {
+            UiShapes.frame(canvas, new UiRect(capsule.left - 1, capsule.top - 1, capsule.right + 1,
+                    capsule.bottom + 1), stage.theme.sceneText);
         }
-
-        String label = UiText.ellipsize(stage.metrics, label(draft.hudIndicatorContent()),
-                area.width() - size - 8);
-        if (!label.isEmpty()) {
-            int width = stage.metrics.width(label);
-            boolean before = draft.hudIndicatorCorner() != null && draft.hudIndicatorCorner().isRight();
-            int x = before ? left - 2 - width : right + 2;
-            int y = size >= LINE_HEIGHT ? top + (size - LINE_HEIGHT) / 2 : top - LINE_HEIGHT;
-            canvas.text(label, clamp(x, area.left + 2, area.right - 2 - width),
-                    clamp(y, area.top + 1, area.bottom - LINE_HEIGHT),
-                    enabled ? stage.theme.sceneText : stage.theme.sceneDash);
-        }
+        HudCapsule.draw(canvas, capsule, state, enabled ? color() : stage.theme.sceneDash, size,
+                corner.isRight(), text, clock);
         if (enabled) {
-            // Larger than it looks: the smallest indicator is only two pixels wide.
-            stage.follow(new UiRect(left - 3, top - 3, right + 3, bottom + 3),
+            // Larger than it looks: the smallest indicator is only a few pixels wide.
+            stage.follow(new UiRect(capsule.left - 2, capsule.top - 2, capsule.right + 2, capsule.bottom + 2),
                     new Move(stage.screenWidth, stage.screenHeight, travelX, travelY));
         }
     }
 
     private static int scaled(int position, int travel, int gameTravel) {
         return gameTravel <= 0 ? 0 : (int) Math.round(position * (double) Math.max(0, travel) / gameTravel);
-    }
-
-    private static int clamp(int value, int minimum, int maximum) {
-        return Math.max(minimum, Math.min(maximum, value));
     }
 
     /** Follows the pointer from where the indicator was grabbed, so a mere click moves nothing. */

@@ -6,6 +6,7 @@ import org.universaltranslator.core.HudIndicatorCorner;
 import org.universaltranslator.core.HudIndicatorSettings;
 import org.universaltranslator.core.HudIndicatorVisibility;
 import org.universaltranslator.core.HudLabelCache;
+import org.universaltranslator.core.HudStatus;
 import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.SettingsDraft;
 import org.universaltranslator.core.SettingsSelectionList;
@@ -82,6 +83,12 @@ public final class SettingsPages {
 
         /** Shows a directory in the file manager of the system. */
         void openFolder(Path directory);
+
+        /** Name of the key that shows the HUD while it is held, or what to do while one is chosen. */
+        String hudKey();
+
+        /** Takes the next key the player presses for it, or gives that up when called again. */
+        void chooseHudKey();
     }
 
     private final SettingsDraft draft;
@@ -233,9 +240,16 @@ public final class SettingsPages {
 
     private UiPage hud() {
         BooleanSupplier details = draft::hudDetailsEnabled;
-        HudPreviewControl preview = new HudPreviewControl(draft, tr(HudLabelCache.ACTIVITY_KEY));
+        HudPreviewControl.Phrases phrases = new HudPreviewControl.Phrases();
+        phrases.status = tr(HudLabelCache.ACTIVITY_KEY);
+        phrases.working = tr(HudStatus.PREFIX + "working", 3);
+        phrases.done = tr(HudStatus.PREFIX + "done", 12);
+        phrases.off = tr(HudStatus.PREFIX + "off");
+        HudPreviewControl preview = new HudPreviewControl(draft, phrases);
         List<UiRow> rows = new ArrayList<UiRow>();
         rows.add(toggle("hud", OPTION + "hud_indicator", draft::hudIndicator, draft::toggleHudIndicator));
+        rows.add(toggle("hud-marks", OPTION + "chat_marks", draft::hudChatMarks, draft::toggleHudChatMarks)
+                .hint(tr(HUD + "marks_hint")));
         rows.add(UiRow.custom("hud-preview", tr(OPTION + "hud_drag_hint"), preview).enabledWhen(details));
         final HudIndicatorCorner[] corners = HudIndicatorCorner.values();
         String[] cornerNames = new String[corners.length];
@@ -282,6 +296,9 @@ public final class SettingsPages {
         rows.add(choice("hud-visibility", OPTION + "hud_visibility", momentNames,
                 () -> indexOf(moments, draft.hudIndicatorVisibility()),
                 index -> draft.setHudIndicatorVisibility(moments[index]), draft::hudIndicatorVisibility)
+                .hint(tr(HUD + "key_hint")).enabledWhen(details));
+        rows.add(UiRow.action("hud-key", tr(HUD + "key"), host::chooseHudKey).value(host::hudKey)
+                .visibleWhen(() -> draft.hudIndicatorVisibility() == HudIndicatorVisibility.WHILE_HOLDING)
                 .enabledWhen(details));
 
         HudPageLayout.Captions captions = new HudPageLayout.Captions();
@@ -295,6 +312,7 @@ public final class SettingsPages {
         captions.momentCards = momentNames.clone();
         captions.momentCards[HudIndicatorVisibility.WHILE_TRANSLATING.ordinal()] = tr(HUD + "card_active");
         captions.momentCards[HudIndicatorVisibility.WHEN_DISABLED.ordinal()] = tr(HUD + "card_off");
+        captions.momentCards[HudIndicatorVisibility.WHILE_HOLDING.ordinal()] = tr(HUD + "card_key");
         return page("hud", rows).arrangedBy(new HudPageLayout(preview, captions));
     }
 

@@ -55,6 +55,7 @@ public final class ConfigSnapshot {
     public final HudIndicatorVisibility hudIndicatorVisibility;
     public final int hudIndicatorOffsetX;
     public final int hudIndicatorOffsetY;
+    public final boolean hudChatMarks;
     public final String blockedKeywords;
     /** Parsed once per snapshot so {@link #allows(TextKind)} never re-parses per line of text. */
     public final TranslationKindPolicy disabledKinds;
@@ -136,6 +137,7 @@ public final class ConfigSnapshot {
         this.hudIndicatorOffsetY = parseBoundedInt(
                 properties.getProperty("hud-indicator-offset-y", "0"),
                 0, HudIndicatorSettings.MIN_OFFSET, HudIndicatorSettings.MAX_OFFSET, true);
+        this.hudChatMarks = Boolean.parseBoolean(properties.getProperty("hud-chat-marks", "true"));
         this.blockedKeywords = boundedKeywords(properties.getProperty("blocked-keywords", ""));
         this.disabledKinds = TranslationKindPolicy.parse(properties.getProperty("disabled-kinds", ""));
         this.targetLanguage = properties.getProperty("target-language", TargetLanguage.SIMPLIFIED_CHINESE).trim();
@@ -219,6 +221,7 @@ public final class ConfigSnapshot {
         properties.setProperty("hud-indicator-visibility", "always");
         properties.setProperty("hud-indicator-offset-x", "0");
         properties.setProperty("hud-indicator-offset-y", "0");
+        properties.setProperty("hud-chat-marks", "true");
         properties.setProperty("blocked-keywords", "");
         properties.setProperty("disabled-kinds", "");
         properties.setProperty("settings-key", DEFAULT_SETTINGS_KEY);
@@ -284,7 +287,7 @@ public final class ConfigSnapshot {
         return new HudIndicatorSettings(
                 hudIndicator, hudIndicatorCorner, hudIndicatorSize, hudIndicatorMargin, hudIndicatorColor,
                 hudIndicatorContent, hudIndicatorVisibility,
-                hudIndicatorOffsetX, hudIndicatorOffsetY);
+                hudIndicatorOffsetX, hudIndicatorOffsetY, hudChatMarks);
     }
 
     public Set<String> ownedPromptKeys() {
@@ -349,6 +352,7 @@ public final class ConfigSnapshot {
         properties.setProperty("hud-indicator-visibility", hudIndicatorVisibility.configName());
         properties.setProperty("hud-indicator-offset-x", Integer.toString(hudIndicatorOffsetX));
         properties.setProperty("hud-indicator-offset-y", Integer.toString(hudIndicatorOffsetY));
+        properties.setProperty("hud-chat-marks", Boolean.toString(hudChatMarks));
         properties.setProperty("blocked-keywords", blockedKeywords);
         properties.setProperty("disabled-kinds", disabledKinds.storageForm());
         // Written from the snapshot, never from the global HotkeyKeys: a rebuild that reached the
@@ -444,6 +448,7 @@ public final class ConfigSnapshot {
         properties.setProperty("hud-indicator-visibility", hudIndicator.getVisibility().configName());
         properties.setProperty("hud-indicator-offset-x", Integer.toString(hudIndicator.getOffsetX()));
         properties.setProperty("hud-indicator-offset-y", Integer.toString(hudIndicator.getOffsetY()));
+        properties.setProperty("hud-chat-marks", Boolean.toString(hudIndicator.isChatMarks()));
     }
 
     public ConfigSnapshot withSettings(
@@ -548,6 +553,7 @@ public final class ConfigSnapshot {
                 .hudIndicatorVisibility(hudIndicatorVisibility)
                 .hudIndicatorOffsetX(hudIndicatorOffsetX)
                 .hudIndicatorOffsetY(hudIndicatorOffsetY)
+                .hudChatMarks(hudChatMarks)
                 .provider(provider)
                 .llmEndpoint(editorEndpoint(provider))
                 .llmApiKey(editorApiKey(provider))

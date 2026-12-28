@@ -53,6 +53,10 @@
   範圍分頁的八張圖卡只是 `translate-chat`／`translate-other`／`translate-vanilla` 與 `disabled-kinds` 的另一種
   呈現，對應規則集中在 `ScopeCards`：不要新增設定鍵，個別內容面只有在玩家點該圖卡時才能移除。
   `GeneralPageLayout` 的預覽排法要跟 `RenderTranslationSession.formatOutput` 一致。
+  HUD 狀態膠囊（目前只有 Fabric 26.4／26.4.1）分三層：`HudStatus` 決定說什麼與停留多久，`HudCapsule` 負責畫，
+  遊戲與設定頁預覽共用同一份，`HudCapsulePainter` 只接 Minecraft。其他版本仍是 `HudIndicatorPainter` 的方塊。
+  `HudIndicatorVisibility.WHILE_HOLDING` 需要平台註冊按鍵，還沒有按鍵的平台不得提供這個選項。半透明底色用
+  `UiCanvas.softFill`，不要用會重疊的 `roundFill`。
   引擎分頁由 `EnginePage` 負責，各服務的欄位只宣告在 `ServiceField`：新增服務或設定鍵時改這張表，不要在畫面
   另外列欄位；`ProviderSelfTest` 會比對它與 `OnlineProviderConfig.create` 是否一致。金鑰欄位一律用
   `Kind.SECRET`，已儲存的內容不得傳給畫面。

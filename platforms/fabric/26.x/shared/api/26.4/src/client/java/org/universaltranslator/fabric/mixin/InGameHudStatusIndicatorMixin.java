@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.universaltranslator.fabric.HudIndicatorPainter;
+import org.universaltranslator.fabric.HudCapsulePainter;
 
 /**
  * Injects the translation status indicator into the HUD.
@@ -20,9 +20,8 @@ import org.universaltranslator.fabric.HudIndicatorPainter;
  * what appears inside the square, and when it is drawn at all. Only the optional label needs a lang
  * entry; the rest is rectangles and literal text.
  *
- * <p>The painting itself lives in {@code HudIndicatorPainter} (shared/common): the 26.3 copy used to
- * be byte-identical to 26.2 apart from its javadoc, so keeping the body here would only guarantee
- * that the next fix lands in one of them. All state stays in the painter and in locals on purpose:
+ * <p>The painting itself lives in {@code HudCapsulePainter}, next to this layer's settings screen
+ * because the two show the same capsule. All state stays in the painter and in locals on purpose:
  * the one member declared here is the {@code @Shadow} of {@code Hud.isHidden}, which is the
  * sanctioned way to read a field of the target class — 26.3 dropped {@code Options.hideGui}, so the
  * HUD-hidden flag lives on {@code Hud}.
@@ -41,6 +40,6 @@ abstract class InGameHudStatusIndicatorMixin {
         // above) instead of the Options.hideGui the 26.1.x copy reads. The render still runs while
         // the HUD is hidden, so the flag has to reach the painter or the square, its label and the
         // outgoing preview stay on an otherwise empty screen.
-        HudIndicatorPainter.paint(graphics, this.isHidden);
+        HudCapsulePainter.paint(graphics, this.isHidden);
     }
 }

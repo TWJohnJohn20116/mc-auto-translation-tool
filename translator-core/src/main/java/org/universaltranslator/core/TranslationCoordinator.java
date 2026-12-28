@@ -510,7 +510,12 @@ public final class TranslationCoordinator implements AutoCloseable {
         // Side-effect only: whenComplete returns a NEW future, which is deliberately discarded so the
         // future handed back to callers keeps its identity and its original exception semantics.
         // whenComplete (not thenRun) so failures, cancellation and close() decrement too.
-        created.whenComplete((result, failure) -> TranslationActivity.end());
+        created.whenComplete((result, failure) -> {
+            if (result != null && result.isTranslated()) {
+                TranslationActivity.recordTranslated();
+            }
+            TranslationActivity.end();
+        });
         try {
             executor.execute(() -> runWorker(submission, created));
         } catch (RejectedExecutionException busy) {
@@ -684,13 +689,13 @@ public final class TranslationCoordinator implements AutoCloseable {
             }
             created.complete(TranslationResult.success(text, restored));
         } catch (Exception exception) {
-            created.complete(settleFailure(text, exception));
+            settleFailed(created, text, exception);
         } catch (Throwable fatal) {
             // LinkageError/UnsatisfiedLinkError from the offline native library, OutOfMemoryError and
             // StackOverflowError are not Exception subtypes. Complete the future first so callers
             // never leak an in-flight entry, then let the fatal error propagate and kill the worker
             // thread.
-            created.complete(settleFailure(text, fatal));
+            settleFailed(created, text, fatal);
             throw fatal;
         } finally {
             inFlight.remove(submission.requestKey, created);
@@ -702,6 +707,14 @@ public final class TranslationCoordinator implements AutoCloseable {
                     LIVE_RETIRED.decrementAndGet();
                 }
             }
+        }
+    }
+
+    /** Settles one failed request, and counts it unless it only failed because this session ended. */
+    private void settleFailed(CompletableFuture<TranslationResult> request, String text, Throwable failure) {
+        TranslationResult result = settleFailure(text, failure);
+        if (request.complete(result) && result.isFailure() && !closed.get()) {
+            TranslationActivity.recordFailed(TranslationStats.reasonOf(failure));
         }
     }
 

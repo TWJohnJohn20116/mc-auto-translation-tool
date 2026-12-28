@@ -48,11 +48,21 @@ final class SelfDrawnCanvas implements UiCanvas {
     /** Rounds in display pixels, so a corner is a curve and not a few interface-sized steps. */
     @Override
     public void roundFill(int left, int top, int right, int bottom, int radius, int argb) {
+        inDisplayPixels(() -> UiShapes.roundFill(this, left * scale, top * scale, right * scale,
+                bottom * scale, radius * scale, argb));
+    }
+
+    @Override
+    public void softFill(int left, int top, int right, int bottom, int radius, int argb) {
+        inDisplayPixels(() -> UiShapes.softFill(this, left * scale, top * scale, right * scale,
+                bottom * scale, radius * scale, argb));
+    }
+
+    private void inDisplayPixels(Runnable drawing) {
         graphics.pose().pushMatrix();
         try {
             graphics.pose().scale(1.0F / scale, 1.0F / scale);
-            UiShapes.roundFill(this, left * scale, top * scale, right * scale, bottom * scale,
-                    radius * scale, argb);
+            drawing.run();
         } finally {
             graphics.pose().popMatrix();
         }
