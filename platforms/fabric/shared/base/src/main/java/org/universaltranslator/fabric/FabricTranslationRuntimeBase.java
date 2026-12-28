@@ -163,6 +163,14 @@ public abstract class FabricTranslationRuntimeBase {
     /** The screen the client is showing, or {@code null}. */
     protected abstract Object currentScreen();
 
+    /**
+     * True for a game screen whose text must stay as it is, such as the language list: each
+     * language is named in itself so that its speakers can find it.
+     */
+    protected boolean keepsOriginalText(Object screen) {
+        return false;
+    }
+
     /** True while the local player is typing in a chat field. */
     protected abstract boolean isLocalChatInput(String text);
 
@@ -367,6 +375,7 @@ public abstract class FabricTranslationRuntimeBase {
         if ((!config.translateVanilla && kind == TextKind.OTHER
                 && MinecraftContentScope.isVanillaScreen(screen))
                 || isTranslatorScreen(screen)
+                || keepsOriginalText(screen)
                 || isLocalChatInput(original)
                 || (recentUserTextPresent && recentUserText.shouldPreserve(original))) {
             return original;
@@ -594,8 +603,10 @@ public abstract class FabricTranslationRuntimeBase {
     List<String> translateLinesForRender(List<String> originals, TextKind kind) {
         RenderTranslationSession active = session;
         FabricConfig config = activeConfig;
+        Object screen = currentScreen();
         if (active == null || config == null || !config.allows(kind)
-                || isTranslatorScreen(currentScreen())
+                || isTranslatorScreen(screen)
+                || keepsOriginalText(screen)
                 || TranslationRenderContext.isTextInput()) {
             // The same read-only answer the core hands back. A bridge that renders with translation on
             // and then off must not see the list become editable: the first set/sort/add that works in
