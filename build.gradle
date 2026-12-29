@@ -441,20 +441,21 @@ tasks.register("validateDualLayerApiParity") {
                 "PlayerNames.java": [
                         "1.20-1.21.8 -> 1.21.9-26.4": ["of"]
                 ],
-                // 1.20.2 added the horizontal wheel and gave the background the mouse position.
+                // 1.20.2 added the horizontal wheel and setHeight, and gave the background the mouse position.
                 "ScreenBase.java": [
                         "1.20-1.20.1 -> 1.20.2-26.4":
-                                ["scroll", "mouseScrolled", "mouseScrolled#1", "renderBackground"]
+                                ["scroll", "resize", "mouseScrolled", "mouseScrolled#1", "renderBackground"]
                 ],
-                // 1.21.6 gave the vanilla box a builder and other drawing hooks.
+                // 1.21.6 gave the vanilla box a builder and other drawing hooks. Only 1.20.1 needs resize.
                 "TextArea.java": [
                         "1.20-1.21.5 -> 1.21.6-26.4":
-                                ["<fields>", "TextArea", "create", "hidden", "scrolled", "renderWidget",
+                                ["<fields>", "TextArea", "create", "hidden", "scrolled", "resize", "renderWidget",
                                 "renderBackground", "renderDecorations"]
                 ],
                 // Before 1.21.6 the box cannot be told to leave out its shadow; the drawing method was renamed later.
+                // Only 1.20.1 needs resize.
                 "TextBox.java": [
-                        "1.20-1.21.5 -> 1.21.6-1.21.11": ["<fields>", "setTextColor", "renderWidget"],
+                        "1.20-1.21.5 -> 1.21.6-1.21.11": ["<fields>", "resize", "setTextColor", "renderWidget"],
                         "1.21.6-1.21.11 -> 26.1-26.3": ["renderWidget", "extractWidgetRenderState"],
                         "26.1-26.3 -> 26.4": ["extractWidgetRenderState"]
                 ],
