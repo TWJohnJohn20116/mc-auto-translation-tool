@@ -14,6 +14,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFileAttributeView;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -123,8 +124,8 @@ public final class PersistentTranslationCache implements TranslationStore {
     /**
      * Hashed keys this instance removed on purpose -- a rollback of a value that failed the display
      * check, or a user pressing "clear". A merge with the file must not bring them back, so they are
-     * remembered here. Concurrent because the merge runs under the path monitor while the removal
-     * happens under the instance monitor.
+     * remembered here, and so are the names of removed store records. Concurrent because the merge
+     * runs under the path monitor while the removal happens under the instance monitor.
      */
     private final Set<String> revokedKeys =
             Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
@@ -337,6 +338,7 @@ public final class PersistentTranslationCache implements TranslationStore {
                 return;
             }
             storeState.put(key, value);
+            revokedKeys.remove(key);
             snapshotRevision = ++revision;
             unsaved++;
             if (loading) {
@@ -685,6 +687,100 @@ public final class PersistentTranslationCache implements TranslationStore {
         }
     }
 
+    @Override
+    public boolean isPersistent() {
+        return true;
+    }
+
+    @Override
+    public synchronized boolean isLoaded() {
+        return loaded && !loading;
+    }
+
+    @Override
+    public long bytes() {
+        try {
+            return Files.isRegularFile(file) ? Files.size(file) : 0L;
+        } catch (IOException unreadable) {
+            return 0L;
+        }
+    }
+
+    @Override
+    public Map<String, String> stored() {
+        ensureLoaded();
+        synchronized (this) {
+            return new LinkedHashMap<String, String>(entries);
+        }
+    }
+
+    @Override
+    public void forget(Collection<String> digests) {
+        ensureLoaded();
+        synchronized (this) {
+            for (String digest : digests) {
+                if (entries.remove(digest) != null) {
+                    if (revokedKeys.size() < maximumEntries) {
+                        revokedKeys.add(digest);
+                    }
+                    changedByOwner();
+                }
+            }
+        }
+    }
+
+    @Override
+    public void restore(Map<String, String> restored) {
+        ensureLoaded();
+        synchronized (this) {
+            for (Map.Entry<String, String> entry : restored.entrySet()) {
+                if (!entries.containsKey(entry.getKey())) {
+                    entries.put(entry.getKey(), entry.getValue());
+                    revokedKeys.remove(entry.getKey());
+                    changedByOwner();
+                }
+            }
+        }
+    }
+
+    @Override
+    public Map<String, String> records() {
+        ensureLoaded();
+        synchronized (this) {
+            return new LinkedHashMap<String, String>(storeState);
+        }
+    }
+
+    @Override
+    public void keep(Map<String, String> records) {
+        ensureLoaded();
+        synchronized (this) {
+            for (Map.Entry<String, String> record : records.entrySet()) {
+                if (!isStoreStateKey(record.getKey())) {
+                    throw new IllegalArgumentException("Not the name of a store record");
+                }
+                if (record.getValue() == null) {
+                    storeState.remove(record.getKey());
+                    revokedKeys.add(record.getKey());
+                } else {
+                    storeState.put(record.getKey(), record.getValue());
+                    revokedKeys.remove(record.getKey());
+                }
+                changedByOwner();
+            }
+        }
+    }
+
+    /**
+     * Marks a change the next {@link #flush()} writes. Not written here, because these changes come
+     * from the settings screen, which draws while it waits. Called with the monitor held.
+     */
+    private void changedByOwner() {
+        revision++;
+        unsaved++;
+        dirty |= flushing;
+    }
+
     public int size() {
         ensureLoaded();
         synchronized (this) {
@@ -985,7 +1081,8 @@ public final class PersistentTranslationCache implements TranslationStore {
                         // A store record from the file is adopted whenever this snapshot has none:
                         // it decides whether the merged entries survive the next launch, so dropping
                         // it here empties the file one session later.
-                        if (!contents.containsKey(entry.getKey())) {
+                        if (!contents.containsKey(entry.getKey())
+                                && !revokedKeys.contains(entry.getKey())) {
                             contents.put(entry.getKey(), entry.getValue());
                         }
                         continue;

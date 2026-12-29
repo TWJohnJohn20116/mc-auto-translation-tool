@@ -250,15 +250,23 @@ final class UiControls {
     static void button(UiPanel.Stage stage, UiRect area, String caption, boolean enabled, boolean focused,
             Runnable action) {
         UiTheme theme = stage.theme;
+        button(stage, area, caption, enabled, focused, stage.over(area) ? theme.controlHover : theme.control,
+                theme.text, action);
+    }
+
+    /** @param fill and {@code color} count only while it is enabled */
+    static void button(UiPanel.Stage stage, UiRect area, String caption, boolean enabled, boolean focused,
+            int fill, int color, Runnable action) {
+        UiTheme theme = stage.theme;
         if (focused) {
             ring(stage, new UiRect(area.left - 1, area.top - 1, area.right + 1, area.bottom + 1), RADIUS + 1,
                     theme.panel);
         }
         stage.canvas.roundFill(area.left, area.top, area.right, area.bottom, RADIUS,
-                !enabled ? theme.disabledFill : stage.over(area) ? theme.controlHover : theme.control);
+                enabled ? fill : theme.disabledFill);
         String shown = UiText.ellipsize(stage.metrics, caption, area.width() - 4);
         stage.canvas.text(shown, area.left + (area.width() - stage.metrics.width(shown) + 1) / 2,
-                area.top + (area.height() - GLYPH_HEIGHT) / 2, enabled ? theme.text : theme.textDisabled);
+                area.top + (area.height() - GLYPH_HEIGHT) / 2, enabled ? color : theme.textDisabled);
         if (enabled) {
             stage.click(area, action);
         }

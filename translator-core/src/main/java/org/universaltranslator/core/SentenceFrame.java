@@ -36,15 +36,17 @@ final class SentenceFrame {
     private final String original;
     private final String suffix;
     private final String request;
+    private final String slots;
     private final List<String> values;
     private final List<String> standIns;
 
-    private SentenceFrame(String prefix, String original, String suffix, String request,
+    private SentenceFrame(String prefix, String original, String suffix, String request, String slots,
             List<String> values, List<String> standIns) {
         this.prefix = prefix;
         this.original = original;
         this.suffix = suffix;
         this.request = request;
+        this.slots = slots;
         this.values = values;
         this.standIns = standIns;
     }
@@ -65,6 +67,7 @@ final class SentenceFrame {
         }
         StringBuilder original = new StringBuilder();
         StringBuilder request = new StringBuilder();
+        StringBuilder slots = new StringBuilder();
         List<String> values = new ArrayList<String>();
         List<String> standIns = new ArrayList<String>();
         int translatable = 0;
@@ -82,12 +85,14 @@ final class SentenceFrame {
                     return null;
                 }
                 String standIn = standIn(part, FIRST_STAND_IN + values.size());
+                slots.append('{').append(values.size()).append('}');
                 values.add(part);
                 standIns.add(standIn);
                 request.append(standIn);
                 continue;
             }
             request.append(part);
+            slots.append(part);
             if (LanguageHeuristics.needsProvider(part, chineseTarget)
                     && LanguageHeuristics.shouldTranslateToTarget(part, chineseTarget, traditionalTarget)) {
                 translatable++;
@@ -111,7 +116,7 @@ final class SentenceFrame {
         }
         return new SentenceFrame(join(segments, 0, from) + line.substring(0, start),
                 line.substring(start, end), line.substring(end) + join(segments, to, segments.size()),
-                request.toString().trim(), values, standIns);
+                request.toString().trim(), slots.toString().trim(), values, standIns);
     }
 
     /** What stands before the sentence and is not sent: the sender, a bullet, formatting codes. */
@@ -131,6 +136,11 @@ final class SentenceFrame {
     /** What the provider is asked to translate, with none of the values in it. */
     String request() {
         return request;
+    }
+
+    /** The sentence with <code>{0}</code> for each value, like the stored translation. */
+    String slots() {
+        return slots;
     }
 
     /**

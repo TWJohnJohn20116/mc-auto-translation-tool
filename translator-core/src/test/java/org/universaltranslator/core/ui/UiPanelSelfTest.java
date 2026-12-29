@@ -6,11 +6,18 @@ import org.universaltranslator.core.HudIndicatorCorner;
 import org.universaltranslator.core.HudIndicatorVisibility;
 import org.universaltranslator.core.HudStatus;
 import org.universaltranslator.core.OfflineModel;
+import org.universaltranslator.core.RenderTranslationSession;
 import org.universaltranslator.core.SettingsDraft;
 import org.universaltranslator.core.SettingsSelectionList;
+import org.universaltranslator.core.StoredTranslations;
+import org.universaltranslator.core.TextKind;
+import org.universaltranslator.core.TranslationCache;
+import org.universaltranslator.core.TranslationNotebook;
+import org.universaltranslator.core.TranslationProvider;
 import org.universaltranslator.core.TranslationProviderCatalog;
 import org.universaltranslator.core.TranslationDisplayMode;
 import org.universaltranslator.core.TranslationQuality;
+import org.universaltranslator.core.TranslationRequest;
 import org.universaltranslator.core.TranslationTextColor;
 import org.universaltranslator.core.provider.CustomService;
 import org.universaltranslator.core.provider.OfflineModelFiles;
@@ -88,6 +95,11 @@ public final class UiPanelSelfTest {
         placesTheCapsule();
         reachesThePictureByKeyboard();
         fallsBackToPlainHudRows();
+        listsTheStoredTranslations();
+        changesAStoredTranslation();
+        translatesAStoredOneAgain();
+        asksBeforeClearingTheCache();
+        scrollsTheStoredTranslations();
         leavesRoomAroundThePanel();
         keepsDirectChoicesInRange();
         roundsCornersWithoutGaps();
@@ -124,7 +136,7 @@ public final class UiPanelSelfTest {
         for (boolean verbose : new boolean[] {false, true}) {
             for (String provider : new String[] {"offline", "deepseek", "libretranslate", "baidu"}) {
                 Fixture fixture = new Fixture(provider, verbose);
-                for (int page = 0; page < 5; page++) {
+                for (int page = 0; page < 6; page++) {
                     for (int width : widths) {
                         for (int height : heights) {
                             String at = fixture.panel.activePage() + " " + provider + " " + width + "x" + height;
@@ -1252,6 +1264,273 @@ public final class UiPanelSelfTest {
         check(fixture.draft.hudIndicatorOffsetX() > 0, "the small preview can be dragged too");
     }
 
+    private static void listsTheStoredTranslations() {
+        try (Cache cache = new Cache()) {
+            Fixture fixture = cache.fixture(false);
+            // The newest is on top and chosen, with its original beside it.
+            Text wait = fixture.canvas.exactly(Cache.WAIT);
+            Text village = fixture.canvas.exactly(Cache.VILLAGE);
+            Text gate = fixture.canvas.exactly(Cache.GATE);
+            check(wait.y < village.y && village.y < gate.y, "the newest first");
+            fixture.canvas.find("Wait {0} seconds now");
+            equal(Cache.WAIT, fixture.typed("cache-edit"));
+            fixture.canvas.find("cache.sentences:");
+            fixture.canvas.exactly("3");
+            fixture.canvas.find("area.chat");
+
+            fixture.click(Cache.GATE);
+            equal(Cache.GATE, fixture.typed("cache-edit"));
+            check(fixture.calls.contains("refresh cache-edit"), "the box follows the list");
+
+            // Both the original and the translation are searched.
+            fixture.type("cache-search", "VILLAGE");
+            fixture.draw();
+            fixture.canvas.exactly(Cache.VILLAGE);
+            check(!fixture.canvas.has(Cache.GATE) && !fixture.canvas.has(Cache.WAIT), "only what matches");
+            equal(Cache.VILLAGE, fixture.typed("cache-edit"));
+            fixture.type("cache-search", Cache.GATE);
+            check(fixture.shows(Cache.GATE), "found by its translation");
+            fixture.type("cache-search", "nowhere");
+            check(fixture.shows("cache.none_found"), "says that nothing matches");
+            check(!fixture.canvas.has("cache.again"), "nothing to act on");
+            fixture.type("cache-search", "");
+            fixture.cacheTab(2);
+            check(fixture.shows("cache.none_edited"), "nothing was changed yet");
+
+            boolean stored = fixture.draft.diskCache();
+            fixture.click("cache.save_to_disk");
+            check(stored != fixture.draft.diskCache(), "the switch for the file");
+            equal(1, fixture.pages.changes());
+        }
+
+        int[][] windows = {{200, 160}, {320, 200}, {427, 240}, {WIDTH, HEIGHT}, {640, 360}, {960, 540}};
+        for (boolean verbose : new boolean[] {false, true}) {
+            try (Cache cache = new Cache()) {
+                Fixture fixture = cache.fixture(verbose);
+                fixture.checkViews(windows, "cache page");
+                fixture.type("cache-edit", "x");
+                fixture.checkViews(windows, "cache page, unsaved");
+                fixture.type("cache-search", "gate");
+                fixture.checkViews(windows, "cache page, searched");
+                fixture.type("cache-search", "nowhere");
+                fixture.checkViews(windows, "cache page, nothing found");
+            }
+        }
+        Fixture fixture = new Fixture("offline", false);
+        fixture.click("tab.cache");
+        check(fixture.shows("cache.none_recent"), "an empty page says why");
+        if (fixture.draft.diskCache()) {
+            fixture.draft.toggleDiskCache();
+        }
+        fixture.draw(640, 360, 0, 0);
+        fixture.canvas.find("cache.memory_only");
+        fixture.draft.toggleDiskCache();
+        fixture.draw(640, 360, 0, 0);
+        check(!fixture.canvas.has("cache.memory_only"), "nothing to warn about");
+    }
+
+    private static void changesAStoredTranslation() {
+        try (Cache cache = new Cache()) {
+            Fixture fixture = cache.fixture(false);
+            fixture.click(Cache.GATE);
+            fixture.type("cache-edit", "\u958B\u9580");
+            check(fixture.shows("cache.unsaved"), "says that it is not stored yet");
+            equal(Cache.GATE, cache.session.lookup("Open the gate", TextKind.CHAT));
+            // It is still there after a look at another one.
+            fixture.click(Cache.VILLAGE);
+            fixture.click(Cache.GATE);
+            equal("\u958B\u9580", fixture.typed("cache-edit"));
+            int asked = cache.asked;
+            fixture.click("cache.save");
+            equal("\u958B\u9580", cache.translated("Open the gate", TextKind.CHAT));
+            equal("\u958B\u9580", cache.translated("Open the gate", TextKind.TOOLTIP));
+            equal(asked, cache.asked);
+            check(!fixture.shows("cache.unsaved"), "stored");
+            fixture.canvas.find("cache.edited");
+            equal(0, fixture.pages.changes());
+
+            fixture.click(Cache.WAIT);
+            fixture.type("cache-edit", "\u7B49\u5F85\u7247\u523B");
+            check(fixture.shows("cache.keep_values: {0}"), "the number would be lost");
+            fixture.click("cache.save");
+            equal("\u7B49\u5F85 5 \u79D2", cache.translated("Wait 5 seconds now", TextKind.CHAT));
+            fixture.type("cache-edit", "  ");
+            check(fixture.shows("cache.not_empty"), "nothing to show");
+            fixture.type("cache-edit", "\u7B49\u5F85\n{0}");
+            check(fixture.shows("cache.keep_lines: 1"), "one line only");
+            fixture.type("cache-edit", "\u518D\u7B49 {0} \u79D2");
+            fixture.click("cache.save");
+            equal("\u518D\u7B49 6 \u79D2", cache.translated("Wait 6 seconds now", TextKind.CHAT));
+
+            fixture.cacheTab(2);
+            check(!fixture.shows(Cache.VILLAGE), "only the changed ones");
+            fixture.canvas.exactly("\u958B\u9580");
+            fixture.click("\u958B\u9580");
+            fixture.click("engine.delete");
+            check(!fixture.shows("\u958B\u9580"), "deleted");
+            equal(Cache.GATE, cache.translated("Open the gate", TextKind.CHAT));
+            equal(asked + 1, cache.asked);
+        }
+    }
+
+    private static void translatesAStoredOneAgain() {
+        try (Cache cache = new Cache()) {
+            Fixture fixture = cache.fixture(false);
+            fixture.click(Cache.VILLAGE);
+            cache.village = "\u5C0F\u93AE";
+            fixture.click("cache.again");
+            fixture.waitFor("\u5C0F\u93AE");
+            check(!fixture.canvas.has(Cache.VILLAGE), "the new one takes the place of the old one");
+            equal("\u5C0F\u93AE", cache.translated("Small village", TextKind.TITLE));
+
+            fixture.click("\u5C0F\u93AE");
+            cache.fails = true;
+            fixture.click("cache.again");
+            fixture.waitFor("cache.again_failed");
+            fixture.canvas.exactly("\u5C0F\u93AE");
+            equal("\u5C0F\u93AE", cache.translated("Small village", TextKind.TITLE));
+        }
+    }
+
+    private static void asksBeforeClearingTheCache() {
+        try (Cache cache = new Cache()) {
+            Fixture fixture = cache.fixture(false);
+            fixture.click(Cache.GATE);
+            fixture.type("cache-edit", "\u958B\u9580");
+            fixture.click("cache.save");
+            fixture.click("cache.clear");
+            fixture.answer("gui.cancel");
+            check(!fixture.panel.listOpen(), "cancelled");
+            equal(3, fixture.stored.notes().size());
+
+            fixture.click("cache.clear");
+            fixture.draw();
+            fixture.canvas.checkInside(WIDTH, HEIGHT, "question");
+            fixture.focus("cache.clear_confirm: 2");
+            fixture.focus("cache.keep_edited: 1");
+            fixture.panel.key(UiKey.ACTIVATE);
+            fixture.focus("cache.clear_confirm: 3");
+            // By mouse as well.
+            fixture.click("cache.keep_edited: 1");
+            fixture.focus("cache.clear_confirm: 2");
+            fixture.answer("cache.clear_confirm");
+            equal(1, fixture.stored.notes().size());
+            equal("\u958B\u9580", cache.translated("Open the gate", TextKind.CHAT));
+
+            fixture.click("cache.clear");
+            fixture.click("cache.keep_edited: 1");
+            fixture.answer("cache.clear_confirm");
+            equal(0, fixture.stored.notes().size());
+            check(fixture.shows("cache.none_recent"), "nothing left");
+        }
+    }
+
+    private static void scrollsTheStoredTranslations() {
+        TranslationCache store = new TranslationCache(100);
+        for (int index = 10; index < 70; index++) {
+            store.put("key-" + index, "\u8B6F\u6587" + index);
+        }
+        Fixture fixture = new Fixture("offline", false);
+        fixture.stored = new StoredTranslations(store, null, new TranslationNotebook());
+        fixture.click("tab.cache");
+        check(fixture.shows("cache.none_recent"), "none of them was shown in this session");
+        fixture.cacheTab(1);
+        fixture.draw();
+        fixture.canvas.exactly("\u8B6F\u658769");
+        fixture.canvas.find("cache.unknown");
+        fixture.canvas.find("cache.unknown_hint");
+        fixture.panel.wheel(-1.0D);
+        check(!fixture.shows("\u8B6F\u658769"), "the wheel moves the list");
+        fixture.canvas.exactly("\u8B6F\u658767");
+        for (int turn = 0; turn < 60; turn++) {
+            fixture.panel.wheel(-1.0D);
+        }
+        check(fixture.shows("\u8B6F\u658710"), "to its end");
+        fixture.click("\u8B6F\u658710");
+        equal("\u8B6F\u658710", fixture.typed("cache-edit"));
+
+        // Without its original it can be changed, but not asked for again.
+        fixture.click("cache.again");
+        equal(60, fixture.stored.notes().size());
+        fixture.type("cache-edit", "\u6539\u904E");
+        fixture.click("cache.save");
+        fixture.cacheTab(2);
+        check(fixture.shows("\u6539\u904E"), "changed");
+        equal(60, fixture.stored.notes().size());
+        fixture.click("engine.delete");
+        equal(59, fixture.stored.notes().size());
+    }
+
+    private static void pause() {
+        try {
+            Thread.sleep(10L);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** A running translation that has shown three sentences. */
+    private static final class Cache implements TranslationProvider, AutoCloseable {
+        private static final String GATE = "\u6253\u958B\u5927\u9580";
+        private static final String VILLAGE = "\u5C0F\u6751\u838A";
+        private static final String WAIT = "\u7B49\u5F85 {0} \u79D2";
+        private final TranslationCache store = new TranslationCache(100);
+        private final RenderTranslationSession session =
+                new RenderTranslationSession(this, "auto", "zh-TW", store, 1);
+        private final StoredTranslations stored = new StoredTranslations(store, session);
+        private volatile String village = VILLAGE;
+        private volatile boolean fails;
+        private volatile int asked;
+
+        private Cache() {
+            // The notebook belongs to the process, and other checks have written into it.
+            stored.clear(false);
+            equal(GATE, translated("Open the gate", TextKind.CHAT));
+            equal(VILLAGE, translated("Small village", TextKind.TITLE));
+            equal(WAIT.replace("{0}", "30"), translated("Wait 30 seconds now", TextKind.CHAT));
+        }
+
+        private Fixture fixture(boolean verbose) {
+            Fixture fixture = new Fixture("offline", verbose);
+            fixture.stored = stored;
+            fixture.click("tab.cache");
+            fixture.draw();
+            return fixture;
+        }
+
+        private String translated(String text, TextKind kind) {
+            long deadline = System.currentTimeMillis() + 5_000L;
+            String shown = session.lookup(text, kind);
+            while (text.equals(shown) && System.currentTimeMillis() < deadline) {
+                pause();
+                shown = session.lookup(text, kind);
+            }
+            return shown;
+        }
+
+        @Override
+        public String id() {
+            return "cache-page-test";
+        }
+
+        @Override
+        public String translate(TranslationRequest request) throws Exception {
+            asked++;
+            if (fails) {
+                throw new IOException("no answer");
+            }
+            String text = request.getText();
+            return text.contains("gate") ? GATE : text.contains("village") ? village
+                    : WAIT.replace("{0}", text.replaceAll("\\D", ""));
+        }
+
+        @Override
+        public void close() {
+            session.close();
+            stored.clear(false);
+        }
+    }
+
     private static void leavesRoomAroundThePanel() {
         for (int[] window : new int[][] {{WIDTH, HEIGHT}, {427, 240}, {640, 360}, {960, 540}}) {
             UiRect panel = UiPanelLayout.calculate(window[0], window[1], 64, true).panel;
@@ -1461,6 +1740,8 @@ public final class UiPanelSelfTest {
         private final List<String> calls = new ArrayList<String>();
         private final Path offlineRoot;
         private boolean inUse;
+        private StoredTranslations stored = new StoredTranslations(
+                new TranslationCache(10), null, new TranslationNotebook());
         private String key = "KEY";
         private BiConsumer<String, Boolean> test;
         private BiConsumer<List<String>, String> models;
@@ -1560,6 +1841,31 @@ public final class UiPanelSelfTest {
             panel.click(tab.x + 1, tab.y + 1);
         }
 
+        private void cacheTab(int number) {
+            draw();
+            Text tab = canvas.texts.stream().filter(text -> text.value.startsWith("cache.tab"))
+                    .skip(number).findFirst().get();
+            panel.click(tab.x + 1, tab.y + 1);
+        }
+
+        /** Draws until something from another thread has arrived. */
+        private void waitFor(String text) {
+            long deadline = System.currentTimeMillis() + 10_000L;
+            while (!shows(text) && System.currentTimeMillis() < deadline) {
+                pause();
+            }
+            canvas.find(text);
+        }
+
+        /** Goes on by keyboard until {@code text} is read out. */
+        private void focus(String text) {
+            for (int step = 0; step < 40 && !panel.narration().contains(text); step++) {
+                panel.key(UiKey.NEXT);
+                draw();
+            }
+            check(panel.narration().contains(text), text + " is out of reach");
+        }
+
         /** Presses one of the buttons between the two pictures, which are too narrow for these names. */
         private void showState(int number) {
             draw();
@@ -1620,7 +1926,7 @@ public final class UiPanelSelfTest {
         }
 
         private void nextPage() {
-            String[] order = {"general", "scopes", "engine", "outgoing", "hud"};
+            String[] order = {"general", "scopes", "engine", "outgoing", "hud", "cache"};
             for (int index = 0; index + 1 < order.length; index++) {
                 if (order[index].equals(panel.activePage())) {
                     click("tab." + order[index + 1]);
@@ -1671,6 +1977,9 @@ public final class UiPanelSelfTest {
 
         @Override
         public boolean offlineModelInUse(OfflineModel model) { return inUse; }
+
+        @Override
+        public StoredTranslations translations() { return stored; }
 
         @Override
         public void openFolder(Path directory) { calls.add("open " + directory.getFileName()); }

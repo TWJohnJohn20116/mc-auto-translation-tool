@@ -105,6 +105,13 @@ The newly redesigned interface features a clean, tabbed layout organized into fo
 > test translates one greeting for real, so it uses a tiny amount of quota.
 > The two buttons at the bottom left switch between dark and light and pick the accent color; both
 > apply and are remembered at once. Other versions keep the screen described above.
+>
+> The “Cache” tab lists the stored translations, with a search box and the views “Recent”, “All” and
+> “Edited”. Choose one to change its translation and press “Save text”, or press “Retranslate” to ask
+> the current service again; both, and deleting, take effect at once without “Save and apply”. Your own
+> translation comes first wherever the same sentence appears and stays valid when you switch services.
+> `{0}` stands for a number or a name that changes and has to stay in the text. “Keep on disk” is the
+> former local-cache switch; while it is off, your changes last until the game closes.
 
 “Outgoing translation” is disabled by default. Enable it separately to translate messages you send
 into the server's language, and choose the outgoing target from the in-place list. Commands are never
@@ -434,6 +441,9 @@ back or sent to the server.
 - Text matching a blocked keyword never enters a model request.
 - Server addresses, numbers, and existing Chinese do not enter model requests and are reassembled locally. With Traditional Chinese as the target, Simplified characters are converted locally as well.
 - Translations are stored locally to reduce repeated requests and scoreboard refresh latency.
+- The cache tab of Fabric 26.4 and 26.4.1 shows source text, but keeps it in memory only, so it is gone
+  when the game closes. Translations from earlier sessions say “Original not kept” until their sentence
+  appears again. Translations you changed are stored in plaintext in the cache file, like all others.
 - The disk cache can be disabled in settings; a runtime-only memory cache still exists until restart.
 - Disabling “Chat content” prevents chat HUD text from reaching the service; disabling “Other interfaces” blocks server interfaces, mod menus, and modpack content.
 - “Outgoing translation” independently controls normal chat sent by the player; it is disabled by default and commands are never translated.

@@ -15,6 +15,7 @@ import org.universaltranslator.core.TranslationStore;
 import org.universaltranslator.core.TranslationTextColor;
 import org.universaltranslator.core.RecentUserText;
 import org.universaltranslator.core.ShutdownBudget;
+import org.universaltranslator.core.StoredTranslations;
 import org.universaltranslator.core.TranslationResult;
 import org.universaltranslator.core.TranslationStatusLocalizer;
 import org.universaltranslator.core.DiagnosticsLogExporter;
@@ -63,6 +64,8 @@ public abstract class FabricTranslationRuntimeBase {
 
     private volatile RenderTranslationSession session;
     private volatile FabricConfig activeConfig;
+    /** Also there while translation is off, because the file can be tidied up then as well. */
+    private volatile StoredTranslations storedTranslations;
     /**
      * Settings snapshot the render hooks read.
      *
@@ -220,15 +223,15 @@ public abstract class FabricTranslationRuntimeBase {
         // here throws, the caller still has the previous, fully working session.
         TranslationProvider createdProvider = null;
         RenderTranslationSession created = null;
+        TranslationStore store = config.diskCache
+                ? PersistentTranslationCache.shared(config.cacheFile, 10_000)
+                : new TranslationCache(10_000);
         if (config.enabled) {
             TranslationProvider provider = config.createProvider();
             try {
-                // Record the provider before the store and the session are built around it: a
-                // failure in either must not orphan a provider that may already hold resources.
+                // Record the provider before the session is built around it: a failure must not
+                // orphan a provider that may already hold resources.
                 createdProvider = provider;
-                TranslationStore store = config.diskCache
-                        ? PersistentTranslationCache.shared(config.cacheFile, 10_000)
-                        : new TranslationCache(10_000);
                 // The offline llama.cpp server is single threaded, so it always gets one worker no
                 // matter what the configuration asks for.
                 int workers = provider.id().contains("offline-llama:") ? 1 : config.translationWorkers();
@@ -260,6 +263,7 @@ public abstract class FabricTranslationRuntimeBase {
         activeConfig = config;
         activeProvider = createdProvider;
         session = created;
+        storedTranslations = new StoredTranslations(store, created);
         cachedHome = homeSettingsState(config);
         protectedPlayerNames = Collections.emptyList();
         protectedPlayerNamesExpireAt = 0L;
@@ -372,6 +376,13 @@ public abstract class FabricTranslationRuntimeBase {
                 ? ((TranslationProviderStatus) provider).status() : "";
     }
 
+    /** The translations of the running game, for the settings screen. */
+    static StoredTranslations storedTranslations() {
+        FabricTranslationRuntimeBase runtime = activeRuntime;
+        StoredTranslations stored = runtime == null ? null : runtime.storedTranslations;
+        return stored == null ? new StoredTranslations(new TranslationCache(1), null) : stored;
+    }
+
     /** What is going on with a text {@link #translateForRender} just handed back unchanged. */
     static TextProgress renderProgress(String original, TextKind kind) {
         FabricTranslationRuntimeBase runtime = activeRuntime;
@@ -413,6 +424,7 @@ public abstract class FabricTranslationRuntimeBase {
             // snapshot left behind after this point showed the HUD, the status line and the diagnostics
             // export the state of a translation that is no longer running.
             activeConfig = null;
+            storedTranslations = null;
             cachedHome = null;
             cachedModelFile = null;
             cachedModelBytes = -1L;

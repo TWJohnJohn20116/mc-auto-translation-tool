@@ -15,6 +15,7 @@ import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.SettingsDraft;
 import org.universaltranslator.core.SettingsSelectionList;
 import org.universaltranslator.core.SettingsUiAnimation;
+import org.universaltranslator.core.StoredTranslations;
 import org.universaltranslator.core.TranslationStatusLocalizer;
 import org.universaltranslator.core.provider.OfflineModelFiles;
 import org.universaltranslator.core.provider.OnlineProviderConfig;
@@ -319,6 +320,11 @@ final class UniversalTranslatorConfigScreen extends SelfDrawnScreen {
         public boolean offlineModelInUse(OfflineModel model) {
             FabricConfig live = writeBackBase();
             return "offline".equalsIgnoreCase(live.provider) && live.offlineModel == model;
+        }
+
+        @Override
+        public StoredTranslations translations() {
+            return FabricTranslationRuntimeBase.storedTranslations();
         }
 
         @Override

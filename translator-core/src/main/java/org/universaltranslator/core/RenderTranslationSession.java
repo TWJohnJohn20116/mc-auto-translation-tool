@@ -443,6 +443,15 @@ public final class RenderTranslationSession implements AutoCloseable {
         return original;
     }
 
+    /** Asks the provider for a sentence of the notebook again; see {@link StoredTranslations}. */
+    CompletableFuture<TranslationResult> translateAgain(TranslationNotebook.Sentence sentence) {
+        return coordinator.translateAgain(sentence, sourceLanguage, currentLiterals(), preserveHanText);
+    }
+
+    boolean writesTraditional() {
+        return traditionalTarget;
+    }
+
     /** The literals to protect right now; none when the platform cannot name them. */
     private Iterable<String> currentLiterals() {
         try {

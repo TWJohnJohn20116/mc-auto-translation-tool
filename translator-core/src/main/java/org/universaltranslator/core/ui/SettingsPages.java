@@ -8,6 +8,7 @@ import org.universaltranslator.core.HudStatus;
 import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.SettingsDraft;
 import org.universaltranslator.core.SettingsSelectionList;
+import org.universaltranslator.core.StoredTranslations;
 import org.universaltranslator.core.TranslationDisplayMode;
 import org.universaltranslator.core.TranslationTextColor;
 import org.universaltranslator.core.UiLimits;
@@ -81,6 +82,9 @@ public final class SettingsPages {
         /** Whether the running translation uses {@code model}, whose file is open then. */
         boolean offlineModelInUse(OfflineModel model);
 
+        /** The translations of the running game; asked for again whenever the page is drawn. */
+        StoredTranslations translations();
+
         /** Shows a directory in the file manager of the system. */
         void openFolder(Path directory);
 
@@ -106,8 +110,10 @@ public final class SettingsPages {
         this.draft = draft;
         this.host = host;
         this.engine = new EnginePage(this, draft, host);
-        this.pages = Arrays.asList(general(), scopes(), engine.page(), outgoing(), hud());
+        CachePage cache = new CachePage(this, draft, host);
+        this.pages = Arrays.asList(general(), scopes(), engine.page(), outgoing(), hud(), cache.page());
         fields.addAll(engine.fields());
+        fields.addAll(cache.fields());
         // Set by the HUD preview rather than by a row of its own.
         tracked.put("hud-offset", () -> draft.hudIndicatorOffsetX() + "," + draft.hudIndicatorOffsetY());
         markSaved();
@@ -167,7 +173,6 @@ public final class SettingsPages {
         rows.add(choice("color", OPTION + "color", colorNames,
                 () -> indexOf(colors, draft.translatedTextColor()),
                 index -> draft.setTranslatedTextColor(colors[index]), draft::translatedTextColor));
-        rows.add(toggle("cache", OPTION + "cache", draft::diskCache, draft::toggleDiskCache));
         rows.add(toggle("animation", SCREEN + "ui.animation", draft::animatedUi, draft::toggleAnimatedUi));
         rows.add(UiRow.action("diagnostics", tr(SCREEN + "diagnostics.title"), host::openDiagnostics));
         GeneralPageLayout.Captions captions = new GeneralPageLayout.Captions();

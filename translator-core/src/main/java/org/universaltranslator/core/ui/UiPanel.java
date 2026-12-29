@@ -137,6 +137,20 @@ public final class UiPanel {
             drawRow(canvas, row, area, over(area), mouseX, mouseY);
         }
 
+        /** A switch without the line of a row around it: the label ends where the knob begins. */
+        void smallToggle(final UiRow row, UiRect area) {
+            place(row, area);
+            if (focused(row.id)) {
+                UiControls.ring(this, area, RADIUS, theme.panel);
+            }
+            int left = area.right - 4 - TOGGLE_WIDTH;
+            String label = UiText.ellipsize(metrics, row.label, left - 6 - area.left - 4);
+            canvas.text(label, left - 6 - metrics.width(label), area.top + (area.height() - GLYPH_HEIGHT) / 2,
+                    over(area) ? theme.text : theme.textMuted);
+            drawToggle(canvas, row, left, area.top + (area.height() - TOGGLE_HEIGHT) / 2, true);
+            hit(area, (x, y) -> activate(row));
+        }
+
         void click(UiRect area, Runnable action) {
             hit(area, (x, y) -> action.run());
         }
@@ -153,7 +167,12 @@ public final class UiPanel {
 
         /** The frame of a text row, into which the platform puts its text box. */
         void field(UiRow row, UiRect frame) {
-            drawFrame(canvas, row, frame);
+            field(row, frame, 0);
+        }
+
+        /** @param reserved width at the right end that the text box leaves to something else */
+        void field(UiRow row, UiRect frame, int reserved) {
+            drawFrame(canvas, row, frame, reserved);
         }
 
         /** Gives the keyboard to a row, for a button that acts on it. */
@@ -607,7 +626,7 @@ public final class UiPanel {
     /** Few and short options are laid out side by side; anything else opens as a list. */
     private boolean usesSegments(UiRow row, int inner) {
         int selected = row.number.getAsInt();
-        if (selected < 0 || selected >= row.options.length) {
+        if (selected < 0 || selected >= row.options.length || row.options.length > LIST_MAX_ROWS) {
             return false;
         }
         return segmentsWidth(row) + PADDING + metrics.width(row.label) <= inner;
@@ -701,17 +720,18 @@ public final class UiPanel {
 
     private void drawFieldLine(UiCanvas canvas, UiRow row, int left, int right, int top) {
         int buttons = UiControls.buttons(stage, row, right, top, CONTROL_HEIGHT, (right - left) / 2 - 4, false);
-        drawFrame(canvas, row, new UiRect(left, top, buttons == right ? right : buttons - 4, top + CONTROL_HEIGHT));
+        int end = buttons == right ? right : buttons - 4;
+        drawFrame(canvas, row, new UiRect(left, top, end, top + CONTROL_HEIGHT), 0);
     }
 
-    private void drawFrame(UiCanvas canvas, final UiRow row, UiRect frame) {
+    private void drawFrame(UiCanvas canvas, final UiRow row, UiRect frame, int reserved) {
         boolean focused = row.id.equals(focusedField());
         canvas.roundFill(frame.left - 1, frame.top - 1, frame.right + 1, frame.bottom + 1, RADIUS + 1,
                 focused ? theme.accent : row.missing.getAsBoolean() ? theme.warning : theme.border);
         canvas.roundFill(frame.left, frame.top, frame.right, frame.bottom, RADIUS, theme.control);
         // An area keeps its own distance from its edge, so it gets the whole frame.
         UiRect inside = row.multiline ? frame
-                : new UiRect(frame.left + 4, frame.top + 3, frame.right - 4, frame.bottom - 2);
+                : new UiRect(frame.left + 4, frame.top + 3, frame.right - 4 - reserved, frame.bottom - 2);
         fieldBounds.put(row.id, inside);
         String current = row.value.get();
         if (!focused && (current == null || current.isEmpty())) {
@@ -850,11 +870,14 @@ public final class UiPanel {
         canvas.fill(0, 0, stage.screenWidth, stage.screenHeight, theme.backdrop);
         int width = Math.min(DIALOG_WIDTH, panel.width() - 16);
         int inner = width - DIALOG_PADDING * 2;
-        int room = inner - DIALOG_LOGO - 10;
+        int indent = dialog.logo == null ? 0 : DIALOG_LOGO + 10;
+        int room = inner - indent;
         List<String> heading = UiText.wrap(metrics, dialog.title, room, 2);
         List<String> lines = UiText.wrap(metrics, dialog.text, room, 4);
         int texts = (heading.size() + lines.size()) * LINE_HEIGHT + 3;
-        int height = DIALOG_PADDING * 2 + Math.max(DIALOG_LOGO, texts) + 10 + DIALOG_BUTTON;
+        int option = dialog.option == null ? 0 : UiPanelLayout.ROW_HEIGHT + 8;
+        int height = DIALOG_PADDING * 2 + Math.max(dialog.logo == null ? 0 : DIALOG_LOGO, texts) + option + 10
+                + DIALOG_BUTTON;
         int left = panel.left + (panel.width() - width) / 2;
         int top = panel.top + (panel.height() - height) / 2;
         UiRect frame = new UiRect(left, top, left + width, top + height);
@@ -865,27 +888,50 @@ public final class UiPanel {
         Stage above = new Stage(canvas, stage.screenWidth, stage.screenHeight, mouseX, mouseY);
         int contentLeft = left + DIALOG_PADDING;
         int contentTop = top + DIALOG_PADDING;
-        UiControls.logo(above, dialog.logo, contentLeft, contentTop, DIALOG_LOGO);
-        int textLeft = contentLeft + DIALOG_LOGO + 10;
+        if (dialog.logo != null) {
+            UiControls.logo(above, dialog.logo, contentLeft, contentTop, DIALOG_LOGO);
+        }
+        int textLeft = contentLeft + indent;
         UiControls.lines(above, heading, textLeft, contentTop, theme.text);
         UiControls.lines(above, lines, textLeft, contentTop + heading.size() * LINE_HEIGHT + 3, theme.textMuted);
 
+        int focus = dialogFocus(dialog);
+        if (option > 0) {
+            int optionTop = contentTop + texts + 5;
+            drawDialogOption(canvas, dialog.option, new UiRect(contentLeft, optionTop, contentLeft + inner,
+                    optionTop + UiPanelLayout.ROW_HEIGHT), focus == UiDialog.OPTION, mouseX, mouseY);
+        }
+
         // Both of one width, so that neither looks like the obvious answer by its size.
+        String confirmLabel = dialog.confirmLabel.get();
         int button = Math.min((inner - 6) / 2, Math.max(DIALOG_BUTTON_MINIMUM, 16
-                + Math.max(metrics.width(dialog.cancelLabel), metrics.width(dialog.confirmLabel))));
+                + Math.max(metrics.width(dialog.cancelLabel), metrics.width(confirmLabel))));
         int buttonTop = frame.bottom - DIALOG_PADDING - DIALOG_BUTTON;
         int right = frame.right - DIALOG_PADDING;
         UiRect confirm = new UiRect(right - button, buttonTop, right, buttonTop + DIALOG_BUTTON);
         UiRect cancelArea = new UiRect(confirm.left - 6 - button, buttonTop, confirm.left - 6,
                 buttonTop + DIALOG_BUTTON);
-        int focus = dialogFocus(dialog);
         drawDialogButton(canvas, cancelArea, dialog.cancelLabel, focus == UiDialog.CANCEL,
                 cancelArea.contains(mouseX, mouseY) ? theme.controlHover : theme.control, theme.text);
-        drawDialogButton(canvas, confirm, dialog.confirmLabel, focus == UiDialog.CONFIRM,
+        drawDialogButton(canvas, confirm, confirmLabel, focus == UiDialog.CONFIRM,
                 confirm.contains(mouseX, mouseY) ? theme.errorHover : theme.error, theme.onAccent);
         // Pressing beside the buttons does nothing; a slip must not count as an answer.
         listHits.add(new Hit(cancelArea, (x, y) -> answer(dialog, false)));
         listHits.add(new Hit(confirm, (x, y) -> answer(dialog, true)));
+    }
+
+    private void drawDialogOption(UiCanvas canvas, final UiRow row, UiRect area, boolean focused, int mouseX,
+            int mouseY) {
+        if (focused) {
+            canvas.roundFill(area.left - 1, area.top - 1, area.right + 1, area.bottom + 1, RADIUS + 1, theme.text);
+        }
+        canvas.roundFill(area.left, area.top, area.right, area.bottom, RADIUS,
+                area.contains(mouseX, mouseY) ? theme.controlHover : theme.control);
+        int left = area.right - 6 - TOGGLE_WIDTH;
+        canvas.text(UiText.ellipsize(metrics, row.label, left - 6 - area.left - 7), area.left + 7,
+                area.top + (area.height() - GLYPH_HEIGHT) / 2, theme.text);
+        drawToggle(canvas, row, left, area.top + (area.height() - TOGGLE_HEIGHT) / 2, true);
+        listHits.add(new Hit(area, (x, y) -> activate(row)));
     }
 
     private void drawDialogButton(UiCanvas canvas, UiRect area, String caption, boolean focused, int fill,
@@ -915,10 +961,17 @@ public final class UiPanel {
 
     private void dialogKey(UiDialog dialog, UiKey key) {
         int focus = dialogFocus(dialog);
-        if (key == UiKey.ACTIVATE && focus != UiDialog.NOTHING) {
+        if (focus == UiDialog.NOTHING) {
+            dialog.focus = UiDialog.CANCEL;
+        } else if (key == UiKey.ACTIVATE && focus == UiDialog.OPTION) {
+            activate(dialog.option);
+        } else if (key == UiKey.ACTIVATE) {
             answer(dialog, focus == UiDialog.CONFIRM);
         } else {
-            dialog.focus = focus == UiDialog.CANCEL && key != UiKey.ACTIVATE ? UiDialog.CONFIRM : UiDialog.CANCEL;
+            // From top to bottom: the switch, if there is one, then the two buttons.
+            int stops = dialog.option == null ? 2 : 3;
+            boolean back = key == UiKey.PREVIOUS || key == UiKey.UP || key == UiKey.LEFT;
+            dialog.focus = (focus - 1 + (back ? stops - 1 : 1)) % stops + 1;
         }
     }
 
@@ -1075,6 +1128,10 @@ public final class UiPanel {
         int delta = amount > 0.0D ? -1 : 1;
         if (list != null) {
             list.first = clamp(list.first + delta * 2, 0, Math.max(0, list.options.length - list.shown));
+            return true;
+        }
+        if (arranged) {
+            pages.get(pageIndex).layout.scroll(delta);
             return true;
         }
         scrollTo(clamp(scrolled() + delta, 0, maxScroll(lines(visibleRows()))));
@@ -1437,8 +1494,10 @@ public final class UiPanel {
     public String narration() {
         UiDialog question = dialog();
         if (question != null) {
-            return question.title + " " + question.text + " "
-                    + (dialogFocus(question) == UiDialog.CONFIRM ? question.confirmLabel : question.cancelLabel);
+            int focus = dialogFocus(question);
+            return question.title + " " + question.text + " " + (focus == UiDialog.OPTION
+                    ? question.option.label + ": " + question.option.spokenValue()
+                    : focus == UiDialog.CONFIRM ? question.confirmLabel.get() : question.cancelLabel);
         }
         if (list != null) {
             return list.cursor >= 0 ? list.options[list.cursor] : "";

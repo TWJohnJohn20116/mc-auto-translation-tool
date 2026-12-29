@@ -1,7 +1,12 @@
 package org.universaltranslator.core;
 
+import org.universaltranslator.core.net.CryptoSupport;
+
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Thread-safe bounded in-memory cache that evicts the entry written earliest.
@@ -14,6 +19,8 @@ import java.util.Map;
  */
 public final class TranslationCache implements TranslationStore {
     private final Map<String, String> entries;
+    /** Digests of the keys that {@link #stored()} has been asked about, removed ones included. */
+    private final Map<String, String> digests = new LinkedHashMap<String, String>();
 
     public TranslationCache(final int maximumEntries) {
         if (maximumEntries < 1) {
@@ -49,5 +56,35 @@ public final class TranslationCache implements TranslationStore {
     @Override
     public synchronized void clear() {
         entries.clear();
+        digests.clear();
+    }
+
+    @Override
+    public synchronized Map<String, String> stored() {
+        if (digests.size() > entries.size() + 1_000) {
+            digests.keySet().retainAll(entries.keySet());
+        }
+        Map<String, String> stored = new LinkedHashMap<String, String>(entries.size() * 2);
+        for (Map.Entry<String, String> entry : entries.entrySet()) {
+            stored.put(digests.computeIfAbsent(entry.getKey(), CryptoSupport::sha256Hex), entry.getValue());
+        }
+        return stored;
+    }
+
+    @Override
+    public synchronized void forget(Collection<String> forgotten) {
+        final Set<String> wanted = new HashSet<String>(forgotten);
+        entries.keySet().removeIf(key -> wanted.contains(
+                digests.computeIfAbsent(key, CryptoSupport::sha256Hex)));
+    }
+
+    @Override
+    public synchronized void restore(Map<String, String> restored) {
+        for (Map.Entry<String, String> digest : digests.entrySet()) {
+            String value = restored.get(digest.getValue());
+            if (value != null) {
+                entries.putIfAbsent(digest.getKey(), value);
+            }
+        }
     }
 }

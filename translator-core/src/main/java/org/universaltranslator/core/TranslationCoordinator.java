@@ -85,6 +85,7 @@ public final class TranslationCoordinator implements AutoCloseable {
 
     private final TranslationProvider provider;
     private final TranslationStore cache;
+    private final TranslationNotebook notebook;
     private final ThreadPoolExecutor executor;
     /**
      * Runs the completions that cannot be run where they are produced. A future completed on the
@@ -152,8 +153,14 @@ public final class TranslationCoordinator implements AutoCloseable {
     private final AtomicBoolean deferredProviderClaimed = new AtomicBoolean();
 
     public TranslationCoordinator(TranslationProvider provider, TranslationStore cache, int workerCount) {
+        this(provider, cache, workerCount, TranslationNotebook.global());
+    }
+
+    TranslationCoordinator(TranslationProvider provider, TranslationStore cache, int workerCount,
+            TranslationNotebook notebook) {
         this.provider = Objects.requireNonNull(provider, "provider");
         this.cache = Objects.requireNonNull(cache, "cache");
+        this.notebook = notebook;
         if (workerCount < 1) {
             throw new IllegalArgumentException("workerCount must be positive");
         }
@@ -166,6 +173,9 @@ public final class TranslationCoordinator implements AutoCloseable {
                 new TranslationThreadFactory(),
                 new ThreadPoolExecutor.AbortPolicy());
         this.completions = Executors.newSingleThreadExecutor(new TranslationThreadFactory());
+        if (cache.isLoaded()) {
+            notebook.attach(cache);
+        }
     }
 
     public CompletableFuture<TranslationResult> translate(
@@ -256,7 +266,7 @@ public final class TranslationCoordinator implements AutoCloseable {
             boolean chineseTarget,
             boolean traditionalTarget
     ) {
-        if (closed.get()) {
+        if (closed.get() || !notebook.isAttached(cache)) {
             return null;
         }
         boolean effectivePreserveHanText = preserveHanText && !LanguageHeuristics.hasKana(text);
@@ -279,7 +289,13 @@ public final class TranslationCoordinator implements AutoCloseable {
                 kind == null ? TextKind.OTHER : kind);
         SentenceFrame frame = SentenceFrame.of(protectedText, chineseTarget, traditionalTarget);
         if (frame != null) {
-            String cacheKey = keyPrefix + SENTENCE_KEY + frame.request();
+            TranslationNotebook.Sentence line = sentenceOf(frame, keyPrefix, targetLanguage, kind);
+            String cacheKey = line.cacheKey;
+            String edited = editedSentence(frame, line);
+            if (edited != null) {
+                TranslationStats.global().recordCacheHits(1);
+                return translated(text, frame.prefix() + edited + frame.suffix());
+            }
             if (!brokenSentences.contains(cacheKey)) {
                 String stored = cache.peek(cacheKey);
                 String sentence = stored == null ? null
@@ -288,11 +304,13 @@ public final class TranslationCoordinator implements AutoCloseable {
                     return null;
                 }
                 TranslationStats.global().recordCacheHits(1);
+                notebook.saw(line, traditionalTarget ? TraditionalChinese.convert(stored) : stored);
                 return TranslationResult.success(text, frame.prefix() + sentence + frame.suffix());
             }
         }
         StringBuilder output = new StringBuilder(text.length() + 16);
         int hits = 0;
+        PendingCommit shown = new PendingCommit();
         for (ProtectedText.Segment part : protectedText.getSegments()) {
             String segment = part.text();
             int start = contentStart(segment);
@@ -310,7 +328,15 @@ public final class TranslationCoordinator implements AutoCloseable {
                 output.append(TraditionalChinese.convert(segment));
                 continue;
             }
-            String cacheKey = keyPrefix + core;
+            TranslationNotebook.Sentence line = segmentOf(core, keyPrefix, targetLanguage, kind);
+            String cacheKey = line.cacheKey;
+            String edited = notebook.edited(line, cache);
+            if (edited != null) {
+                hits++;
+                shown.recordEdited(line, edited);
+                output.append(segment, 0, start).append(edited).append(segment, end, segment.length());
+                continue;
+            }
             if (unchangedSegments.contains(cacheKey)) {
                 output.append(segment);
                 continue;
@@ -325,22 +351,71 @@ public final class TranslationCoordinator implements AutoCloseable {
                 return null;
             }
             hits++;
-            output.append(segment, 0, start)
-                    .append(traditionalTarget ? TraditionalChinese.convert(stored) : stored)
-                    .append(segment, end, segment.length());
+            String converted = traditionalTarget ? TraditionalChinese.convert(stored) : stored;
+            shown.recordShown(line, converted);
+            output.append(segment, 0, start).append(converted).append(segment, end, segment.length());
         }
         String restored = output.toString();
         if (restored.equals(text)) {
+            shown.tell(notebook);
             return TranslationResult.unchanged(text);
         }
-        try {
-            restored = TranslationOutputValidator.requireDisplaySafe(text, restored);
-        } catch (IllegalArgumentException notDisplayable) {
-            // The ordinary path judges it again and revokes what it was built from.
-            return null;
+        if (!shown.edited) {
+            try {
+                restored = TranslationOutputValidator.requireDisplaySafe(text, restored);
+            } catch (IllegalArgumentException notDisplayable) {
+                // The ordinary path judges it again and revokes what it was built from.
+                return null;
+            }
         }
+        shown.tell(notebook);
         TranslationStats.global().recordCacheHits(hits);
         return TranslationResult.success(text, restored);
+    }
+
+    private static TranslationNotebook.Sentence sentenceOf(
+            SentenceFrame frame, String keyPrefix, String targetLanguage, TextKind kind) {
+        return new TranslationNotebook.Sentence(keyPrefix, SENTENCE_KEY + frame.request(), targetLanguage,
+                kind == null ? TextKind.OTHER : kind, frame.slots(), frame.original(), frame);
+    }
+
+    private static TranslationNotebook.Sentence segmentOf(
+            String core, String keyPrefix, String targetLanguage, TextKind kind) {
+        return new TranslationNotebook.Sentence(keyPrefix, core, targetLanguage,
+                kind == null ? TextKind.OTHER : kind, core, core, null);
+    }
+
+    /**
+     * What the player wrote for a sentence, with the values of this line, or {@code null}.
+     *
+     * <p>Shown the way it was written: it is neither converted nor held to the rules for the answers
+     * of a provider.
+     */
+    private String editedSentence(SentenceFrame frame, TranslationNotebook.Sentence line) {
+        String edited = notebook.edited(line, cache);
+        String sentence = edited == null ? null : frame.fill(edited);
+        if (sentence != null) {
+            notebook.saw(line, edited);
+        }
+        return sentence;
+    }
+
+    private static TranslationResult translated(String text, String restored) {
+        return restored.equals(text)
+                ? TranslationResult.unchanged(text) : TranslationResult.success(text, restored);
+    }
+
+    /**
+     * Translates a sentence of the notebook although there was a translation for it, which the caller
+     * has removed.
+     */
+    CompletableFuture<TranslationResult> translateAgain(TranslationNotebook.Sentence sentence,
+            String sourceLanguage, Iterable<String> literals, boolean preserveHanText) {
+        // These verdicts would answer without asking.
+        unchangedSegments.remove(sentence.cacheKey);
+        brokenSentences.remove(sentence.cacheKey);
+        return translate(sentence.sample, sourceLanguage, sentence.target, sentence.kind, literals,
+                preserveHanText);
     }
 
     /** The answer for a text that has nothing for a provider, though it may be in the other script. */
@@ -683,6 +758,9 @@ public final class TranslationCoordinator implements AutoCloseable {
             // Once per coordinator, on this worker: the store still holds the entries of the previous
             // key generation, and every one of them is unreachable under the current key.
             migrateStoredGeneration();
+            if (!notebook.isAttached(cache)) {
+                notebook.attach(cache);
+            }
             ProtectedText protectedText = ProtectedText.parse(
                     text, submission.protectedLiterals, submission.preserveHanText);
             if (!LanguageHeuristics.shouldTranslateToTarget(
@@ -695,8 +773,10 @@ public final class TranslationCoordinator implements AutoCloseable {
             PendingCommit pendingCommit = new PendingCommit();
             String restored;
             try {
-                restored = TranslationOutputValidator.requireDisplaySafe(
-                        text, translateSegments(protectedText, submission, pendingCommit));
+                restored = translateSegments(protectedText, submission, pendingCommit);
+                if (!pendingCommit.edited) {
+                    restored = TranslationOutputValidator.requireDisplaySafe(text, restored);
+                }
             } catch (RuntimeException rejected) {
                 // Undo everything this request stored or reused: the next request for the same line
                 // has to reach the provider again instead of being served a value that can never be
@@ -717,6 +797,10 @@ public final class TranslationCoordinator implements AutoCloseable {
             // translated colour.
             if (restored.equals(text)) {
                 pendingCommit.rollback(cache, false);
+                if (pendingCommit.edited) {
+                    // The player wants it to stay as it is, and has to find it again to undo that.
+                    pendingCommit.tell(notebook);
+                }
                 created.complete(TranslationResult.unchanged(text));
                 return;
             }
@@ -725,6 +809,7 @@ public final class TranslationCoordinator implements AutoCloseable {
             // process-wide, so the extra success would never be balanced by anything.
             if (!created.isDone()) {
                 pendingCommit.commit();
+                pendingCommit.tell(notebook);
             }
             created.complete(TranslationResult.success(text, restored));
         } catch (Exception exception) {
@@ -1000,7 +1085,15 @@ public final class TranslationCoordinator implements AutoCloseable {
             return TraditionalChinese.convert(segment);
         }
         String providerId = submission.providerId;
-        String cacheKey = submission.cacheKeyPrefix + core;
+        TranslationNotebook.Sentence line = segmentOf(
+                core, submission.cacheKeyPrefix, submission.targetLanguage, submission.kind);
+        String cacheKey = line.cacheKey;
+        String edited = notebook.edited(line, cache);
+        if (edited != null) {
+            pendingCommit.recordHit(providerId);
+            pendingCommit.recordEdited(line, edited);
+            return segment.substring(0, start) + edited + segment.substring(end);
+        }
         if (unchangedSegments.contains(cacheKey)) {
             return segment;
         }
@@ -1067,7 +1160,7 @@ public final class TranslationCoordinator implements AutoCloseable {
                     throw failure;
                 }
                 return segment.substring(0, start)
-                        + translateLineByLine(core, cacheKey, submission, pendingCommit)
+                        + translateLineByLine(line, submission, pendingCommit)
                         + segment.substring(end);
             }
             // The session can be closed while this worker is parked in the provider read: the sweep in
@@ -1092,9 +1185,9 @@ public final class TranslationCoordinator implements AutoCloseable {
             pendingCommit.recordAdopted(cacheKey, translated);
         }
         // On the way out and not before storing, so that entries of earlier versions get it as well.
-        return segment.substring(0, start)
-                + (submission.traditionalTarget ? TraditionalChinese.convert(translated) : translated)
-                + segment.substring(end);
+        String shown = submission.traditionalTarget ? TraditionalChinese.convert(translated) : translated;
+        pendingCommit.recordShown(line, shown);
+        return segment.substring(0, start) + shown + segment.substring(end);
     }
 
     /**
@@ -1109,11 +1202,13 @@ public final class TranslationCoordinator implements AutoCloseable {
      * is true for every line the text has failed.
      */
     private String translateLineByLine(
-            String text,
-            String cacheKey,
+            TranslationNotebook.Sentence whole,
             Submission submission,
             PendingCommit pendingCommit
     ) throws Exception {
+        String text = whole.original;
+        String cacheKey = whole.cacheKey;
+        int shownBefore = pendingCommit.shown.size();
         StringBuilder output = new StringBuilder(text.length() + 16);
         IllegalArgumentException rejected = null;
         int answered = 0;
@@ -1145,6 +1240,10 @@ public final class TranslationCoordinator implements AutoCloseable {
         } else {
             pendingCommit.recordStored(cacheKey, translated);
             cache.put(cacheKey, translated);
+            // From now on the text is answered as a whole, so a change to one of its lines would do
+            // nothing.
+            pendingCommit.shown.subList(shownBefore, pendingCommit.shown.size()).clear();
+            pendingCommit.recordShown(whole, translated);
         }
         return translated;
     }
@@ -1157,17 +1256,27 @@ public final class TranslationCoordinator implements AutoCloseable {
     private String translateSentence(
             final SentenceFrame frame, final Submission submission, PendingCommit pendingCommit
     ) throws Exception {
-        String cacheKey = submission.cacheKeyPrefix + SENTENCE_KEY + frame.request();
+        TranslationNotebook.Sentence line = sentenceOf(
+                frame, submission.cacheKeyPrefix, submission.targetLanguage, submission.kind);
+        String cacheKey = line.cacheKey;
+        String providerId = submission.providerId;
+        String edited = editedSentence(frame, line);
+        if (edited != null) {
+            pendingCommit.edited = true;
+            pendingCommit.recordHit(providerId);
+            return edited;
+        }
         if (brokenSentences.contains(cacheKey)) {
             return null;
         }
-        String providerId = submission.providerId;
         String stored = cache.get(cacheKey);
         if (stored != null) {
             String sentence = finishSentence(frame, stored, submission.traditionalTarget);
             if (sentence != null) {
                 pendingCommit.recordHit(providerId);
                 pendingCommit.recordAdopted(cacheKey, stored);
+                pendingCommit.recordShown(line,
+                        submission.traditionalTarget ? TraditionalChinese.convert(stored) : stored);
                 return sentence;
             }
         }
@@ -1215,6 +1324,8 @@ public final class TranslationCoordinator implements AutoCloseable {
         pendingCommit.recordSuccess(providerId, elapsedMillis(startedAt));
         pendingCommit.recordStored(cacheKey, template);
         cache.put(cacheKey, template);
+        pendingCommit.recordShown(line,
+                submission.traditionalTarget ? TraditionalChinese.convert(template) : template);
         return sentence;
     }
 
@@ -1542,6 +1653,26 @@ public final class TranslationCoordinator implements AutoCloseable {
         /** Provider of the first looked-up segment, used for the one log line this request writes. */
         private String providerId;
 
+        /** What the text is made of, for {@link TranslationNotebook#saw}. */
+        private final List<ShownLine> shown = new ArrayList<ShownLine>(2);
+        /** Whether a part of it was written by the player, who is not held to the display check. */
+        private boolean edited;
+
+        private void recordShown(TranslationNotebook.Sentence line, String translation) {
+            shown.add(new ShownLine(line, translation));
+        }
+
+        private void recordEdited(TranslationNotebook.Sentence line, String translation) {
+            edited = true;
+            recordShown(line, translation);
+        }
+
+        private void tell(TranslationNotebook notebook) {
+            for (ShownLine line : shown) {
+                notebook.saw(line.sentence, line.translation);
+            }
+        }
+
         private void recordStored(String cacheKey, String value) {
             storedKeys.add(new CacheWrite(cacheKey, value));
         }
@@ -1653,6 +1784,16 @@ public final class TranslationCoordinator implements AutoCloseable {
                     "hits", Integer.toString(cacheHits),
                     "misses", Integer.toString(cacheMisses),
                     "provider-calls", Integer.toString(successes.size()));
+        }
+    }
+
+    private static final class ShownLine {
+        private final TranslationNotebook.Sentence sentence;
+        private final String translation;
+
+        private ShownLine(TranslationNotebook.Sentence sentence, String translation) {
+            this.sentence = sentence;
+            this.translation = translation;
         }
     }
 

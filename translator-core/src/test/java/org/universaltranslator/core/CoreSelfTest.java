@@ -54,6 +54,10 @@ public final class CoreSelfTest {
         fallsBackToOriginalOnFailure();
         convertsHanTextWithoutAProvider();
         keepsTheTextsOfTheGame();
+        prefersTheTranslationsOfThePlayer();
+        remembersEditsOfUnknownSentences();
+        clearsTheCacheWithoutTheEdits();
+        refusesUnusableEdits();
         writesTraditionalCharactersOnly();
         keepsTheSenderOfAChatLine();
         translatesALineAsAWhole();
@@ -2747,6 +2751,202 @@ public final class CoreSelfTest {
         } finally {
             GameTexts.publish("", Collections.<String, String>emptyMap(),
                     Collections.<String, String>emptyMap());
+        }
+    }
+
+    /** An edit belongs to the sentence: not to a surface, a service, a value in it or a game session. */
+    private static void prefersTheTranslationsOfThePlayer() throws Exception {
+        Path file = Files.createTempDirectory("universal-translator-edits-").resolve("cache.properties");
+        PersistentTranslationCache store = new PersistentTranslationCache(file, 3);
+        TranslationNotebook notebook = new TranslationNotebook();
+        StoredTranslations stored = new StoredTranslations(store, null, notebook);
+        WordsProvider provider = new WordsProvider("first");
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(provider, store, 1, notebook)) {
+            assertEquals("打开大门", translated(coordinator, "Open the gate", TextKind.CHAT));
+            assertEquals("等待 30 秒", translated(coordinator, "Wait 30 seconds now", TextKind.CHAT));
+            List<TranslationNotebook.Note> notes = notesOf(stored);
+            assertEquals(2, notes.size());
+            assertEquals("Wait {0} seconds now", notes.get(0).original);
+            assertEquals("等待 {0} 秒", notes.get(0).translation);
+            assertEquals("Open the gate", notes.get(1).original);
+            assertEquals(TextKind.CHAT, notes.get(1).kind);
+            assertTrue(notes.get(1).recent && !notes.get(1).edited);
+
+            stored.edit(notes.get(1), " 开门 ");
+            stored.edit(notes.get(0), "再等 {0} 秒");
+            assertEquals("开门", translated(coordinator, "Open the gate", TextKind.TOOLTIP));
+            assertEquals("再等 5 秒", translated(coordinator, "Wait 5 seconds now", TextKind.TITLE));
+            assertEquals(2, provider.calls.get());
+            assertEquals(2, notesOf(stored).size());
+            assertTrue(notesOf(stored).get(0).edited);
+        }
+        // The bound of the store counts what can be translated again, which these cannot.
+        for (int index = 0; index < 10; index++) {
+            store.put("key-" + index, "值" + index);
+        }
+        store.flush();
+        String persisted = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+        assertFalse(persisted.contains("gate") || persisted.contains("seconds"));
+
+        // The game was closed, and another service is used now.
+        PersistentTranslationCache reopened = new PersistentTranslationCache(file, 3);
+        TranslationNotebook empty = new TranslationNotebook();
+        StoredTranslations later = new StoredTranslations(reopened, null, empty);
+        int unknownEdits = 0;
+        for (TranslationNotebook.Note note : notesOf(later)) {
+            assertTrue(note.original == null && !note.recent);
+            unknownEdits += note.edited ? 1 : 0;
+        }
+        assertEquals(2, unknownEdits);
+        WordsProvider other = new WordsProvider("second");
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(other, reopened, 1, empty)) {
+            assertEquals("开门", translated(coordinator, "Open the gate", TextKind.CHAT));
+            assertEquals("再等 7 秒", translated(coordinator, "Wait 7 seconds now", TextKind.CHAT));
+            assertEquals(0, other.calls.get());
+            TranslationNotebook.Note gate = notesOf(later).get(1);
+            assertEquals("Open the gate", gate.original);
+            later.delete(gate);
+            assertEquals("打开大门", translated(coordinator, "Open the gate", TextKind.CHAT));
+            assertEquals(1, other.calls.get());
+        }
+        reopened.flush();
+        assertEquals(1, editsIn(new PersistentTranslationCache(file, 3)));
+    }
+
+    /** Without its sentence an edit belongs to one entry, until the sentence shows up. */
+    private static void remembersEditsOfUnknownSentences() throws Exception {
+        TranslationCache store = new TranslationCache(100);
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(
+                new WordsProvider("first"), store, 1, new TranslationNotebook())) {
+            assertEquals("打开大门", translated(coordinator, "Open the gate", TextKind.CHAT));
+        }
+        TranslationNotebook notebook = new TranslationNotebook();
+        StoredTranslations stored = new StoredTranslations(store, null, notebook);
+        TranslationNotebook.Note unknown = notesOf(stored).get(0);
+        assertTrue(unknown.original == null);
+        assertFalse(stored.canTranslateAgain(unknown));
+        stored.edit(unknown, "开门");
+        assertEquals(1, notesOf(stored).size());
+        WordsProvider other = new WordsProvider("second");
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(other, store, 1, notebook)) {
+            assertEquals("打开大门", translated(coordinator, "Open the gate", TextKind.CHAT));
+            assertEquals(1, other.calls.get());
+        }
+        WordsProvider first = new WordsProvider("first");
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(first, store, 1, notebook)) {
+            assertEquals("开门", translated(coordinator, "Open the gate", TextKind.CHAT));
+            assertEquals(0, first.calls.get());
+        }
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(other, store, 1, notebook)) {
+            assertEquals("开门", translated(coordinator, "Open the gate", TextKind.TITLE));
+            assertEquals(1, other.calls.get());
+        }
+    }
+
+    private static void clearsTheCacheWithoutTheEdits() throws Exception {
+        Path file = Files.createTempDirectory("universal-translator-clear-").resolve("cache.properties");
+        PersistentTranslationCache store = new PersistentTranslationCache(file, 100);
+        TranslationNotebook notebook = new TranslationNotebook();
+        StoredTranslations stored = new StoredTranslations(store, null, notebook);
+        WordsProvider provider = new WordsProvider("first");
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(provider, store, 1, notebook)) {
+            translated(coordinator, "Open the gate", TextKind.CHAT);
+            translated(coordinator, "Wait 30 seconds now", TextKind.CHAT);
+            stored.edit(notesOf(stored).get(1), "开门");
+            stored.clear(true);
+            assertEquals(1, notesOf(stored).size());
+            assertEquals("开门", translated(coordinator, "Open the gate", TextKind.CHAT));
+            assertEquals(2, provider.calls.get());
+            assertEquals("等待 30 秒", translated(coordinator, "Wait 30 seconds now", TextKind.CHAT));
+            assertEquals(3, provider.calls.get());
+            store.flush();
+            assertEquals(1, editsIn(new PersistentTranslationCache(file, 100)));
+
+            stored.clear(false);
+            assertEquals(0, notesOf(stored).size());
+            store.flush();
+            assertEquals(0, editsIn(new PersistentTranslationCache(file, 100)));
+            assertEquals("打开大门", translated(coordinator, "Open the gate", TextKind.CHAT));
+        }
+
+        // An edit made while nothing was written to disk goes to the file once there is one.
+        TranslationCache memory = new TranslationCache(100);
+        StoredTranslations inMemory = new StoredTranslations(memory, null, notebook);
+        inMemory.edit(notesOf(inMemory).get(0), "开门");
+        Path another = file.resolveSibling("another.properties");
+        PersistentTranslationCache next = new PersistentTranslationCache(another, 100);
+        notebook.attach(next);
+        next.flush();
+        assertEquals(1, editsIn(new PersistentTranslationCache(another, 100)));
+    }
+
+    private static void refusesUnusableEdits() throws Exception {
+        TranslationCache store = new TranslationCache(100);
+        TranslationNotebook notebook = new TranslationNotebook();
+        StoredTranslations stored = new StoredTranslations(store, null, notebook);
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(
+                new WordsProvider("first"), store, 1, notebook)) {
+            translated(coordinator, "Open the gate", TextKind.CHAT);
+            translated(coordinator, "Wait 30 seconds now", TextKind.CHAT);
+            TranslationNotebook.Note wait = notesOf(stored).get(0);
+            TranslationNotebook.Note gate = notesOf(stored).get(1);
+            assertEquals(StoredTranslations.Flaw.EMPTY, StoredTranslations.flaw(gate, " "));
+            assertEquals(StoredTranslations.Flaw.LINES, StoredTranslations.flaw(gate, "开\n门"));
+            // Only a sentence with values has something behind a number in braces.
+            assertEquals(StoredTranslations.Flaw.NONE, StoredTranslations.flaw(gate, "开门 {0}"));
+            assertEquals(StoredTranslations.Flaw.VALUES, StoredTranslations.flaw(wait, "等一下"));
+            assertEquals(StoredTranslations.Flaw.VALUES, StoredTranslations.flaw(wait, "{0} {0}"));
+            assertEquals(StoredTranslations.Flaw.NONE, StoredTranslations.flaw(wait, "{0} 秒"));
+            assertThrows(IllegalArgumentException.class, () -> stored.edit(wait, "等一下"));
+            // A text the player wants to stay as it is counts as an edit, not as a failure.
+            stored.edit(gate, "Open the gate");
+            assertFalse(coordinator.translate("Open the gate", "auto", "zh-CN", TextKind.CHAT)
+                    .get(2, TimeUnit.SECONDS).isTranslated());
+            assertTrue(notesOf(stored).get(0).edited);
+        }
+    }
+
+    private static String translated(TranslationCoordinator coordinator, String text, TextKind kind)
+            throws Exception {
+        return coordinator.translate(text, "auto", "zh-CN", kind).get(2, TimeUnit.SECONDS).getTranslatedText();
+    }
+
+    /** The notes once the file has been read, which the first look at them starts. */
+    private static List<TranslationNotebook.Note> notesOf(StoredTranslations stored) throws Exception {
+        long deadline = System.currentTimeMillis() + 5000L;
+        while (!stored.isReady() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(5L);
+        }
+        assertTrue(stored.isReady());
+        return stored.notes();
+    }
+
+    private static int editsIn(TranslationStore store) {
+        int edits = 0;
+        for (String name : store.records().keySet()) {
+            edits += name.startsWith("\u0001edit-") ? 1 : 0;
+        }
+        return edits;
+    }
+
+    private static final class WordsProvider implements TranslationProvider {
+        private final AtomicInteger calls = new AtomicInteger();
+        private final String id;
+
+        private WordsProvider(String id) {
+            this.id = id;
+        }
+
+        @Override
+        public String id() {
+            return id;
+        }
+
+        @Override
+        public String translate(TranslationRequest request) {
+            calls.incrementAndGet();
+            String text = request.getText();
+            return text.contains("gate") ? "打开大门" : "等待 " + text.replaceAll("\\D", "") + " 秒";
         }
     }
 

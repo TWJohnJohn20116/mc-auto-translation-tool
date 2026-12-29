@@ -58,6 +58,9 @@
   `HudIndicatorVisibility.WHILE_HOLDING` 需要平台註冊按鍵，還沒有按鍵的平台不得提供這個選項。半透明底色用
   `UiCanvas.softFill`，不要用會重疊的 `roundFill`。在 `UiCanvas.view` 內縮小繪製時，圖形會細於一個介面像素，
   疊在其他圖形上之前要先呼叫 `UiCanvas.layer()`，否則 26.x 會把它排到底層。
+  快取分頁（`CachePage`）的資料來自 `StoredTranslations`：`TranslationNotebook` 只在記憶體記住原文，任何原文都不得寫進
+  快取檔案。玩家改過的譯文存成 `TranslationStore.records()`，以目標語言加原文的摘要為名，查詢時先於快取，也不受
+  筆數上限淘汰；新增會查快取的路徑時，要一併查 `TranslationNotebook.edited`。
   26.4 的設定頁不再提供 `HudIndicatorContent` 的語言與提供者、`HudIndicatorVisibility.WHEN_DISABLED`，但設定檔與
   其他版本仍會用到：依最接近的選項顯示，玩家沒有改動時不得改寫原值。
   引擎分頁由 `EnginePage` 負責，各服務的欄位只宣告在 `ServiceField`：新增服務或設定鍵時改這張表，不要在畫面

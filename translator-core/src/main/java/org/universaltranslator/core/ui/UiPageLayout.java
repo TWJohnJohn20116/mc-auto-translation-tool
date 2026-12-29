@@ -21,4 +21,8 @@ interface UiPageLayout {
     }
 
     void draw(UiPanel.Stage stage, UiRect area);
+
+    /** Moves a list of its own by some lines, for a layout that has one. */
+    default void scroll(int lines) {
+    }
 }

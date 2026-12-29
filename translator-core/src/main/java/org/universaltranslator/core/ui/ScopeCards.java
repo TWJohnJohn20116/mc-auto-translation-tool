@@ -34,7 +34,7 @@ final class ScopeCards {
 
         final String id;
         private final String group;
-        private final Set<TextKind> kinds;
+        final Set<TextKind> kinds;
 
         Area(String group) {
             this.id = name().toLowerCase(Locale.ROOT).replace('_', '-');

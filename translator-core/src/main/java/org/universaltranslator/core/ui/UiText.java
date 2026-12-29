@@ -58,6 +58,20 @@ public final class UiText {
         return lines;
     }
 
+    /** Like {@link #wrap}, for a text with lines of its own. */
+    static List<String> wrapLines(UiMetrics metrics, String value, int maxWidth, int maxLines) {
+        List<String> lines = new ArrayList<String>(maxLines);
+        for (String line : value.split("\n")) {
+            if (lines.size() == maxLines) {
+                int last = maxLines - 1;
+                lines.set(last, ellipsize(metrics, lines.get(last) + ' ' + ELLIPSIS, maxWidth));
+                break;
+            }
+            lines.addAll(wrap(metrics, line, maxWidth, maxLines - lines.size()));
+        }
+        return lines;
+    }
+
     /**
      * Turns a {@code "Name: %s"} option string into the bare name for a row label.
      *

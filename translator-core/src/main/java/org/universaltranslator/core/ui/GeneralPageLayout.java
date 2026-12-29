@@ -74,7 +74,7 @@ final class GeneralPageLayout implements UiPageLayout {
         }
         drawColors(stage, stage.row("color"), new UiRect(area.left, y, area.right, y + height));
         y += height;
-        String[] others = {"cache", "animation", "diagnostics"};
+        String[] others = {"animation", "diagnostics"};
         for (int index = 0; index < others.length; index++) {
             stage.plainRow(stage.row(others[index]), new UiRect(
                     area.left + index * area.width() / others.length, y,
