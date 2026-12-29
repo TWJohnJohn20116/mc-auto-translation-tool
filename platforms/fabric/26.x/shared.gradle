@@ -15,68 +15,17 @@ requiredProperties.each { propertyName ->
 // check would find an empty member list and pass without comparing anything for all five releases.
 ext.legacyLoaderVersion = project.ext.fabricLoaderVersion.toString()
 
-// Each version lists its source layers in override order: later layers win.
-// The screens live in common; the layers only hold the few classes through which those screens reach
-// the game: GameScreen, DrawnButton, ClippedTextBox and GameTextures up to 26.3 and from 26.4,
-// FolderOpener up to 26.2 and from 26.3, FabricScreenOpener up to 26.1.2 and from 26.2.
-def sourceLayers = [
-        "26.1"  : ["api/26.1-26.3", "api/26.1-26.2", "api/26.1-26.1.2"],
-        "26.1.1": ["api/26.1-26.3", "api/26.1-26.2", "api/26.1-26.1.2"],
-        "26.1.2": ["api/26.1-26.3", "api/26.1-26.2", "api/26.1-26.1.2"],
-        "26.2"  : ["api/26.1-26.3", "api/26.1-26.2", "api/26.2-26.3", "api/26.2"],
-        "26.3"  : ["api/26.1-26.3", "api/26.2-26.3", "api/26.3-26.4", "api/26.3"],
-        "26.4"  : ["api/26.2-26.3", "api/26.3-26.4", "api/26.4"],
-        // 26.4.1 is a hotfix of 26.4 and reuses its adapted api/26.4 layer unchanged.
-        "26.4.1": ["api/26.2-26.3", "api/26.3-26.4", "api/26.4"]
-]
-
 // Groovy's String.minus removes the first occurrence of the substring, not a prefix, so deriving the
 // version from the project name this way only happens to work while each name contains
-// "platform-fabric-" exactly once. Strip the prefix explicitly and report both the project path and
-// the derived value when the lookup fails.
-def gameVersion = project.name.startsWith("platform-fabric-")
+// "platform-fabric-" exactly once. Strip the prefix explicitly.
+ext.gameVersion = project.name.startsWith("platform-fabric-")
         ? project.name.substring("platform-fabric-".length())
         : project.name
-def layers = sourceLayers[gameVersion]
-if (layers == null) {
-    throw new GradleException(
-            "No Fabric 26.x source layer is registered for ${gameVersion} (project ${project.path})")
-}
-// Layer names that are mount flags only; 26.x has none today, but the list keeps a typo from being
-// mistaken for one. Gradle ignores a missing srcDir in silence, so an unchecked name would let a
-// project build with an entire API layer missing.
-def sharedFlagLayers = [] as Set
+// Everything but the entry point is shared with Forge and NeoForge.
+apply from: rootProject.file("platforms/shared/26.x/sources.gradle")
 
+// The Fabric entry point and the Fabric metadata.
 def sharedRoot = rootProject.file("platforms/fabric/26.x/shared")
-
-// api/26.1-26.1.2 and api/26.2-26.3 each keep a copy of these two classes, and the copies differ only
-// in the javadoc that names their generation. The layers are mutually exclusive srcDirs, so nothing at
-// compile time notices when a change lands in one copy only; compare the code here (comments dropped)
-// and fail the configuration instead, so 26.1.x and 26.2/26.3 cannot drift apart in silence.
-def mirroredClasses = ["FabricTranslationRuntime.java", "FabricLocalTextGuard.java"]
-def codeOnly = { File source ->
-    source.getText("UTF-8").readLines().findAll { line ->
-        def trimmed = line.trim()
-        !(trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*"))
-    }
-}
-mirroredClasses.each { fileName ->
-    def firstCopy = new File(sharedRoot,
-            "api/26.1-26.1.2/src/client/java/org/universaltranslator/fabric/${fileName}")
-    def secondCopy = new File(sharedRoot,
-            "api/26.2-26.3/src/client/java/org/universaltranslator/fabric/${fileName}")
-    if (!firstCopy.isFile() || !secondCopy.isFile()) {
-        throw new GradleException(
-                "The 26.x mirror pair ${fileName} is incomplete: expected both " +
-                        "${relativePath(firstCopy)} and ${relativePath(secondCopy)}")
-    }
-    if (codeOnly(firstCopy) != codeOnly(secondCopy)) {
-        throw new GradleException(
-                "${relativePath(firstCopy)} and ${relativePath(secondCopy)} no longer hold the same " +
-                        "code apart from their javadoc; the two API layers compile separately, so a " +
-                        "change applied to one copy silently divides 26.1.x from 26.2 and 26.3")
-    }
-}
 
 version = project.mod_version
 group = project.maven_group
@@ -115,23 +64,11 @@ sourceSets {
     }
 }
 
-// The client source directories below are hard-coded instead of coming from sourceLayers, so none of
-// them is covered by the layer check inside sourceSets. Gradle ignores a missing srcDir in silence, so
-// renaming or moving one of these directories let all five 26.x targets build without their
-// settings screen while every task stayed green — the same failure the 1.21 tree records next to its
-// own copy of this list.
-def requiredSharedDirs = [
-        new File(sharedRoot, "common/src/client/java"),
-        new File(sharedRoot, "common/src/client/resources"),
-        rootProject.file("platforms/fabric/shared/settings/modern/src/main/java"),
-        rootProject.file("platforms/fabric/shared/common/src/client/java"),
-        rootProject.file("platforms/fabric/shared/base/src/main/java")
-]
-def missingSharedDirs = requiredSharedDirs.findAll { !it.isDirectory() }
-if (!missingSharedDirs.isEmpty()) {
-    throw new GradleException(
-            "Missing shared Fabric source directories for ${gameVersion}: " +
-                    missingSharedDirs.collect { relativePath(it) }.join(", "))
+// Gradle ignores a missing srcDir in silence, and the entry point is the one directory
+// platforms/shared/26.x/sources.gradle does not check.
+def entryPoint = new File(sharedRoot, "common/src/client/java")
+if (!entryPoint.isDirectory()) {
+    throw new GradleException("Missing the Fabric 26.x entry point: ${relativePath(entryPoint)}")
 }
 
 loom {
@@ -145,54 +82,11 @@ loom {
     }
 }
 
-def filteredClientSources = []
 sourceSets {
     client {
-        if (gameVersion in ["26.4", "26.4.1"]) {
-            // api/26.4 carries adapted copies of the sign-edit mixin and RenderedTextBridge
-            // (26.4 rebuilt the sign screen from EditBox lines and dropped
-            // FormattedText.getString()); leave the common originals out.
-            filteredClientSources.add(fileTree(dir: new File(sharedRoot, "common/src/client/java"),
-                    excludes: ["**/mixin/SignEditScreenMixin.java",
-                               "**/mixin/TextFieldWidgetMixin.java",
-                               "**/RenderedTextBridge.java"]))
-        } else {
-            java.srcDir new File(sharedRoot, "common/src/client/java")
-        }
-        // Logos of the translation services.
-        resources.srcDir new File(sharedRoot, "common/src/client/resources")
-        java.srcDir rootProject.file("platforms/fabric/shared/settings/modern/src/main/java")
-        // Byte-identical in every Fabric tree from 1.14 up; see platforms/fabric/shared/common.
-        java.srcDir rootProject.file("platforms/fabric/shared/common/src/client/java")
-        // FabricTranslationRuntimeBase is the single copy of the runtime body every Fabric tree
-        // shares; each tree keeps only its generation-specific FabricTranslationRuntime.
-        java.srcDir rootProject.file("platforms/fabric/shared/base/src/main/java")
-        layers.each { layer ->
-            def layerDir = new File(sharedRoot, "${layer}/src/client/java")
-            if (layerDir.directory) {
-                if (gameVersion in ["26.4", "26.4.1"] && layer == "api/26.2-26.3") {
-                    // api/26.4 carries the HUD context and player-list mixins without
-                    // DeltaTracker parameters, so both replace their older-layer namesakes.
-                    filteredClientSources.add(fileTree(dir: layerDir,
-                            excludes: ["**/mixin/InGameHudContextMixin.java",
-                                       "**/mixin/PlayerListHudContextMixin.java"]))
-                } else {
-                    java.srcDir layerDir
-                }
-            } else if (!sharedFlagLayers.contains(layer)) {
-                throw new GradleException(
-                        "Source layer '${layer}' of ${gameVersion} has no directory under ${sharedRoot}" +
-                                " and is not one of the shared flag layers ${sharedFlagLayers}")
-            }
-        }
-    }
-}
-
-// SourceDirectorySet.srcDir only accepts directories. Add the filtered trees directly to the
-// client compile task so same-named files under api/26.4 remain the only versions compiled.
-if (!filteredClientSources.isEmpty()) {
-    tasks.named("compileClientJava", JavaCompile).configure { task ->
-        filteredClientSources.each { task.source(it) }
+        java.srcDir entryPoint
+        project.ext.gameSourceDirs.each { java.srcDir it }
+        project.ext.gameResourceDirs.each { resources.srcDir it }
     }
 }
 

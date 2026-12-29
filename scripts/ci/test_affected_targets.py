@@ -64,6 +64,7 @@ class AffectedTargetsTest(unittest.TestCase):
             ".github/actions/gradle-build/action.yml",
             "scripts/ci/build-targets.json",
             "platforms/new-loader/1.0/src/Main.java",
+            "platforms/shared/lang/json/assets/universal_translator/lang/en_us.json",
             "unknown-root-file.txt",
         ):
             with self.subTest(path=path):
@@ -73,8 +74,29 @@ class AffectedTargetsTest(unittest.TestCase):
         expected = {
             "forge-26.1.1", "forge-26.2", "forge-26.3", "forge-26.4", "forge-26.4.1",
         }
-        self.assertEqual(expected, self.selected("platforms/forge/26.x/shared/api/26.4/src/main/java/X.java"))
+        self.assertEqual(expected, self.selected("platforms/forge/26.x/shared/common/src/main/java/X.java"))
         self.assertEqual(expected, self.selected("platforms/forge/26.x/shared.gradle"))
+
+    def test_sources_shared_by_the_26_loaders_build_all_of_them(self):
+        loaders_26 = {
+            "fabric-26.x",
+            "forge-26.1.1", "forge-26.2", "forge-26.3", "forge-26.4", "forge-26.4.1",
+        }
+        for path in (
+            "platforms/shared/26.x/common/src/main/java/X.java",
+            "platforms/shared/26.x/api/26.4/src/main/java/X.java",
+            "platforms/shared/26.x/sources.gradle",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(loaders_26, self.selected(path))
+        fabric = {name for name in self.all_names if name.startswith("fabric-")}
+        for path in (
+            "platforms/fabric/shared/base/src/main/java/X.java",
+            "platforms/fabric/shared/common/src/client/java/X.java",
+            "platforms/fabric/shared/settings/modern/src/main/java/X.java",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(fabric | loaders_26, self.selected(path))
 
     def test_forge_1_21_tree_builds_forge_and_neoforge_1_21_targets(self):
         expected = {
@@ -139,7 +161,7 @@ class AffectedTargetsTest(unittest.TestCase):
             "platforms/fabric/1.21/shared/input/pre-1.21.9/src/client/java/X.java": {
                 "fabric-1.21.x", "fabric-1.20.x", "fabric-1.20.1",
             },
-            "platforms/fabric/26.x/shared/api/26.4/src/main/java/X.java": {"fabric-26.x"},
+            "platforms/fabric/26.x/shared/common/src/client/java/X.java": {"fabric-26.x"},
             "platforms/fabric/1.13/shared/common/src/main/java/X.java": set(),
             "platforms/fabric/1.14-1.15/shared/common/src/main/java/X.java": set(),
             "platforms/fabric/1.0-1.8/shared/common/src/main/java/X.java": set(),
@@ -150,7 +172,7 @@ class AffectedTargetsTest(unittest.TestCase):
                 self.assertEqual(expected, self.selected(path))
         fabric = {name for name in self.all_names if name.startswith("fabric-")}
         for path in (
-            "platforms/fabric/shared/base/src/main/java/X.java",
+            "platforms/fabric/shared/hud-indicator/src/client/java/X.java",
             "platforms/fabric/legacy/shared/common/src/main/java/X.java",
             "platforms/fabric/modmenu/modmenu.gradle",
             "platforms/fabric/bundles/shared-test/src/test/java/X.java",

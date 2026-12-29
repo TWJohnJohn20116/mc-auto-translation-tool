@@ -11,6 +11,8 @@
 //   metadata/<layer>/     universal-translator.neoforge.mixins.json
 // Everything else (common API, version families, lang assets, pack.mcmeta) is read
 // from the matching platforms/forge tree, so there is exactly one copy in the repo.
+// 26.x takes only pack.mcmeta from there: its code is shared with Fabric and Forge
+// through platforms/shared/26.x/sources.gradle.
 //
 // Required coordinates:
 //   neoforgeMinecraftVersion  "1.21.7"      -> archivesName suffix
@@ -61,10 +63,7 @@ def entryLayerSharedDirs = [
         "1.21-1.21.1"   : ["entrypoints/common"],
         "1.21.2-1.21.8" : [],
         "1.21.9-1.21.11": [],
-        "26.1-26.1.2"   : [],
-        "26.2"          : [],
-        "26.3"          : [],
-        "26.4"          : []
+        "26.x"          : []
 ]
 if (!entryLayerSharedDirs.containsKey(project.ext.neoforgeEntryLayer)) {
     throw new GradleException(
@@ -109,12 +108,14 @@ def forgeExtraRoots = project.ext.has("neoforgeForgeExtraRoots")
 // The Forge settings screens cover 1.18.2 through 1.21.11 and live outside both trees, so every
 // NeoForge module on the 1.20/1.21 trees compiles them alongside its own Forge layers.
 //
-// The 26.x tree is the exception: it carries its own three screens under forge/26.x/shared/api, and
-// Minecraft 26.x moved setScreen off Minecraft (Minecraft#gui), so the 1.18.2-1.21.11 copy cannot
-// compile there. Pulling it in produced "cannot find symbol: setScreen" and a ConfigScreenBase that
-// does not convert to the 26.x UniversalTranslatorConfigScreen.
+// 26.x is the exception: it compiles the screens it shares with Fabric and Forge 26.x.
+def sharesGameSources = project.ext.neoforgeEntryLayer == "26.x"
+if (sharesGameSources) {
+    project.ext.gameVersion = project.ext.neoforgeMinecraftVersion
+    apply from: rootProject.file("platforms/shared/26.x/sources.gradle")
+}
 def forgeScreenRoots = []
-if (project.ext.neoforgeForgeSharedRoot != "platforms/forge/26.x/shared") {
+if (!sharesGameSources) {
     forgeScreenRoots = [
             rootProject.file("platforms/forge/shared/screens/1.18.2-1.21.11"),
             rootProject.file("platforms/forge/shared/widgets/1.20.1-1.21.11"),
@@ -253,31 +254,27 @@ base {
     archivesName = "mc-auto-translation-tool-neoforge-${project.ext.neoforgeMinecraftVersion}"
 }
 
-def filteredForgeCommonSources = []
 sourceSets {
     main {
         java.srcDir project(":translator-core").file("src/main/java")
-        // ForgeConfig and the other files every Forge tree shares live in the global Forge layer;
-        // NeoForge compiles the Forge sources, so it needs that directory too.
-        java.srcDir rootProject.file("platforms/forge/shared/common/src/main/java")
-        // RenderedTextBridge now lives in one shared Forge layer instead of each tree's common
-        // layer. The NeoForge targets reuse the Forge layers, so they have to add it explicitly.
-        if (!(project.ext.neoforgeMinecraftVersion in ["26.4", "26.4.1"])) {
+        if (sharesGameSources) {
+            project.ext.gameSourceDirs.each { java.srcDir it }
+            // The Fabric half of the shared bootstrap; it needs Fabric Loader.
+            java.exclude "**/FabricClientBootstrapBase.java"
+            project.ext.gameResourceDirs.each { resources.srcDir it }
+        } else {
+            // ForgeConfig and the other files every older Forge tree shares live in the global Forge
+            // layer; NeoForge compiles the Forge sources, so it needs that directory too.
+            java.srcDir rootProject.file("platforms/forge/shared/common/src/main/java")
+            // RenderedTextBridge and ForgeLocalTextGuard live in shared Forge layers instead of each
+            // tree's common layer, so they have to be added explicitly.
             java.srcDir new File(rootProject.file("platforms/forge/shared"),
                     "rendered-1.19.2-plus/src/main/java")
-        }
-        // ForgeLocalTextGuard moved to a shared Forge layer too; NeoForge reuses the Forge layers,
-        // so it needs it explicitly. The 26.x API families keep their own copies instead (26.2-26.4
-        // reach the chat field through client.gui.screen(), 26.1-26.1.2 through client.screen), and
-        // the Forge api layers listed in neoforgeForgeLayers already supply them; 26.2 and 26.3 mount
-        // api/26.2-26.3 before their own override layer.
-        if (!(project.ext.neoforgeEntryLayer in ["26.1-26.1.2", "26.2", "26.3", "26.4"])) {
             java.srcDir new File(rootProject.file("platforms/forge/shared"),
                     "local-guard-1.18.2-plus/src/main/java")
         }
-        // ForgeTranslationRuntime is shared between Forge 1.21.9+ and 26.x; NeoForge reuses the
-        // same layers, so the entrypoints that map onto them need it as well.
-        if (project.ext.neoforgeEntryLayer in ["1.21.9-1.21.11", "26.1-26.1.2", "26.2", "26.3", "26.4"]) {
+        // The runtime Forge 1.21.9-1.21.11 compiles; older entrypoints map onto other copies.
+        if (project.ext.neoforgeEntryLayer == "1.21.9-1.21.11") {
             java.srcDir new File(rootProject.file("platforms/forge/shared"),
                     "runtime-1.21.9-plus/src/main/java")
         }
@@ -286,21 +283,7 @@ sourceSets {
         // layers; the other layers differ in how they read the client state, so they keep their own.
         // The mapping lives in entryLayerSharedDirs above so a new layer cannot silently omit it.
         entryLayerShared.each { shared -> java.srcDir new File(shared, "src/main/java") }
-        forgeLayers.each { layer ->
-            if (project.ext.neoforgeMinecraftVersion in ["26.4", "26.4.1"] && layer.name == "common") {
-                // Same 26.4 API changes as the Forge tree: api/26.4 carries adapted copies of
-                // the screen base and sign-edit mixin, so leave the common originals out.
-                filteredForgeCommonSources.add(fileTree(dir: new File(layer, "src/main/java"),
-                        excludes: ["**/UniversalTranslatorConfigScreenBase.java",
-                                   "**/mixin/SignEditScreenMixin.java",
-                                   "**/mixin/TextFieldWidgetMixin.java",
-                                   // Raw task sources bypass the sourceSet-wide excludes below.
-                                   "**/UniversalTranslatorForgeMod.java",
-                                   "**/UniversalTranslatorForgeClient.java"]))
-            } else {
-                java.srcDir new File(layer, "src/main/java")
-            }
-        }
+        forgeLayers.each { layer -> java.srcDir new File(layer, "src/main/java") }
         forgeExtraRoots.each { extra -> java.srcDir new File(extra, "src/main/java") }
         forgeScreenRoots.each { root -> java.srcDir new File(root, "src/main/java") }
         forgeSharedLayers.each { layer ->
@@ -316,14 +299,6 @@ sourceSets {
         // The Forge loader entrypoints are replaced by the NeoForge variants above.
         java.exclude "**/UniversalTranslatorForgeMod.java"
         java.exclude "**/UniversalTranslatorForgeClient.java"
-    }
-}
-
-// SourceDirectorySet.srcDir only accepts directories. Add the filtered Forge common tree
-// directly to compileJava so the adapted api/26.4 copies are compiled alongside the rest.
-if (!filteredForgeCommonSources.isEmpty()) {
-    tasks.named("compileJava", JavaCompile).configure { task ->
-        filteredForgeCommonSources.each { task.source(it) }
     }
 }
 
@@ -411,7 +386,7 @@ tasks.withType(JavaCompile).configureEach {
 // it lists exists. It found this family after the fact — the committed 1.20.1/1.20.4/1.20.6 NeoForge JARs
 // carried InGameHudStatusIndicatorMixin unlisted — so the metadata layers are checked here from now on.
 apply from: rootProject.file("gradle/fabric-mixin-config-verify.gradle")
-// The 26.x modules compile the Forge 26.x mixins against their own Minecraft classes; a target that is gone
+// The 26.x modules compile the shared 26.x mixins against their own Minecraft classes; a target that is gone
 // there would only show up as a crash in the game.
 if (project.ext.neoforgeMetadataLayer == "26.x") {
     project.ext.mixinTargetClasspath = files({ sourceSets.main.compileClasspath })

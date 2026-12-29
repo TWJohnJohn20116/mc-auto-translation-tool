@@ -5,7 +5,6 @@ plugins {
 
 // Coordinate-only module. Sources, resources and compile settings all come from
 // platforms/neoforge/shared.gradle; only the values below differ per version.
-// 26.4.1 is a hotfix of 26.4, so it reuses the 26.4 entrypoint and Forge api layers.
 ext.neoforgeMinecraftVersion = "26.4.1"
 ext.neoforgeVersion = project.neoforge_26_4_1_version
 // Loader metadata coordinates for platforms/neoforge/shared/metadata/common (FML versionRange checks).
@@ -13,10 +12,10 @@ ext.neoforgeLoaderVersion = "[10,)"
 ext.neoforgeDependencyRange = "[26.4.1.5-beta,26.5.0.0)"
 ext.neoforgeMinecraftRange = "[26.4.1,26.5)"
 ext.neoforgeJavaRelease = 25
-ext.neoforgeEntryLayer = "26.4"
+ext.neoforgeEntryLayer = "26.x"
 ext.neoforgeMetadataLayer = "26.x"
 ext.neoforgeForgeSharedRoot = "platforms/forge/26.x/shared"
-ext.neoforgeForgeLayers = ["common", "api/26.4"]
+ext.neoforgeForgeLayers = ["common"]
 // Resource pack format from the client's version.json (26.4.1 = 104.0, same as 26.4).
 ext.neoforgeResourcePackFormat = 104
 

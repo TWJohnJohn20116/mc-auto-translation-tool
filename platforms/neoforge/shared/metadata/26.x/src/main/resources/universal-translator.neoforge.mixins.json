@@ -1,15 +1,20 @@
 {
   "required": true,
-  "package": "org.universaltranslator.forge.mixin",
+  "package": "org.universaltranslator.fabric.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "TitleScreenMixin",
+    "SettingsEntryMixin",
     "DrawContextMixin",
     "ScreenMixin",
     "SignEditScreenMixin",
     "TextFieldWidgetMixin",
+    "CommandSuggestionsMixin",
+    "SplashRendererMixin",
+    "ClientLanguageMixin",
     "TextRendererMixin",
     "InGameHudContextMixin",
+    "GuiMessageMixin",
+    "ChatComponentMixin",
     "PlayerListHudContextMixin",
     "BossBarHudContextMixin",
     "InGameHudStatusIndicatorMixin"

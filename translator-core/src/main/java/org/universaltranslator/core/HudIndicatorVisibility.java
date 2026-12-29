@@ -27,7 +27,7 @@ public enum HudIndicatorVisibility {
     WHEN_DISABLED("when-disabled"),
     /**
      * Only drawn while the player holds a key down. Offered where that key exists, which so far is
-     * Fabric 26.4; {@link SettingsDraft#nextHudIndicatorVisibility()} passes over it for the others,
+     * 26.x; {@link SettingsDraft#nextHudIndicatorVisibility()} passes over it for the others,
      * and their HUD treats it like {@link #ALWAYS}.
      */
     WHILE_HOLDING("while-holding");
