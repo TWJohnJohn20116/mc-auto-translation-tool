@@ -473,7 +473,8 @@ tasks.register("validateDualLayerApiParity") {
                 ],
                 // 26.2 moved the HUD to another class and renamed its methods.
                 "mixin/PlayerListHudContextMixin.java": [
-                        "1.21-26.1.2 -> 26.2-26.4": handlers("enterPlayerList", "leavePlayerList")
+                        "1.21-26.1.2 -> 26.2-26.3": handlers("enterPlayerList", "leavePlayerList"),
+                        "26.2-26.3 -> 26.4": handlers("enterPlayerList", "leavePlayerList")
                 ],
                 // 1.21.11 lays the language screen out with a header.
                 "mixin/SettingsEntryMixin.java": [

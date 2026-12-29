@@ -34,7 +34,7 @@ reads the names against its list of versions, and an unreadable name fails the b
 | 26.1 | `ChatLinesMixin`, `DrawContextMixin`, `DrawnButton`, `GameGui`, `GameInput`, `GamePainter`, `GameScreen`, `TextBox`, `InGameHudStatusIndicatorMixin` |
 | 26.2 | `GameGui`, the HUD mixins |
 | 26.3 | `FolderOpener` |
-| 26.4 | `GameScreen`, `DrawnButton`, `TextBox`, `GameTextures`, `PlainText`, `InGameHudStatusIndicatorMixin`, `SignEditScreenMixin` |
+| 26.4 | `GameScreen`, `DrawnButton`, `TextBox`, `GameTextures`, `PlainText`, `InGameHudStatusIndicatorMixin`, `PlayerListHudContextMixin`, `SignEditScreenMixin` |
 
 Up to 1.21.5 the game sorts what a screen draws by depth, so `GamePainter` there raises the depth with every
 layer and `BoxInk` keeps the order of boxes and text.
