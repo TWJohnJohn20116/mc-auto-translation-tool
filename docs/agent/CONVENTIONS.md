@@ -42,10 +42,10 @@
 - **自繪設定介面的共用核心是 `translator-core` 的 `core.ui`**：`UiPanel` 負責版面、點擊、捲動、下拉選單與
   鍵盤焦點，`SettingsPages` 定義每個分頁有哪些列並對應到 `SettingsDraft`，配色只寫在 `UiTheme`／`UiAccent`
   （狀態文字傳 `UiTone`，不要傳色碼）。平台只提供
-  `UiCanvas`（填矩形、畫文字、畫服務標誌）、`UiMetrics`（量字寬）、文字框與執行環境動作；目前只有 Fabric 26.x
-  （`SelfDrawnScreen`）接上，其餘平台仍用按鈕畫面。新增或調整設定項時，兩邊都要改，直到按鈕畫面移除為止。
-  Fabric 26.x 的畫面、HUD 膠囊與入口都在 `shared/common`，各世代只留 `GameScreen`、`DrawnButton`、`ClippedTextBox`、
-  `GameTextures`、`FolderOpener` 與 `FabricScreenOpener` 這幾個薄接口；畫面本體不得直接呼叫只存在於某一版的方法。
+  `UiCanvas`（填矩形、畫文字、畫服務標誌）、`UiMetrics`（量字寬）、文字框與執行環境動作；目前只有 26.x
+  （`SelfDrawnScreen`，三個載入器共用）接上，其餘版本仍用按鈕畫面。新增或調整設定項時，兩邊都要改，直到按鈕畫面移除為止。
+  26.x 的畫面、HUD 膠囊與入口都在 `platforms/shared/26.x/common`，各世代只留 `GameScreen`、`DrawnButton`、`ClippedTextBox`、
+  `GameTextures`、`FolderOpener` 與 `GameGui` 這幾個薄接口；畫面本體不得直接呼叫只存在於某一版或某個載入器的方法。
   滑鼠左鍵要跟 `InputConstants.MOUSE_BUTTON_LEFT` 比對：26.3 起它是 `1`，寫死 `0` 會讓所有點擊失效，而
   自測只測共用層，抓不到這種錯。
   分頁可用 `UiPageLayout` 自訂排版（`GeneralPageLayout`、`ScopesPageLayout`、`HudPageLayout`），但設定仍要是 `UiRow`，鍵盤、朗讀與
@@ -55,7 +55,7 @@
   範圍分頁的八張圖卡只是 `translate-chat`／`translate-other`／`translate-vanilla` 與 `disabled-kinds` 的另一種
   呈現，對應規則集中在 `ScopeCards`：不要新增設定鍵，個別內容面只有在玩家點該圖卡時才能移除。
   `GeneralPageLayout` 的預覽排法要跟 `RenderTranslationSession.formatOutput` 一致。
-  HUD 狀態膠囊（目前只有 Fabric 26.x）分三層：`HudStatus` 決定說什麼與停留多久，`HudCapsule` 負責畫，
+  HUD 狀態膠囊（目前只有 26.x）分三層：`HudStatus` 決定說什麼與停留多久，`HudCapsule` 負責畫，
   遊戲與設定頁預覽（全畫面與原尺寸近看，都以玩家視窗的座標繪製）共用同一份，`HudCapsulePainter` 只接 Minecraft。其他版本仍是方塊。
   `HudIndicatorVisibility.WHILE_HOLDING` 需要平台註冊按鍵，還沒有按鍵的平台不得提供這個選項。半透明底色用
   `UiCanvas.softFill`，不要用會重疊的 `roundFill`。在 `UiCanvas.view` 內縮小繪製時，圖形會細於一個介面像素，
@@ -70,13 +70,13 @@
   `Kind.SECRET`，已儲存的內容不得傳給畫面。
   玩家自己新增的服務由 `CustomService` 定義鍵名（`custom-service-<編號>-*`），所有值清空就等於刪除；它們不在
   `TranslationProviderCatalog` 的清單裡，判斷時用 `CustomService.isId`。服務標誌必須是該公司的真實圖檔
-  （64×64 PNG，檔名是服務 id 或介面名稱），放在 Fabric 26.x `shared/common` 的 `textures/gui/services/`，來源寫進 `notice.txt`；
+  （64×64 PNG，檔名是服務 id 或介面名稱），放在 `platforms/shared/26.x/common` 的 `textures/gui/services/`，來源寫進 `notice.txt`；
   不要自己畫替代圖。離線模型的狀態、下載與刪除只走 `OfflineModelFiles`，模型路徑一律用
   `OfflineModel.file(...)`，不要自行拼接。
 - **檔案鎖不要蓋到檔案內容**：Windows 的鎖是強制的，連同一個程式用另一個 channel 寫入也會被擋；CI 只跑 Linux，
   看不出來。`VerifiedDownloader` 因此只鎖 `CLAIM_POSITION` 那一個位元組，由 `CoreSelfTest` 檢查。
-- **遊戲畫面需要保留原文時覆寫 `keepsOriginalText`**：Fabric 26.x 的語言畫面用它排除翻譯，不要另外加 mixin。
-- **Fabric 新增模組自己的畫面時要實作 `TranslatorSubScreen`**：共用層的 `isTranslatorScreen` 靠它排除翻譯，
+- **遊戲畫面需要保留原文時覆寫 `keepsOriginalText`**：26.x 的語言畫面用它排除翻譯，不要另外加 mixin。
+- **Fabric 與 26.x 新增模組自己的畫面時要實作 `TranslatorSubScreen`**：共用層的 `isTranslatorScreen` 靠它排除翻譯，
   漏掉的畫面會把自己的標籤與玩家輸入的內容送去翻譯；設定與診斷畫面由共用層直接指名，不必實作。
 - **`TargetLanguage.displayName()` 保持各語言的自稱**（简体中文／繁體中文／日本語）：`TranslationPrompt`
   用它組提示詞，`CoreSelfTest` 也把它當契約測，不要改成語言鍵。
@@ -95,20 +95,23 @@
   與 `@Shadow` 成員是否宣告在目標類別本身；標了 `require = 0` 的只警告。新增遊戲版本時先看這項結果，
   不要用 `require = 0` 蓋掉失敗。Fabric 的 CI 只建合併檔，成員版本自己的 `build` 檢查不會執行，
   所以由 `platforms/fabric/26.x/bundle/build.gradle` 明確依賴。
-- **Forge 26.x 相鄰版本共用 API 層**：`platforms/forge/26.x/shared/api/<版本範圍>` 只放一份多個版本
-  完全相同的 API 檔案，各版本在 `api/<版本>` 只保留真正不同的 override。`platforms/forge/26.x/shared.gradle`
-  的 `sourceLayers` 是依序掛載的層清單：26.2 與 26.3 都先掛 `api/26.2-26.3`，再各掛自己的
-  `api/26.2`／`api/26.3`（目前各只有 `UniversalTranslatorForgeClient.java`，按鍵常數不同）。新增版本
-  先逐檔比對相鄰層，相同檔案優先評估共用或擴大既有範圍，不要整份複製；版本層也不得再放共用層已有的
-  同名檔案。`validateDualLayerApiParity` 會比較每個版本實際掛載的來源並擋下重複，說明見
-  `platforms/forge/26.x/shared/README.md`。
-- **NeoForge 複用 Forge 的層**：`neoforgeForgeLayers`（各版本 `build.gradle`）決定 NeoForge 從哪幾個
+- **26.x 三個載入器共用同一份原始碼**：畫面、執行環境、HUD 與 mixin 都在 `platforms/shared/26.x`，
+  Fabric、Forge、NeoForge 各自只有入口類別與 metadata。哪個版本掛哪些 `api/<版本範圍>` 只寫在
+  `platforms/shared/26.x/sources.gradle` 的 `sourceLayers`，不要在載入器的 `shared.gradle` 另列一份。
+  共用來源不得引用任何載入器的類別；需要載入器做的事由入口呼叫 `GameClient`，不要在共用層判斷載入器。
+  套件名稱仍是 `org.universaltranslator.fabric`，因為舊版 Fabric 也用同名套件共用 `platforms/fabric/shared`。
+  同一版本掛載的層之間不得有同名檔案。新增版本時先試既有範圍，只有部分檔案不合時拆開範圍，不要整份複製。
+  `validateDualLayerApiParity` 會讀這張表，擋下重複、缺少與沒有版本使用的檔案，並逐一比對各世代副本的成員；
+  刻意不同的成員要連同原因登記在那裡。mixin 一律寫 `remap = false`：Forge 與 NeoForge 26.x 沒有 refmap。
+- **26.x 的注入點也要在載入器修補過的類別成立**：Forge 與 NeoForge 會改寫原版方法，例如 Forge 的
+  `extractRenderState` 會提早返回，掛在 `TAIL` 的注入在那裡永遠不會執行。需要「方法結束時」用 `RETURN`；
+  `verifyMixinTargets` 只確認方法存在，看不出這種差異。
+- **NeoForge 1.20–1.21 複用 Forge 的層**：`neoforgeForgeLayers`（各版本 `build.gradle`）決定 NeoForge 從哪幾個
   `platforms/forge/<樹>/shared` 層取 Java 原始碼。把某個類別從那些層搬到新的共用層時，**必須同時**
-  更新重用它的 NeoForge 模組：26.x 在版本 `build.gradle` 的 `neoforgeForgeLayers` 補上新層，並保持
-  共用層排在版本 override 之前（26.2／26.3 必須同時列出 `api/26.2-26.3` 與自己的 `api/<版本>`；
-  `validateNeoForgeModuleCoordinates` 會比對完整順序）。若新層不是由既有的 `neoforgeForgeLayers`
-  迴圈掛載，才在 `platforms/neoforge/shared.gradle` 加掛；`platforms/neoforge/1.20.1/build.gradle`
-  這種手寫 `srcDirs` 也要補一行。2026-10-22 就是漏了這一步，讓 4 個 neoforge job 全紅（#141）。
+  更新重用它的 NeoForge 模組，並保持共用層排在版本 override 之前；`validateNeoForgeModuleCoordinates` 會比對
+  完整順序。若新層不是由既有的 `neoforgeForgeLayers` 迴圈掛載，才在 `platforms/neoforge/shared.gradle` 加掛；
+  `platforms/neoforge/1.20.1/build.gradle` 這種手寫 `srcDirs` 也要補一行。2026-10-22 就是漏了這一步，讓 4 個
+  neoforge job 全紅（#141）。26.x 不走這條路，只從 Forge 樹取 `pack.mcmeta`。
 - **測試裡的「伺服器執行緒 + 客戶端斷言」有兩個時序陷阱**，2026-10-22 各踩一次：
   1. `AtomicReference.set(...)` 必須在寫出回應**之前**。客戶端一收到回應就解除阻塞並斷言，
      之後才設的值會是 `null`（`ProviderSelfTest.serveProbeRequest`，#141）。

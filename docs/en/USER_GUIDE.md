@@ -50,7 +50,7 @@ NeoForge also shares one JAR only between versions whose payloads are byte-ident
 The graphical steps below apply to Fabric, Forge, and NeoForge. Open the same
 settings screen from the “Translation settings” button at the top-right of
 Minecraft's title screen, by pressing `U` in-game, or from Mod Menu's mods list
-when that mod is installed. Fabric 26.1–26.4.1 have no button on the title
+when that mod is installed. Minecraft 26.1–26.4.1 have no button on the title
 screen; use the speech-bubble icon to the right of the search box on the Language
 screen, which you can also reach in-game from Options → Language.
 The newly redesigned interface features a clean, tabbed layout organized into four categories (🌐 General, 🎯 Scopes, ⚡ Engine, 💬 Outgoing):
@@ -75,7 +75,7 @@ The newly redesigned interface features a clean, tabbed layout organized into fo
    - Select outgoing target language (automatically disabled/greyed out when outgoing translation is off).
 5. Click “Save and apply” at the bottom to commit your changes.
 
-> Fabric 26.1–26.4.1 use a new self-drawn screen: the tabs sit on the left with a separate HUD
+> Minecraft 26.1–26.4.1 use a new self-drawn screen: the tabs sit on the left with a separate HUD
 > tab, every setting has its own row, longer choices open as a drop-down list, and the footer shows
 > how many changes are unsaved. “Animated / Classic” is now an animation switch. The arrow keys, Tab,
 > and Enter work throughout, and Esc closes an open list first. The General tab
@@ -165,7 +165,7 @@ language. The models and engine are stored in:
 config/universal-translator-offline/
 ```
 
-On Fabric 26.1–26.4.1 the Engine tab shows for both models whether they are downloaded and how much
+On Minecraft 26.1–26.4.1 the Engine tab shows for both models whether they are downloaded and how much
 space they take up. You can download, stop, continue and delete them there or open their folder. Closing
 the settings does not interrupt a download. A model in use cannot be deleted; choose another model or
 service and save first.
@@ -419,7 +419,7 @@ that contains either keyword.
 `chat`, `scoreboard`, `player-list`, `titles`, `items`, `world`, and `misc`, or a single surface
 such as `sign`, `book`, `hologram`, `entity-name`, `container-title`, `item-name`, `item-lore`,
 `tooltip`, `boss-bar`, `disconnect-reason`, `toast`, or `other`. A surface named there always keeps
-its source text. The configuration key behind the field is `disabled-kinds`; Fabric 26.1–26.4.1 switch the groups with
+its source text. The configuration key behind the field is `disabled-kinds`; Minecraft 26.1–26.4.1 switch the groups with
 cards instead, and single surfaces can still be named in the file. The two coarse switches still come first: a surface has to be allowed by “Chat” or
 “Other UI” before this list is consulted, so the list can only shrink the translated range and never
 switches a disabled surface back on. Names that mean nothing are ignored rather than guessed at.
@@ -441,7 +441,7 @@ back or sent to the server.
 - Text matching a blocked keyword never enters a model request.
 - Server addresses, numbers, and existing Chinese do not enter model requests and are reassembled locally. With Traditional Chinese as the target, Simplified characters are converted locally as well.
 - Translations are stored locally to reduce repeated requests and scoreboard refresh latency.
-- The cache tab of Fabric 26.1–26.4.1 shows source text, but keeps it in memory only, so it is gone
+- The cache tab of Minecraft 26.1–26.4.1 shows source text, but keeps it in memory only, so it is gone
   when the game closes. Translations from earlier sessions say “Original not kept” until their sentence
   appears again. Translations you changed are stored in plaintext in the cache file, like all others.
 - The disk cache can be disabled in settings; a runtime-only memory cache still exists until restart.

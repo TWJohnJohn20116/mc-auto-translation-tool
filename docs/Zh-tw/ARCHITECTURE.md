@@ -21,7 +21,8 @@ flowchart TD
 
     subgraph Layer2 [第 2 層：跨版本共用層 Shared Layers]
         SharedFabLegacy["platforms/fabric/legacy/shared<br/>(1.14 ~ 1.20.6 共用 UI / 渲染 / 網路)"]
-        SharedFabModern["platforms/fabric/1.21/shared & 26.x/shared<br/>(1.21.x / 26.x 現代 Text / GUI 渲染)"]
+        SharedFabModern["platforms/fabric/1.21/shared<br/>(1.21.x 現代 Text / GUI 渲染)"]
+        Shared26["platforms/shared/26.x<br/>(Fabric / Forge / NeoForge 26.x 共用畫面、HUD 與 mixin)"]
         SharedForge["platforms/forge/shared & forge/1.21/shared<br/>(Forge 現代事件總線與 Mixin 鉤子)"]
     end
 
@@ -100,8 +101,10 @@ flowchart TD
    - 子專案（例如 `platforms/fabric/1.20/versions/1.20.4`）內部只有 `fabric.mod.json` 與版本相依性宣告，其 Java 代碼是在編譯時直接掛載共用目錄的 sourceSet。
 3. **Forge 共用層**：
    - `platforms/forge/shared/` 封裝了現代 Forge 的 Client Mod 事件與 Mixin 進入點，1.16.5 至 1.20.1 共用同一套客戶端代碼。
-   - 26.x 的 `platforms/forge/26.x/shared/api/` 以版本範圍共用 API：`api/26.2-26.3` 只放一份 26.2 與 26.3 完全相同的 9 個檔案，兩版各自只在 `api/26.2`、`api/26.3` 保留按鍵常數不同的 `UniversalTranslatorForgeClient.java`；實際掛載順序以 `platforms/forge/26.x/shared.gradle` 的 `sourceLayers` 為權威。相鄰版本 API 相同時優先抽成 `api/<版本範圍>` 共用層或擴大既有範圍，不要整份複製；`validateDualLayerApiParity` 會比較各版本實際掛載的來源並擋下重複的版本層。
-4. **NeoForge 座標層**：
+4. **26.x 三載入器共用層**：
+   - Minecraft 26.x 在三個載入器上都使用 Mojang 名稱，所以畫面、執行環境、HUD 與 mixin 只有 `platforms/shared/26.x/` 一份；Fabric、Forge、NeoForge 各自只留入口類別與 metadata。
+   - `common/` 是所有版本相同的部分；`api/<版本範圍>/` 只放少數直接接觸遊戲 API 的薄類別，掛載關係以 `platforms/shared/26.x/sources.gradle` 的 `sourceLayers` 為權威。`validateDualLayerApiParity` 會擋下重複、缺少與內容不同步的檔案。
+5. **NeoForge 座標層**：
    - `platforms/neoforge/<版本>/build.gradle` 只有座標（Minecraft 版本、NeoForge 版本、Java release、entrypoint 層、metadata 層、要重用的 Forge 共用層）；
      所有 `sourceSets`、資源與編譯設定都在 `platforms/neoforge/shared.gradle`。
    - 只有 NeoForge 真正獨有的東西留在 `platforms/neoforge/shared/`：`entrypoints/<layer>/` 的兩個 `@Mod`／client 類別，

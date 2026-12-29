@@ -39,11 +39,12 @@ loader module is responsible only for:
 This lets legacy Forge and modern Fabric versions share the same algorithms while producing
 separate compatible JARs.
 
-In Forge 26.x, API files that are identical across adjacent versions live once in a shared
-`platforms/forge/26.x/shared/api/<version-range>` layer (for example, `api/26.2-26.3`); version
-layers keep only genuine overrides, and the tree's `shared.gradle` mounts them in order through
-`sourceLayers`. Evaluate sharing or widening an existing range before copying an API layer for a
-new version, and keep `neoforgeForgeLayers` on reusing NeoForge modules in sync, including layer order.
+Minecraft 26.x uses Mojang's names on all three loaders, so the settings screens, the runtime, the HUD and
+the mixins exist once, in `platforms/shared/26.x/`; Fabric, Forge and NeoForge keep only their entry point and
+metadata. `common/` is the same for every version, and `api/<version-range>/` holds the few thin classes that
+touch the game's API. Only `sources.gradle` in that directory says which version mounts which range. For a new
+version, try the existing ranges before copying a layer; `validateDualLayerApiParity` rejects duplicated,
+missing and out-of-step files.
 
 ## Capture strategy
 

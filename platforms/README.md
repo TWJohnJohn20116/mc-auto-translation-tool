@@ -35,9 +35,9 @@ platforms/
 │  │  ├─ versions/
 │  │  ├─ shared/          # Common 1.21 text, rendering, and HUD layers
 │  │  └─ bundle/          # Aggregates 1.21.x
-│  ├─ 26.x/               # Fabric 26.1, 26.1.1, 26.1.2, 26.2
-│  │  ├─ 26.1, 26.1.1, 26.1.2, 26.2
-│  │  ├─ shared/
+│  ├─ 26.x/               # Fabric 26.1 through 26.4.1
+│  │  ├─ versions/
+│  │  ├─ shared/          # Entry point and metadata only; the rest is in platforms/shared/26.x
 │  │  └─ bundle/          # Aggregates 26.x
 │  ├─ legacy/shared/      # Shared rendering, HUD, and network layers for 1.14~1.20.6
 │  └─ modmenu/            # Shared ModMenu API compatibility layer
@@ -49,13 +49,18 @@ platforms/
 │  ├─ 1.21/               # Forge 1.21.0 through 1.21.11
 │  │  ├─ versions/
 │  │  └─ shared/          # Shared Forge 1.21 event and client logic
-│  ├─ 26.x/versions/      # Forge 26.1, 26.1.1, 26.1.2, 26.2
+│  ├─ 26.x/               # Forge 26.1 through 26.4.1
+│  │  ├─ versions/
+│  │  └─ shared/          # Entry point and metadata only
 │  └─ shared/             # Shared Forge modern event listeners & Mixins
-└─ neoforge/
-   ├─ 1.20.1/             # NeoForge 47.1.106 (shares Forge 1.20.1 source layer)
-   ├─ 1.20/versions/      # NeoForge 1.20.2, 1.20.4, 1.20.6
-   ├─ 1.21/versions/      # NeoForge 1.21.1, 1.21.3, 1.21.11
-   └─ 26.x/versions/      # NeoForge 26.1 ~ 26.2
+├─ neoforge/
+│  ├─ 1.20.1/             # NeoForge 47.1.106 (shares Forge 1.20.1 source layer)
+│  ├─ 1.20/versions/      # NeoForge 1.20.2, 1.20.4, 1.20.6
+│  ├─ 1.21/versions/      # NeoForge 1.21.1, 1.21.3, 1.21.11
+│  └─ 26.x/versions/      # NeoForge 26.1 through 26.4.1
+└─ shared/
+   ├─ 26.x/               # Screens, runtime and mixins of Fabric, Forge and NeoForge 26.x
+   └─ lang/               # Language files of every loader
 ```
 
 ## Target Selection

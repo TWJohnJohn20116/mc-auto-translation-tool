@@ -226,13 +226,10 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
   | `1.21-1.21.1` | 1.21、1.21.1 | `EventBusSubscriber.Bus.MOD` |
   | `1.21.2-1.21.8` | 1.21.2–1.21.8 | 去掉 `Bus.MOD` |
   | `1.21.9-1.21.11` | 1.21.9–1.21.11 | `getChat()` 移到 `gui.hud` |
-  | `26.1-26.1.2` | 26.1、26.1.1、26.1.2 | 舊 `gui.getChat()`／`gui.screen()` 形式 |
-  | `26.2` | 26.2 | 新 `hud.getChat()`／`gui.screen()` 形式 |
-  | `26.3` | 26.3 | 與 26.2 相同，但按鍵改用 `InputConstants.Type.KEYBOARD`／`InputConstants.KEY_*`（26.2 是 `Type.KEYSYM`／`GLFW.GLFW_KEY_*`） |
-  | `26.4` | 26.4、26.4.1 | 兩版共用 NeoForge entrypoint 層 `26.4`（目前兩個 entrypoint 與 26.3 相同）；差異在重用的 Forge `api/26.4` 調適層、FML `[10,)` 與 resource pack format 104。Forge 67.0.0 用於 26.4，Forge 68.0.2 用於 26.4.1 |
+  | `26.x` | 26.1–26.4.1 | 入口只負責按鍵、每刻更新與送出聊天，其餘掛載 `platforms/shared/26.x`（與 Fabric、Forge 同一份）；版本差異都在那裡的 `api/<版本範圍>` |
 
   metadata 層則只有 4 種（`1.20-1.20.4`、`1.20.6`、`1.21`、`26.x`），差異在 mixin 清單
-  （1.20.x 沒有 `InGameHudStatusIndicatorMixin`，26.x 沒有 `ChatHudContextMixin`；`PlayerListHudContextMixin` 已登記）與 `compatibilityLevel`。
+  （1.20.x 沒有 `InGameHudStatusIndicatorMixin`；26.x 登記的是 `platforms/shared/26.x` 的 mixin，三個載入器的清單必須相同）與 `compatibilityLevel`。
 - 慢的目標不要放進 PR 必經的 `build.yml`：需要 ForgeGradle decompile 或大量舊版 remap 的目標放
   `legacy-targets.yml`。PR 的牆鐘時間由最慢的 job 決定——曾經有一個 job 序列跑 7 個舊版目標，
   讓整體變成 15.9 分；拆成各自獨立的 matrix job 平行跑之後瓶頸才回到單一目標。
@@ -248,7 +245,8 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
     `docs/en/THIRD_PARTY_OFFLINE.md` 會被打包進每顆 JAR，仍全量建置。
   - 共用層（`translator-core/`、`build.gradle`、`settings.gradle`、`gradle.properties`、`gradle/`、
     wrapper、`.github/`、`scripts/`）與任何無法辨識的路徑一律全量。`platforms/forge/26.x` 只建
-    Forge 26.x（NeoForge 26.x 不在 build.yml）；`platforms/forge/1.21` 同時建 Forge 與 NeoForge 的
+    Forge 26.x；`platforms/shared/26.x/` 同時建 `fabric-26.x` 與所有 Forge 26.x 目標（NeoForge 26.x 不在
+    build.yml，改到這裡要另外手動觸發 `legacy-targets.yml`）；`platforms/forge/1.21` 同時建 Forge 與 NeoForge 的
     1.21 目標（NeoForge 重用 Forge 1.21 來源）；`platforms/forge/modern/1.20.1` 同時建 legacy
     `forge-1.20.1` 與 `neoforge-1.20.1`；`platforms/forge/shared/` 建所有 Forge／NeoForge 目標。
   - Fabric 依版本樹映射：`1.16` 建 `fabric-1.16.x` 與 legacy `fabric-1.16.5`；`1.19`、`1.20` 同理
