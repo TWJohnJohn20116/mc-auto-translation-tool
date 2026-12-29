@@ -21,9 +21,8 @@ flowchart TD
 
     subgraph Layer2 [第 2 層：跨版本共用層 Shared Layers]
         SharedFabLegacy["platforms/fabric/legacy/shared<br/>(1.14 ~ 1.20.6 共用 UI / 渲染 / 網路)"]
-        SharedFabModern["platforms/fabric/1.21/shared<br/>(1.21.x 現代 Text / GUI 渲染)"]
-        Shared26["platforms/shared/26.x<br/>(Fabric / Forge / NeoForge 26.x 共用畫面、HUD 與 mixin)"]
-        SharedForge["platforms/forge/shared & forge/1.21/shared<br/>(Forge 現代事件總線與 Mixin 鉤子)"]
+        SharedClient["platforms/shared/client<br/>(Fabric / Forge / NeoForge 1.21 以上共用畫面、HUD 與 mixin)"]
+        SharedForge["platforms/forge/shared<br/>(Forge 入口類別，與 1.16.5 ~ 1.20.1 的畫面與 Mixin)"]
     end
 
     subgraph Layer3 [第 3 層：版本轉接層 Version Adapters]
@@ -101,15 +100,15 @@ flowchart TD
    - 子專案（例如 `platforms/fabric/1.20/versions/1.20.4`）內部只有 `fabric.mod.json` 與版本相依性宣告，其 Java 代碼是在編譯時直接掛載共用目錄的 sourceSet。
 3. **Forge 共用層**：
    - `platforms/forge/shared/` 封裝了現代 Forge 的 Client Mod 事件與 Mixin 進入點，1.16.5 至 1.20.1 共用同一套客戶端代碼。
-4. **26.x 三載入器共用層**：
-   - Minecraft 26.x 在三個載入器上都使用 Mojang 名稱，所以畫面、執行環境、HUD 與 mixin 只有 `platforms/shared/26.x/` 一份；Fabric、Forge、NeoForge 各自只留入口類別與 metadata。
-   - `common/` 是所有版本相同的部分；`api/<版本範圍>/` 只放少數直接接觸遊戲 API 的薄類別，掛載關係以 `platforms/shared/26.x/sources.gradle` 的 `sourceLayers` 為權威。`validateDualLayerApiParity` 會擋下重複、缺少與內容不同步的檔案。
+4. **1.21 以上三載入器共用層**：
+   - 從 Minecraft 1.21 起，三個載入器都以 Mojang 名稱編譯，所以畫面、執行環境、HUD 與 mixin 只有 `platforms/shared/client/` 一份；Fabric、Forge、NeoForge 各自只留入口類別與 metadata。
+   - `common/` 是所有版本相同的部分；`api/<版本範圍>/` 只放少數直接接觸遊戲 API 的薄類別，目錄名稱就是掛載規則，由 `platforms/shared/client/layers.gradle` 解讀。`validateDualLayerApiParity` 會擋下重複、缺少與內容不同步的檔案。
 5. **NeoForge 座標層**：
    - `platforms/neoforge/<版本>/build.gradle` 只有座標（Minecraft 版本、NeoForge 版本、Java release、entrypoint 層、metadata 層、要重用的 Forge 共用層）；
      所有 `sourceSets`、資源與編譯設定都在 `platforms/neoforge/shared.gradle`。
    - 只有 NeoForge 真正獨有的東西留在 `platforms/neoforge/shared/`：`entrypoints/<layer>/` 的兩個 `@Mod`／client 類別，
      以及 `metadata/<layer>/` 的 `universal-translator.neoforge.mixins.json`。
-   - 其餘（common API、版本 family、語言檔、`pack.mcmeta`）直接指向對應的 `platforms/forge/` 目錄，不保留副本。
+   - 1.21 以上的畫面與翻譯來自 `platforms/shared/client/`，只從 Forge 樹取 `pack.mcmeta`；1.20.x 的其餘來源直接指向對應的 `platforms/forge/` 目錄，不保留副本。
    - `./gradlew validateNeoForgeModuleCoordinates` 會驗證每個座標都解析得到目錄，且宣告的 Forge 層清單（含共用層與版本 override 的順序）與 Forge 樹自己的版本對應表一致。
 
 ---

@@ -231,8 +231,8 @@ if (!undeclaredProjects.isEmpty()) {
 // 這 9 個 Forge 版本是發布資產，卻沒有任何定期 workflow 編譯它們：build.yml 的 platform-build 只建
 // 6 個 Forge 目標、legacy-build 建 4 個舊版，legacy-targets.yml 一個 Forge 都沒有，所以只有手動的
 // prepare-release.yml 會碰它們。清單放這裡是為了讓 build.gradle 的 check 把「這次不會被驗證」印出來，
-// 而不是等到發布前 10 分鐘才在設定階段 throw（forge/1.21 與 forge/26.x 的 versionFamilies／
-// sourceLayers 漏接一個版本就是這樣炸的）。要讓某個版本回到定期路徑，改的是 workflow 的 matrix，
+// 而不是等到發布前 10 分鐘才在設定階段 throw（forge/1.21 與 forge/26.x 的版本分層
+// 漏接一個版本就是這樣炸的）。要讓某個版本回到定期路徑，改的是 workflow 的 matrix，
 // 不是這份清單；這裡只宣告現況，並擋下打字錯誤。
 def releaseOnlyForgeTargets = [
         "platform-forge-1.21", "platform-forge-1.21.3", "platform-forge-1.21.4",
@@ -314,8 +314,14 @@ def treeJavaRelease = [
         "platforms/neoforge/1.20.1/"                    : [17, 17],
         "platforms/neoforge/shared/metadata/1.20-1.20.4/": [17, 17],
         "platforms/neoforge/shared/metadata/1.20.6/"    : [21, 21],
-        "platforms/neoforge/shared/metadata/1.21/"      : [21, 21],
-        "platforms/neoforge/shared/metadata/26.x/"      : [25, 25]
+        // The version modules name their own release, so they are held to the generation they belong to.
+        "platforms/neoforge/1.21/"                      : [21, 21],
+        "platforms/neoforge/26.x/"                      : [25, 25],
+        // One mixin configuration per loader serves both generations; its compatibility level has to fit
+        // the lower one.
+        "platforms/fabric/shared/client-1.21-26.x/"     : [21, 25],
+        "platforms/forge/shared/entrypoints/"           : [21, 25],
+        "platforms/neoforge/shared/metadata/1.21-26.4/" : [21, 25]
 ]
 gradle.ext.treeJavaRelease = treeJavaRelease
 

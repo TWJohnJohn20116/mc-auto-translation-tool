@@ -1,0 +1,38 @@
+// The sources Fabric, Forge and NeoForge have in common from Minecraft 1.21 on.
+//
+// Every one of these builds compiles against Mojang's names, so one copy of the screens, the text handling
+// and the mixins serves all three loaders. A loader adds only its entry point and its metadata.
+//
+//     ext.gameVersion = "1.21.4"
+//     apply from: rootProject.file("platforms/shared/client/sources.gradle")
+//
+// Leaves two lists behind: gameSourceDirs (Java) and gameResourceDirs (the logos).
+
+if (!project.ext.has("gameVersion")) {
+    throw new GradleException("Set gameVersion before applying platforms/shared/client/sources.gradle")
+}
+apply from: rootProject.file("platforms/shared/client/layers.gradle")
+
+def sharedRoot = rootProject.file("platforms/shared/client")
+def fabricRoot = rootProject.file("platforms/fabric/shared")
+def sourceDirs = [
+        new File(sharedRoot, "common/src/main/java"),
+        // The parts shared with the older Fabric trees: the settings, the bootstrap and the translation
+        // runtime. None of them names a class of the game or of a loader, except for
+        // FabricClientBootstrapBase, which Forge and NeoForge leave out.
+        new File(fabricRoot, "settings/modern/src/main/java"),
+        new File(fabricRoot, "common/src/client/java"),
+        new File(fabricRoot, "base/src/main/java")
+] + clientLayersOf(project.ext.gameVersion).collect { new File(sharedRoot, "api/${it}/src/main/java") }
+def resourceDirs = [new File(sharedRoot, "common/src/main/resources")]
+
+// Gradle ignores a missing srcDir in silence, so a renamed directory would build a mod without its
+// settings screen while every task stays green.
+def missingDirs = (sourceDirs + resourceDirs).findAll { !it.isDirectory() }
+if (!missingDirs.isEmpty()) {
+    throw new GradleException("Missing shared client directories for ${project.ext.gameVersion}: " +
+            missingDirs.collect { rootProject.relativePath(it) }.join(", "))
+}
+
+project.ext.gameSourceDirs = sourceDirs
+project.ext.gameResourceDirs = resourceDirs

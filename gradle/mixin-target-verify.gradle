@@ -1,8 +1,8 @@
 // Mixin targets: every injection point and @Shadow member a shipped mixin names has to exist in the
 // Minecraft classes this version compiles against.
 //
-// javac does not read the strings inside @Inject(method = "..."), and the 26.x trees have no refmap
-// step that would. Fabric, Forge and NeoForge 26.4 all shipped a SignEditScreenMixin aimed at
+// javac does not read the strings inside @Inject(method = "..."), and these trees have no refmap step
+// that would. Fabric, Forge and NeoForge 26.4 all shipped a SignEditScreenMixin aimed at
 // AbstractSignEditScreen.extractRenderState, a method that class no longer declares. The build stayed
 // green, the title screen opened, and the client crashed on joining any world, because that is the
 // moment the sign screen class is first loaded and the required injection fails.
@@ -13,7 +13,8 @@
 //     ext.mixinTargetClasspath = files({ sourceSets.main.compileClasspath })
 //     apply from: rootProject.file("gradle/mixin-target-verify.gradle")
 //
-// Only for trees whose compile-time names are the runtime names (Mojang names, no remapping).
+// It reads the jar as compiled. Fabric 1.21 remaps that jar afterwards, from the same names this check
+// looks up, so the answer holds for the remapped one as well.
 if (!project.ext.has("mixinTargetClasspath")) {
     throw new GradleException(
             "Set mixinTargetClasspath before applying gradle/mixin-target-verify.gradle in ${project.path}")
@@ -192,7 +193,11 @@ tasks.register("verifyMixinTargets") {
                 }
                 mixin.parsed.methods.each { handler ->
                     handler.annotations.findAll { it.type.startsWith(injectionPackage) }.each { injector ->
-                        injector.arguments.get("method")?.each { String selector ->
+                        // One handler can name the method of several versions; Mixin then needs only one of
+                        // them, so a name this version does not have is a miss only when all are.
+                        def absent = []
+                        def selectors = injector.arguments.get("method") ?: []
+                        selectors.each { String selector ->
                             // Mixin matches the target's own methods only; an inherited one is a miss.
                             def member = selector.startsWith("L") && selector.contains(";") &&
                                     selector.indexOf(";") < selector.indexOf("(")
@@ -203,13 +208,20 @@ tasks.register("verifyMixinTargets") {
                             checked++
                             if (!owner.methods.any { it.name == name &&
                                     (descriptor == null || it.descriptor == descriptor) }) {
-                                def problem = "${simpleName}.${handler.name}: ${target} does not declare ${member}"
-                                if (injector.arguments.get("require") == 0) {
-                                    logger.warn("${project.path}: optional injection never applies: ${problem}")
-                                } else {
-                                    missing.add(problem)
-                                }
+                                absent.add(member)
                             }
+                        }
+                        if (absent.isEmpty()) {
+                            return
+                        }
+                        def problem = "${simpleName}.${handler.name}: ${target} does not declare " +
+                                absent.join(" or ")
+                        if (absent.size() < selectors.size()) {
+                            logger.info("${project.path}: name of another version: ${problem}")
+                        } else if (injector.arguments.get("require") == 0) {
+                            logger.warn("${project.path}: optional injection never applies: ${problem}")
+                        } else {
+                            missing.add(problem)
                         }
                     }
                 }

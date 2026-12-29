@@ -1,15 +1,50 @@
+// The build of every Forge target from 1.21 on: platforms/forge/1.21 and platforms/forge/26.x.
+//
+// A version module declares its coordinates, its tree sets forgeTree, and everything else is here. The
+// screens, the text handling and the mixins come from platforms/shared/client, the copy Fabric and
+// NeoForge compile as well; Forge adds the entry point of the version's event bus and its metadata.
 def requiredProperties = [
+        "forgeTree",
         "forgeMinecraftVersion",
         "forgeVersion",
         "forgeLoaderMajor",
-        "forgeMinecraftNextVersion",
-        "forgeJavaRelease"
+        "forgeMinecraftNextVersion"
 ]
 requiredProperties.each { propertyName ->
     if (!project.ext.has(propertyName)) {
         throw new GradleException("Missing ${propertyName} before applying Forge shared.gradle")
     }
 }
+
+// Groovy's String.minus removes the first occurrence of the substring, not a prefix, so this only
+// derived the right version while the project name contained "platform-forge-" exactly once. Strip the
+// prefix explicitly so the value the source layers are looked up by cannot differ from the directory name.
+ext.gameVersion = project.name.startsWith("platform-forge-")
+        ? project.name.substring("platform-forge-".length())
+        : project.name
+apply from: rootProject.file("platforms/shared/client/sources.gradle")
+
+// Which entry point starts the mod. Forge replaced its event bus in 1.21.6 and gave the key mapping event
+// a bus of its own in 1.21.9; the @Mod class follows only the second change.
+def globalSharedRoot = rootProject.file("platforms/forge/shared")
+def entryRoot = new File(globalSharedRoot, "entrypoints")
+def entryPoints = layersOf(entryRoot, project.ext.gameVersion).collect { new File(entryRoot, "${it}/src/main/java") }
+def metadata = [
+        // mods.toml, the mixin configuration, and the pack.mcmeta that belongs to the tree.
+        new File(globalSharedRoot, "common/src/main/resources"),
+        new File(globalSharedRoot, "entrypoints/common/src/main/resources"),
+        rootProject.file("${project.ext.forgeTree}/shared/common/src/main/resources")
+]
+def missingDirs = (entryPoints + metadata).findAll { !it.isDirectory() }
+if (!missingDirs.isEmpty()) {
+    throw new GradleException("Missing Forge directories for ${project.ext.gameVersion}: " +
+            missingDirs.collect { rootProject.relativePath(it) }.join(", "))
+}
+
+// The release this tree compiles for comes from settings.gradle's treeJavaRelease — the same table the
+// Mixin compatibilityLevel bounds are derived from — instead of being a second copy of the number that
+// the bounds would not follow.
+ext.forgeJavaRelease = gradle.ext.treeJavaTarget("${project.ext.forgeTree}/")
 
 version = project.mod_version
 group = project.maven_group
@@ -52,19 +87,17 @@ dependencies {
     if (project.ext.has("forgeUseEventBusValidator") && project.ext.forgeUseEventBusValidator) {
         annotationProcessor "net.minecraftforge:eventbus-validator:7.0.5"
     }
-    annotationProcessor "org.spongepowered:mixin:0.8.7:processor"
 }
 
-def globalSharedRoot = rootProject.file("platforms/forge/shared")
 sourceSets {
     main {
-        // ForgeConfig is identical in the 1.21 and the modern tree, so it lives here once. Targets
-        // that do not apply this script (the modern tree) add this one directory themselves; see
-        // platforms/forge/modern/shared.gradle. 26.x opts out: it shares the settings of Fabric 26.x.
-        if (!project.ext.has("forgeUsesOwnSettings") || project.ext.forgeUsesOwnSettings) {
-            java.srcDir new File(globalSharedRoot, "common/src/main/java")
-        }
-        resources.srcDir new File(globalSharedRoot, "common/src/main/resources")
+        java.srcDir project(":translator-core").file("src/main/java")
+        entryPoints.each { java.srcDir it }
+        project.ext.gameSourceDirs.each { java.srcDir it }
+        // The Fabric half of the shared bootstrap; it needs Fabric Loader.
+        java.exclude "**/FabricClientBootstrapBase.java"
+        metadata.each { resources.srcDir it }
+        project.ext.gameResourceDirs.each { resources.srcDir it }
         resources.srcDir rootProject.file("platforms/shared/lang/json")
     }
 }
@@ -105,25 +138,10 @@ tasks.named("jar", Jar).configure {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-// Mixin's refmap is produced by an annotation processor whose key order follows HashMap iteration,
-// so two builds of identical inputs produce different bytes. Only the modern tree opted out of the
-// build cache, which left the 15 targets on this script (all of 1.21 and 26.x) free to swap refmaps
-// between projects that share platforms/forge/shared/** — and a swapped refmap makes Forge silently
-// apply no mixin at all when defaultRequire is 0.
-tasks.named("compileJava", JavaCompile).configure {
-    outputs.cacheIf { false }
-    outputs.file(layout.buildDirectory.file("tmp/compileJava/compileJava-refmap.json"))
-            .withPropertyName("mixinRefmap")
-            .optional()
-    outputs.file(layout.buildDirectory.file("tmp/compileJava/compileJava-mappings.tsrg"))
-            .withPropertyName("mixinMappings")
-            .optional()
-}
-
 apply from: rootProject.file("gradle/jar-contents.gradle")
 
 // The class-file gate the Fabric trees already run, for the same reason: options.release is only a
-// request to the compiler, and nothing read the artifact back, so the bytecode level of these fifteen
+// request to the compiler, and nothing read the artifact back, so the bytecode level of these
 // targets rested on that one line. forgeJavaRelease comes from settings.gradle's treeJavaRelease, and
 // this tree has no remapJar, so the gate inspects jar, whose entries are this project's own classes.
 // ForgeGradle also writes compile options of its own, so the gate keeps only the class-header half
@@ -143,3 +161,8 @@ tasks.withType(JavaCompile).configureEach {
 // carried InGameHudStatusIndicatorMixin unlisted — and the source fixes for it had no gate of their own.
 // No remapJar exists here, so the check reads jar, whose entries are this project's own classes.
 apply from: rootProject.file("gradle/fabric-mixin-config-verify.gradle")
+
+// Neither the compiler nor ForgeGradle looks inside @Inject(method = "...") here, so a target that is
+// gone from this Minecraft version would only show up as a crash in the game.
+ext.mixinTargetClasspath = files({ sourceSets.main.compileClasspath })
+apply from: rootProject.file("gradle/mixin-target-verify.gradle")

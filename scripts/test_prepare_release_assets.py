@@ -175,15 +175,16 @@ class PrepareReleaseAssetsTest(unittest.TestCase):
             assets = prepare_release(release, root / "assets", "1.2.3")
             names = {asset.name for asset in assets}
             self.assertIn("MCAutoTranslationTool-1.2.3-fabric-all.jar", names)
-            self.assertIn("MCAutoTranslationTool-1.2.3-mc1.21-1.21.5-forge.jar", names)
+            self.assertIn("MCAutoTranslationTool-1.2.3-mc1.21-1.21.1-forge.jar", names)
+            self.assertIn("MCAutoTranslationTool-1.2.3-mc1.21.3-1.21.4-forge.jar", names)
             self.assertIn("MCAutoTranslationTool-1.2.3-mc1.20.1-forge.jar", names)
             self.assertIn("MCAutoTranslationTool-1.2.3-mc1.20.1-neoforge.jar", names)
-            self.assertIn("MCAutoTranslationTool-1.2.3-mc1.21.9-1.21.11-forge.jar", names)
-            self.assertNotIn("MCAutoTranslationTool-1.2.3-mc1.21.5-forge.jar", names)
+            self.assertIn("MCAutoTranslationTool-1.2.3-mc1.21.9-1.21.10-forge.jar", names)
+            self.assertNotIn("MCAutoTranslationTool-1.2.3-mc1.21.4-forge.jar", names)
             self.assertIn("MCAutoTranslationTool-1.2.3-mc26.4-26.4.1-forge.jar", names)
             self.assertNotIn("MCAutoTranslationTool-1.2.3-mc26.4.1-forge.jar", names)
             self.assertIn("MCAutoTranslationTool-1.2.3-mc1.12.2-forge.jar", names)
-            self.assertIn("MCAutoTranslationTool-1.2.3-mc1.21.2-1.21.5-neoforge.jar", names)
+            self.assertIn("MCAutoTranslationTool-1.2.3-mc1.21.2-1.21.4-neoforge.jar", names)
             self.assertIn("MCAutoTranslationTool-1.2.3-mc26.4-26.4.1-neoforge.jar", names)
             self.assertNotIn("MCAutoTranslationTool-1.2.3-mc1.21.4-neoforge.jar", names)
 
@@ -193,18 +194,12 @@ class PrepareReleaseAssetsTest(unittest.TestCase):
                 self.assertEqual(3, len(metadata["jars"]))
                 self.assertIn("LICENSE_universal_translator_bundle", archive.namelist())
                 self.assertIn("THIRD_PARTY_OFFLINE.md", archive.namelist())
-            with zipfile.ZipFile(root / "assets/MCAutoTranslationTool-1.2.3-mc1.21-1.21.5-forge.jar") as archive:
+            with zipfile.ZipFile(root / "assets/MCAutoTranslationTool-1.2.3-mc1.21.3-1.21.4-forge.jar") as archive:
                 metadata = archive.read("META-INF/mods.toml").decode()
-                # 依賴範圍只列真正有實作的版本（1.21.2 沒有實作、也沒有 JAR），
-                # 不是連續區間 [1.21,1.21.6)。
-                self.assertIn(
-                    'versionRange="'
-                    "[1.21,1.21],[1.21.1,1.21.1],[1.21.3,1.21.3],"
-                    '[1.21.4,1.21.4],[1.21.5,1.21.5]"',
-                    metadata,
-                )
+                # 依賴範圍只列真正有實作的版本，不是連續區間 [1.21.3,1.21.5)。
+                self.assertIn('versionRange="[1.21.3,1.21.3],[1.21.4,1.21.4]"', metadata)
                 self.assertNotIn("1.21.2", metadata)
-                self.assertNotIn("1.21.6", metadata)
+                self.assertNotIn("1.21.5", metadata)
             with zipfile.ZipFile(root / "assets/MCAutoTranslationTool-1.2.3-mc1.20.1-forge.jar") as archive:
                 self.assertIn("universal-translator.forge.mixins.json", archive.namelist())
                 self.assertNotIn("universal-translator.neoforge.mixins.json", archive.namelist())
@@ -264,18 +259,17 @@ class PrepareReleaseAssetsTest(unittest.TestCase):
             release = root / "release"
             release.mkdir()
             self._fixture(release)
-            broken = release / "MCAutoTranslationTool-1.2.3-mc1.21.5-forge.jar"
-            broken.write_bytes(forge_jar("1.21.5", b"different"))
+            broken = release / "MCAutoTranslationTool-1.2.3-mc1.21.4-forge.jar"
+            broken.write_bytes(forge_jar("1.21.4", b"different"))
             with self.assertRaisesRegex(PreparationError, "not byte-compatible"):
                 prepare_release(release, root / "assets", "1.2.3")
 
     def test_neoforge_family_rewrites_loader_and_dependency_ranges(self) -> None:
-        loader_versions = {"1.21.2": "5", "1.21.3": "5", "1.21.4": "6", "1.21.5": "7"}
+        loader_versions = {"1.21.2": "5", "1.21.3": "5", "1.21.4": "6"}
         neoforge_ranges = {
             "1.21.2": "[21.2.1-beta,21.3.0)",
             "1.21.3": "[21.3.97,21.4.0)",
             "1.21.4": "[21.4.157,21.5.0)",
-            "1.21.5": "[21.5.98,21.6.0)",
         }
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -288,23 +282,23 @@ class PrepareReleaseAssetsTest(unittest.TestCase):
                 )
             prepare_release(release, root / "assets", "1.2.3")
             with zipfile.ZipFile(
-                root / "assets/MCAutoTranslationTool-1.2.3-mc1.21.2-1.21.5-neoforge.jar"
+                root / "assets/MCAutoTranslationTool-1.2.3-mc1.21.2-1.21.4-neoforge.jar"
             ) as archive:
                 metadata = archive.read("META-INF/neoforge.mods.toml").decode()
                 self.assertEqual(b"same", archive.read("example/Class.class"))
-            # FML 下限取各成員 [N,) 的聯集（等價於最小 N）；neoforge 相依範圍則是四段原始範圍的聯集。
+            # FML 下限取各成員 [N,) 的聯集（等價於最小 N）；neoforge 相依範圍則是三段原始範圍的聯集。
             self.assertIn('loaderVersion="[5,)"', metadata)
             self.assertIn(
                 'versionRange="[21.2.1-beta,21.3.0),[21.3.97,21.4.0),'
-                '[21.4.157,21.5.0),[21.5.98,21.6.0)"',
+                '[21.4.157,21.5.0)"',
                 metadata,
             )
             self.assertIn(
                 'versionRange="[1.21.2,1.21.2],[1.21.3,1.21.3],'
-                '[1.21.4,1.21.4],[1.21.5,1.21.5]"',
+                '[1.21.4,1.21.4]"',
                 metadata,
             )
-            self.assertNotIn("1.21.6", metadata)
+            self.assertNotIn("1.21.5", metadata)
 
     def test_rejects_neoforge_family_with_different_payloads(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

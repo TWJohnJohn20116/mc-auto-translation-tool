@@ -26,8 +26,8 @@ if (layers == null) {
 }
 def sharedRoot = rootProject.file("platforms/forge/modern/shared")
 // The settings screens cover 1.18.2 through 1.21.11, so they live outside both trees.
-def sharedScreens = rootProject.file("platforms/forge/shared/screens/1.18.2-1.21.11")
-def sharedWidgets = rootProject.file("platforms/forge/shared/widgets/1.20.1-1.21.11")
+def sharedScreens = rootProject.file("platforms/forge/shared/screens/1.18.2-1.20.6")
+def sharedWidgets = rootProject.file("platforms/forge/shared/widgets/1.20.1-1.20.6")
 
 version = project.mod_version
 group = project.maven_group

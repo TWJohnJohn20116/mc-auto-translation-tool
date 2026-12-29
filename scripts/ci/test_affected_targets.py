@@ -77,18 +77,21 @@ class AffectedTargetsTest(unittest.TestCase):
         self.assertEqual(expected, self.selected("platforms/forge/26.x/shared/common/src/main/java/X.java"))
         self.assertEqual(expected, self.selected("platforms/forge/26.x/shared.gradle"))
 
-    def test_sources_shared_by_the_26_loaders_build_all_of_them(self):
-        loaders_26 = {
-            "fabric-26.x",
+    def test_the_shared_client_builds_every_loader_from_1_21_on(self):
+        clients = {
+            "fabric-1.21.x", "fabric-26.x",
+            "forge-1.21.1", "forge-1.21.7", "forge-1.21.9", "forge-1.21.11",
+            "neoforge-1.21.1", "neoforge-1.21.3", "neoforge-1.21.11",
             "forge-26.1.1", "forge-26.2", "forge-26.3", "forge-26.4", "forge-26.4.1",
         }
         for path in (
-            "platforms/shared/26.x/common/src/main/java/X.java",
-            "platforms/shared/26.x/api/26.4/src/main/java/X.java",
-            "platforms/shared/26.x/sources.gradle",
+            "platforms/shared/client/common/src/main/java/X.java",
+            "platforms/shared/client/api/26.4/src/main/java/X.java",
+            "platforms/shared/client/sources.gradle",
+            "platforms/shared/client/layers.gradle",
         ):
             with self.subTest(path=path):
-                self.assertEqual(loaders_26, self.selected(path))
+                self.assertEqual(clients, self.selected(path))
         fabric = {name for name in self.all_names if name.startswith("fabric-")}
         for path in (
             "platforms/fabric/shared/base/src/main/java/X.java",
@@ -96,7 +99,7 @@ class AffectedTargetsTest(unittest.TestCase):
             "platforms/fabric/shared/settings/modern/src/main/java/X.java",
         ):
             with self.subTest(path=path):
-                self.assertEqual(fabric | loaders_26, self.selected(path))
+                self.assertEqual(fabric | clients, self.selected(path))
 
     def test_forge_1_21_tree_builds_forge_and_neoforge_1_21_targets(self):
         expected = {
@@ -124,8 +127,8 @@ class AffectedTargetsTest(unittest.TestCase):
             if name.startswith("forge-") or name.startswith("neoforge-")
         }
         for path in (
-            "platforms/forge/shared/screens/1.18.2-1.21.11/src/main/java/X.java",
-            "platforms/forge/shared/widgets/1.20.1-1.21.11/src/main/java/X.java",
+            "platforms/forge/shared/screens/1.18.2-1.20.6/src/main/java/X.java",
+            "platforms/forge/shared/widgets/1.20.1-1.20.6/src/main/java/X.java",
             "platforms/forge/shared.gradle",
         ):
             with self.subTest(path=path):
@@ -144,7 +147,7 @@ class AffectedTargetsTest(unittest.TestCase):
         self.assertEqual(set(), self.selected("platforms/neoforge/1.20/versions/1.20.4/build.gradle"))
         self.assertEqual(set(), self.selected("platforms/neoforge/26.x/versions/26.2/build.gradle"))
         neo = {name for name in self.all_names if name.startswith("neoforge-")}
-        self.assertEqual(neo, self.selected("platforms/neoforge/shared/entrypoints/common/src/main/java/X.java"))
+        self.assertEqual(neo, self.selected("platforms/neoforge/shared/entrypoints/1.21-26.4/src/main/java/X.java"))
         self.assertEqual(neo, self.selected("platforms/neoforge/shared.gradle"))
 
     def test_fabric_version_trees(self):
@@ -154,13 +157,7 @@ class AffectedTargetsTest(unittest.TestCase):
             "platforms/fabric/1.19/versions/1.19.2/src/main/java/X.java": {"fabric-1.19.x", "fabric-1.19.2"},
             "platforms/fabric/1.20/versions/1.20.1/src/main/java/X.java": {"fabric-1.20.x", "fabric-1.20.1"},
             "platforms/fabric/1.21/shared/common/src/main/java/X.java": {"fabric-1.21.x"},
-            "platforms/fabric/1.21/shared/input/1.21.9-plus/src/client/java/X.java": {"fabric-1.21.x"},
-            "platforms/fabric/1.21/shared/screens/1.20.1-1.21.11/src/client/java/X.java": {
-                "fabric-1.21.x", "fabric-1.20.x", "fabric-1.20.1",
-            },
-            "platforms/fabric/1.21/shared/input/pre-1.21.9/src/client/java/X.java": {
-                "fabric-1.21.x", "fabric-1.20.x", "fabric-1.20.1",
-            },
+            "platforms/fabric/shared/client-1.21-26.x/client.gradle": {"fabric-1.21.x", "fabric-26.x"},
             "platforms/fabric/26.x/shared/common/src/client/java/X.java": {"fabric-26.x"},
             "platforms/fabric/1.13/shared/common/src/main/java/X.java": set(),
             "platforms/fabric/1.14-1.15/shared/common/src/main/java/X.java": set(),

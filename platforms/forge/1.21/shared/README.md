@@ -1,16 +1,14 @@
 # Forge 1.21 shared sources
 
-Every exact Forge 1.21 project declares only its Minecraft, Forge, loader, and
-compatibility coordinates. `platforms/forge/1.21/shared.gradle` composes Java and
-stable resources from:
+`common` holds only `pack.mcmeta`, whose pack format `platforms/forge/1.21/shared.gradle` fills in. NeoForge
+1.21 takes the same file.
 
-- `common/`: loader integration, configuration, render context, stable Mixins,
-  translations, pack metadata, and the Mixin manifest shared by every target.
-- `1.21-1.21.5/`, `1.21.6-1.21.8/`, `1.21.9-1.21.10/`, and `1.21.11/`: source
-  families that follow Minecraft and Forge API boundaries.
-- `mod/`: the bootstrap split at 1.21.9, where direct game-event registration
-  became necessary.
+Everything else is shared with other trees:
 
-Global build, manifest, and `mods.toml` processing is provided by
-`platforms/forge/shared.gradle`. When an API changes, split the smallest source
-family instead of copying the complete implementation into each version.
+- the screens, the text handling and the mixins: `platforms/shared/client`, the copy Fabric and NeoForge
+  compile too;
+- the `@Mod` class, the event listeners and the mixin configuration: `platforms/forge/shared/entrypoints`,
+  whose directories name the versions they serve (the event bus changed in 1.21.6 and in 1.21.9);
+- the build, manifest and `mods.toml` processing: `platforms/forge/shared.gradle`.
+
+Version directories only declare coordinates and compatibility values.

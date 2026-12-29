@@ -12,10 +12,10 @@ ext.neoforgeLoaderVersion = "[5,)"
 ext.neoforgeDependencyRange = "[21.3.97,21.4.0)"
 ext.neoforgeMinecraftRange = "[1.21.3,1.21.4)"
 ext.neoforgeJavaRelease = 21
-ext.neoforgeEntryLayer = "1.21.2-1.21.8"
-ext.neoforgeMetadataLayer = "1.21"
+ext.neoforgeEntryLayer = "1.21-26.4"
+ext.neoforgeMetadataLayer = "1.21-26.4"
 ext.neoforgeForgeSharedRoot = "platforms/forge/1.21/shared"
-ext.neoforgeForgeLayers = ["common", "1.21-1.21.5"]
+ext.neoforgeForgeLayers = ["common"]
 
 apply from: rootProject.file("platforms/neoforge/shared.gradle")
 

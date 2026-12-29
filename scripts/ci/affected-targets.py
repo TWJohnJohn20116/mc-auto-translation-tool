@@ -45,13 +45,13 @@ def _under(path, prefix):
     return path == prefix or path.startswith(prefix + "/")
 
 
-def _shared_26_targets(groups):
-    # platforms/shared/26.x and the layers it mounts from platforms/fabric/shared are compiled by all
-    # three loaders. NeoForge 26.x is only in legacy-targets.yml today; the prefix is listed so that
-    # adding one to build.yml will not silently miss changes.
+def _shared_client_targets(groups):
+    # platforms/shared/client and the layers it mounts from platforms/fabric/shared are compiled by all
+    # three loaders from 1.21 on. NeoForge 26.x is only in legacy-targets.yml today; the prefix is
+    # listed so that adding one to build.yml will not silently miss changes.
     return {
         name for name in names_of(groups, *GROUPS)
-        if name.startswith(("fabric-26.", "forge-26.", "neoforge-26."))
+        if name.split("-", 1)[-1].startswith(("1.21.", "26."))
     }
 
 
@@ -59,13 +59,8 @@ def _fabric_targets(path, groups):
     fabric = {name for name in names_of(groups, *GROUPS) if name.startswith("fabric-")}
     if _under(path, "platforms/fabric/26.x"):
         return {"fabric-26.x"} & fabric
-    # Fabric 1.20.x compiles two layers that live in the 1.21 tree (rootForLayer in
-    # platforms/fabric/legacy/shared.gradle): the shared settings screens and input/pre-1.21.9.
-    # Everything else under 1.21 is only compiled by fabric-1.21.x.
-    if _under(path, "platforms/fabric/1.21/shared/screens/1.20.1-1.21.11") or _under(
-        path, "platforms/fabric/1.21/shared/input/pre-1.21.9"
-    ):
-        return {"fabric-1.21.x", "fabric-1.20.x", "fabric-1.20.1"} & fabric
+    if _under(path, "platforms/fabric/shared/client-1.21-26.x"):
+        return {"fabric-1.21.x", "fabric-26.x"} & fabric
     if _under(path, "platforms/fabric/1.21"):
         return {"fabric-1.21.x"} & fabric
     if _under(path, "platforms/fabric/1.20"):
@@ -87,14 +82,14 @@ def _fabric_targets(path, groups):
     ):
         if _under(path, prefix):
             return set()
-    # Keep in sync with sourceDirs in platforms/shared/26.x/sources.gradle.
+    # Keep in sync with sourceDirs in platforms/shared/client/sources.gradle.
     for prefix in (
         "platforms/fabric/shared/base",
         "platforms/fabric/shared/common",
         "platforms/fabric/shared/settings/modern",
     ):
         if _under(path, prefix):
-            return fabric | _shared_26_targets(groups)
+            return fabric | _shared_client_targets(groups)
     # platforms/fabric/shared, legacy, modmenu, bundles and any unknown Fabric path: every Fabric
     # target in build.yml is safer than guessing that a shared file is unused.
     return fabric
@@ -114,7 +109,7 @@ def _forge_targets(path, groups):
             if name.startswith("forge-26.") or name.startswith("neoforge-26.")
         }
     if _under(path, "platforms/forge/1.21"):
-        # NeoForge 1.21.x reuses platforms/forge/1.21/shared (and its family layers).
+        # NeoForge 1.21.x takes pack.mcmeta from here.
         return {
             name for name in all_names
             if name.startswith("forge-1.21.") or name.startswith("neoforge-1.21.")
@@ -137,7 +132,7 @@ def _forge_targets(path, groups):
     if _under(path, "platforms/forge/legacy"):
         # Standalone Forge 1.8.9 / 1.12.2 live only in legacy-targets.yml, not in build.yml.
         return set()
-    # platforms/forge/shared (screens/widgets/runtime/common used by Forge and NeoForge),
+    # platforms/forge/shared (screens/widgets/entrypoints/common used by Forge and NeoForge),
     # platforms/forge/shared.gradle, and unknown Forge paths: every Forge-family target.
     return forge_family
 
@@ -178,8 +173,8 @@ def targets_for_path(path, groups):
             return _forge_targets(path, groups)
         if len(parts) >= 2 and parts[1] == "neoforge":
             return _neoforge_targets(path, groups)
-        if _under(path, "platforms/shared/26.x"):
-            return _shared_26_targets(groups)
+        if _under(path, "platforms/shared/client"):
+            return _shared_client_targets(groups)
         return set(all_names)
     # translator-core, build.gradle, settings.gradle, gradle.properties, gradle/, wrapper files,
     # .github/ (workflow itself), scripts/ and anything unrecognised: conservative full build.

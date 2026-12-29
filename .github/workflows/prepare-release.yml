@@ -368,8 +368,8 @@ jobs:
         run: |
           set -euo pipefail
           # downloads/<版本>/release-assets.txt 是四份 README 與官網唯一的「真實檔名」權威：
-          # 25 個可安裝檔名只有 prepare_release_assets.py 推得出來（fabric-all 加五個 Forge
-          # 家族、六個 NeoForge 家族）。清單同時放進 prepared artifact 與版控，publish-release
+          # 可安裝檔名只有 prepare_release_assets.py 推得出來（fabric-all 加各個 Forge
+          # 與 NeoForge 家族）。清單同時放進 prepared artifact 與版控，publish-release
           # 會比對兩者，確保上架的二進位檔就是這份清單描述的那一批。
           # --manifest-only 只讀檔名（外加 FORGE_FAMILIES／NEOFORGE_FAMILIES）就推出同一份清單，
           # 不重建任何 JAR。
@@ -388,7 +388,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           # 原始 54 顆目標 JAR、SHA256SUMS.txt 與清單只放在 Actions artifact；
-          # publish-release 合併後取回、驗證、縮減成 25 顆可安裝 JAR 才上傳 GitHub Releases。
+          # publish-release 合併後取回、驗證、縮減成可安裝 JAR 才上傳 GitHub Releases。
           name: prepared-release-${{ needs.plan.outputs.version }}
           path: |
             build/prepared-release/${{ needs.plan.outputs.version }}/*.jar

@@ -4,7 +4,6 @@ plugins {
 
 // One build script for the twelve 1.21 modules; the tree's shared.gradle already owns everything else.
 ext.fabricMinecraftVersion = gradle.ext.fabricVersionCoordinate(project, "minecraft", "minecraft", "_version")
-ext.fabricYarnMappings = gradle.ext.fabricVersionCoordinate(project, "yarnMappings", "yarn", "_mappings")
 ext.fabricLoaderVersion = gradle.ext.fabricVersionCoordinate(project, "loader", "loader", "_version")
 ext.fabricApiVersion = gradle.ext.fabricVersionCoordinate(project, "fabricApi", "fabric_api", "_version")
 
