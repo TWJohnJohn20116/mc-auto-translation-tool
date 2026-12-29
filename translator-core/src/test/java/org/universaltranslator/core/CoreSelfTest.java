@@ -2267,6 +2267,15 @@ public final class CoreSelfTest {
         assertFalse(LanguageHeuristics.shouldTranslate("O", "zh-TW"));
         assertFalse(LanguageHeuristics.shouldTranslate("[X]", "zh-CN"));
         assertFalse(LanguageHeuristics.shouldTranslate("64 x", "zh-TW"));
+        // The corner of the title screen came back as "minecraft" and "(修改版)".
+        for (String own : new String[] {"Minecraft", "Minecraft 26.4.1", "Minecraft 26.4.1 (Modded)",
+                "Minecraft 1.21.4/Fabric (Modded)", "Minecraft 26.5 Snapshot 2 Demo"}) {
+            assertFalse(LanguageHeuristics.shouldTranslate(own, "zh-TW"));
+        }
+        assertFalse(LanguageHeuristics.needsProvider("Minecraft", true));
+        assertTrue(LanguageHeuristics.shouldTranslate("Minecraft 1.21 survival server", "zh-TW"));
+        assertTrue(LanguageHeuristics.shouldTranslate("Welcome to Minecraft", "zh-TW"));
+        assertTrue(LanguageHeuristics.shouldTranslate("(Modded)", "zh-TW"));
         assertFalse(LanguageHeuristics.shouldTranslate("XIV", "zh-TW"));
         assertTrue(LanguageHeuristics.shouldTranslate("I'm", "zh-TW"));
         assertTrue(LanguageHeuristics.shouldTranslate("OK", "zh-TW"));
@@ -2874,6 +2883,11 @@ public final class CoreSelfTest {
         StoredTranslations inMemory = new StoredTranslations(memory, null, notebook);
         inMemory.edit(notesOf(inMemory).get(0), "开门");
         Path another = file.resolveSibling("another.properties");
+        // While another thread still reads the file its edits are not known yet.
+        PersistentTranslationCache reading = new PersistentTranslationCache(another, 100);
+        reading.simulateLoadInFlightForTest(5L);
+        notebook.attach(reading);
+        assertFalse(notebook.isAttached(reading));
         PersistentTranslationCache next = new PersistentTranslationCache(another, 100);
         notebook.attach(next);
         next.flush();

@@ -9,6 +9,7 @@
     "SignEditScreenMixin",
     "TextFieldWidgetMixin",
     "CommandSuggestionsMixin",
+    "SplashRendererMixin",
     "ClientLanguageMixin",
     "TextRendererMixin",
     "InGameHudContextMixin",
