@@ -309,19 +309,22 @@ def treeJavaRelease = [
         "platforms/forge/modern/1.18.2/"                : [17, 17],
         "platforms/forge/modern/1.19.2/"                : [17, 17],
         "platforms/forge/modern/1.20.1/"                : [17, 17],
+        "platforms/forge/shared/mixins/1.20.1/"         : [17, 17],
+        "platforms/forge/shared/mixins/1.21-26.4/"      : [21, 25],
         "platforms/forge/1.21/"                         : [21, 21],
         "platforms/forge/26.x/"                         : [25, 25],
         "platforms/neoforge/1.20.1/"                    : [17, 17],
-        "platforms/neoforge/shared/metadata/1.20-1.20.4/": [17, 17],
-        "platforms/neoforge/shared/metadata/1.20.6/"    : [21, 21],
         // The version modules name their own release, so they are held to the generation they belong to.
+        "platforms/neoforge/1.20/"                      : [17, 21],
         "platforms/neoforge/1.21/"                      : [21, 21],
         "platforms/neoforge/26.x/"                      : [25, 25],
-        // One mixin configuration per loader serves both generations; its compatibility level has to fit
-        // the lower one.
-        "platforms/fabric/shared/client-1.21-26.x/"     : [21, 25],
-        "platforms/forge/shared/entrypoints/"           : [21, 25],
-        "platforms/neoforge/shared/metadata/1.21-26.4/" : [21, 25]
+        // A shared mixin configuration serves several generations; its compatibility level has to fit the
+        // lowest one.
+        "platforms/fabric/shared/client-1.20-26.x/mixins/1.20-1.20.4/"  : [17, 17],
+        "platforms/fabric/shared/client-1.20-26.x/mixins/1.20.5-1.20.6/": [21, 21],
+        "platforms/fabric/shared/client-1.20-26.x/mixins/1.21-26.4/"    : [21, 25],
+        "platforms/neoforge/shared/metadata/1.20.2-1.20.4/": [17, 17],
+        "platforms/neoforge/shared/metadata/1.20.6-26.4/"  : [21, 25]
 ]
 gradle.ext.treeJavaRelease = treeJavaRelease
 
@@ -427,7 +430,6 @@ def fabricIrregularCoordinates = [
         "1.13.2": [yarnMappings: "legacy_yarn_1_13_2_mappings",
                    fabricApi   : "legacy_fabric_api_1_13_2_version"],
         "1.20.1": [minecraft   : "minecraft_version_1_20_1",
-                   yarnMappings: "yarn_mappings_1_20_1",
                    loader      : "loader_version_1_20_1",
                    fabricApi   : "fabric_api_version_1_20_1"]
 ]
@@ -471,10 +473,10 @@ def fabricVersionBuildScript = { String dir ->
         case "1.16":
         case "1.17-1.18":
         case "1.19":
-        case "1.20":
             return "platforms/fabric/legacy/version.gradle"
+        case "1.20":
         case "1.21":
-            return "platforms/fabric/1.21/version.gradle"
+            return "platforms/fabric/shared/client-1.20-26.x/version-remapped.gradle"
         case "26.x":
             // 26.4 與 26.4.1 都用 Loom 1.19，各自使用合法的屬性替換版本腳本；其餘沿用共用 loom_version。
             return version == "26.4" ? "platforms/fabric/26.x/version-26.4.gradle" :

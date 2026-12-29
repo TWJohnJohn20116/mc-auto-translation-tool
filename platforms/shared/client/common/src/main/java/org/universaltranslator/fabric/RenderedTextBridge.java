@@ -5,7 +5,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
-import net.minecraft.network.chat.contents.PlainTextContents;
 import net.minecraft.util.FormattedCharSequence;
 import org.universaltranslator.core.DebugLog;
 import org.universaltranslator.core.TranslationTextColor;
@@ -472,14 +471,12 @@ public final class RenderedTextBridge {
             List<Style> styles
     ) {
         int own = 0;
-        if (node.getContents() instanceof PlainTextContents) {
-            String content = ((PlainTextContents) node.getContents()).text();
-            if (!content.isEmpty()) {
-                texts.add(content);
-                styleKeys.add(node.getStyle());
-                styles.add(node.getStyle());
-                own = content.length();
-            }
+        String content = LiteralText.of(node.getContents());
+        if (content != null && !content.isEmpty()) {
+            texts.add(content);
+            styleKeys.add(node.getStyle());
+            styles.add(node.getStyle());
+            own = content.length();
         }
         for (Component child : node.getSiblings()) {
             own += collectStyledLeaves(child, texts, styleKeys, styles);

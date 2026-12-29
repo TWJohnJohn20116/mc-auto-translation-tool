@@ -10,11 +10,12 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.universaltranslator.fabric.LanguageScreen;
 import org.universaltranslator.fabric.LanguageScreenButton;
 
 /** Settings entry beside the search box of the language screen. */
 @Mixin(LanguageSelectScreen.class)
-abstract class SettingsEntryMixin extends Screen {
+abstract class SettingsEntryMixin extends Screen implements LanguageScreen {
     @Shadow
     private EditBox search;
 

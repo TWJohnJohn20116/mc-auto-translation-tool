@@ -12,19 +12,9 @@ ext.neoforgeLoaderVersion = "[2,)"
 ext.neoforgeDependencyRange = "[20.6.139,20.7.0)"
 ext.neoforgeMinecraftRange = "[1.20.6,1.20.7)"
 ext.neoforgeJavaRelease = 21
-ext.neoforgeEntryLayer = "1.20.6"
-ext.neoforgeMetadataLayer = "1.20.6"
-ext.neoforgeForgeSharedRoot = "platforms/forge/modern/shared"
-ext.neoforgeForgeLayers = ["common", "family/1.19.2-plus"]
-ext.neoforgeForgeExtraRoots = ["platforms/forge/modern/1.20.1"]
 ext.neoforgePackFormat = 32
 
 apply from: rootProject.file("platforms/neoforge/shared.gradle")
-
-// 1.20.6 still runs the 1.20-era HUD: Gui.render takes (GuiGraphics, float), so the 1.20.1 copy of
-// InGameHudStatusIndicatorMixin under neoforgeForgeExtraRoots applies here unchanged and
-// metadata/1.20.6 lists it. DeltaTracker, which replaced that float, only starts at 1.21 - the point
-// where the trees need their own HUD mixin, not here.
 
 neoForge {
     version = project.ext.neoforgeVersion

@@ -34,7 +34,7 @@
 
 这使旧 Forge 和现代 Fabric 版本可以共享算法，同时分别生成兼容 JAR。
 
-从 Minecraft 1.21 起，三个加载器都以 Mojang 名称编译，因此设置界面、运行环境、HUD 与 mixin 只有
+从 Minecraft 1.20 起，三个加载器都以 Mojang 名称编译，因此设置界面、运行环境、HUD 与 mixin 只有
 `platforms/shared/client/` 一份，Fabric、Forge、NeoForge 各自只保留入口类与元数据。`common/` 是所有版本相同的部分，
 `api/<版本范围>/` 只放少数直接接触游戏 API 的薄类；目录名称就是挂载规则，由 `layers.gradle` 解读。新增版本时先使用既有范围，
 不要复制整份 API 层；`validateDualLayerApiParity` 会检查重复、缺少与内容不同步的文件。

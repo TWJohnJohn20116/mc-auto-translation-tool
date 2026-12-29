@@ -1,7 +1,6 @@
 package org.universaltranslator.fabric;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.options.LanguageSelectScreen;
 import org.universaltranslator.core.HomeQuickSettingsState;
 import org.universaltranslator.core.TextKind;
 import org.universaltranslator.core.TranslationDiagnosticsSnapshot;
@@ -112,7 +111,7 @@ public final class FabricTranslationRuntime {
 
         @Override
         protected boolean keepsOriginalText(Object screen) {
-            return screen instanceof LanguageSelectScreen;
+            return screen instanceof LanguageScreen;
         }
 
         @Override

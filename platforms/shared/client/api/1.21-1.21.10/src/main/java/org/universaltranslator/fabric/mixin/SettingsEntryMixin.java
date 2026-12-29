@@ -8,11 +8,12 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.universaltranslator.fabric.LanguageScreen;
 import org.universaltranslator.fabric.LanguageScreenButton;
 
 /** Settings entry in the title of the language screen, which has no search box before Minecraft 1.21.11. */
 @Mixin(LanguageSelectScreen.class)
-abstract class SettingsEntryMixin extends Screen {
+abstract class SettingsEntryMixin extends Screen implements LanguageScreen {
     @Unique
     private LanguageScreenButton universalTranslator$settings;
 

@@ -21,7 +21,7 @@ flowchart TD
 
     subgraph Layer2 [第 2 層：跨版本共用層 Shared Layers]
         SharedFabLegacy["platforms/fabric/legacy/shared<br/>(1.14 ~ 1.20.6 共用 UI / 渲染 / 網路)"]
-        SharedClient["platforms/shared/client<br/>(Fabric / Forge / NeoForge 1.21 以上共用畫面、HUD 與 mixin)"]
+        SharedClient["platforms/shared/client<br/>(Fabric / Forge / NeoForge 1.20 以上共用畫面、HUD 與 mixin)"]
         SharedForge["platforms/forge/shared<br/>(Forge 入口類別，與 1.16.5 ~ 1.20.1 的畫面與 Mixin)"]
     end
 
@@ -96,20 +96,20 @@ flowchart TD
 **完全不需要！** 專案採用了 **Gradle sourceSets 階層疊加** 機制：
 1. **純邏輯層**：全部寫在 `translator-core/`。翻譯演算法、字串過濾、正則匹配改動時，**全平台 60+ 版本自動同步生效**。
 2. **UI 與渲染層**：
-   - `platforms/fabric/legacy/shared/` 只是這一層的根目錄：`common/`（共用資源與工具）、`family/1.16.5-1.19.2/`（1.16.2–1.19.2 共用的那一份）、`rendered/1.16.5/`（1.16.2–1.18.2 的渲染入口）、`screen-base/{1.16.0-1.16.4,1.16.5,1.17,1.17.1-1.18.1,1.18.2}/`、`screens/1.16-1.18/`；1.19.2 以後的分支與 `chat-hud/` 不在這一層（分別在 `platforms/fabric/1.19/shared/` 與 `platforms/fabric/1.20/shared/`），`rendered/1.19.2-plus` 只是掛載旗標、程式碼在 `platforms/fabric/shared/rendered-common/`。實際掛載關係以 `platforms/fabric/legacy/shared.gradle` 的 `sourceLayers` 為權威。
-   - 子專案（例如 `platforms/fabric/1.20/versions/1.20.4`）內部只有 `fabric.mod.json` 與版本相依性宣告，其 Java 代碼是在編譯時直接掛載共用目錄的 sourceSet。
+   - `platforms/fabric/legacy/shared/` 只是這一層的根目錄：`common/`（共用資源與工具）、`family/1.16.5-1.19.2/`（1.16.2–1.19.2 共用的那一份）、`rendered/1.16.5/`（1.16.2–1.18.2 的渲染入口）、`screen-base/{1.16.0-1.16.4,1.16.5,1.17,1.17.1-1.18.1,1.18.2}/`、`screens/1.16-1.18/`；1.19 的分支不在這一層（在 `platforms/fabric/1.19/shared/`），`rendered/1.19.2-plus` 只是掛載旗標、程式碼在 `platforms/fabric/shared/rendered-common/`。實際掛載關係以 `platforms/fabric/legacy/shared.gradle` 的 `sourceLayers` 為權威。
+   - 子專案（例如 `platforms/fabric/1.19/versions/1.19.4`）內部只有 `fabric.mod.json` 與版本相依性宣告，其 Java 代碼是在編譯時直接掛載共用目錄的 sourceSet。
 3. **Forge 共用層**：
-   - `platforms/forge/shared/` 封裝了現代 Forge 的 Client Mod 事件與 Mixin 進入點，1.16.5 至 1.20.1 共用同一套客戶端代碼。
-4. **1.21 以上三載入器共用層**：
-   - 從 Minecraft 1.21 起，三個載入器都以 Mojang 名稱編譯，所以畫面、執行環境、HUD 與 mixin 只有 `platforms/shared/client/` 一份；Fabric、Forge、NeoForge 各自只留入口類別與 metadata。
+   - `platforms/forge/shared/` 封裝了現代 Forge 的 Client Mod 事件與 Mixin 進入點，1.16.5 至 1.19.2 共用同一套客戶端代碼；1.20.1 起改用下一項的共用層，只留入口與 metadata。
+4. **1.20 以上三載入器共用層**：
+   - 從 Minecraft 1.20 起，三個載入器都以 Mojang 名稱編譯，所以畫面、執行環境、HUD 與 mixin 只有 `platforms/shared/client/` 一份；Fabric、Forge、NeoForge 各自只留入口類別與 metadata。
    - `common/` 是所有版本相同的部分；`api/<版本範圍>/` 只放少數直接接觸遊戲 API 的薄類別，目錄名稱就是掛載規則，由 `platforms/shared/client/layers.gradle` 解讀。`validateDualLayerApiParity` 會擋下重複、缺少與內容不同步的檔案。
 5. **NeoForge 座標層**：
-   - `platforms/neoforge/<版本>/build.gradle` 只有座標（Minecraft 版本、NeoForge 版本、Java release、entrypoint 層、metadata 層、要重用的 Forge 共用層）；
+   - `platforms/neoforge/<版本>/build.gradle` 只有座標（Minecraft 版本、NeoForge 版本、Java release 與載入器相依範圍）；
      所有 `sourceSets`、資源與編譯設定都在 `platforms/neoforge/shared.gradle`。
-   - 只有 NeoForge 真正獨有的東西留在 `platforms/neoforge/shared/`：`entrypoints/<layer>/` 的兩個 `@Mod`／client 類別，
-     以及 `metadata/<layer>/` 的 `universal-translator.neoforge.mixins.json`。
-   - 1.21 以上的畫面與翻譯來自 `platforms/shared/client/`，只從 Forge 樹取 `pack.mcmeta`；1.20.x 的其餘來源直接指向對應的 `platforms/forge/` 目錄，不保留副本。
-   - `./gradlew validateNeoForgeModuleCoordinates` 會驗證每個座標都解析得到目錄，且宣告的 Forge 層清單（含共用層與版本 override 的順序）與 Forge 樹自己的版本對應表一致。
+   - 只有 NeoForge 真正獨有的東西留在 `platforms/neoforge/shared/`：`entrypoints/<版本範圍>/` 的 `@Mod`／client 類別，
+     以及 `metadata/<版本範圍>/` 的 `universal-translator.neoforge.mixins.json`；目錄名稱就是掛載規則，模組不必宣告層。
+   - 畫面與翻譯來自 `platforms/shared/client/`，只從 Forge 樹取 `pack.mcmeta`；NeoForge 1.20.1 仍是 Forge 的 API 與混淆名稱，另有自己的建置腳本，並直接使用 Forge 1.20.1 的入口。
+   - `./gradlew validateNeoForgeModuleCoordinates` 會驗證每個模組的座標齊全、版本與目錄名稱相符，且恰好有一份 mixin 設定。
 
 ---
 

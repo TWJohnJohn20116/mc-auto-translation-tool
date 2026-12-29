@@ -82,7 +82,8 @@ abstract class SelfDrawnScreen extends GameScreen {
                 EditBox box = (EditBox) field.box;
                 box.setValue(value);
                 // A long address is recognised by its beginning, not by its tail.
-                box.moveCursorToStart(false);
+                box.setCursorPosition(0);
+                box.setHighlightPos(0);
             } else if (field.box instanceof MultiLineEditBox) {
                 ((MultiLineEditBox) field.box).setValue(value);
             }
@@ -291,7 +292,7 @@ abstract class SelfDrawnScreen extends GameScreen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         AbstractWidget area = panel.listOpen() ? null : areaAt(mouseX, mouseY);
-        if (area != null && area.mouseScrolled(mouseX, mouseY, scrollX, scrollY)) {
+        if (area != null && scroll(area, mouseX, mouseY, scrollX, scrollY)) {
             return true;
         }
         return panel.wheel(scrollY);

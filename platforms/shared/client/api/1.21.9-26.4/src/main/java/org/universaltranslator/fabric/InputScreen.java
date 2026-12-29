@@ -1,7 +1,6 @@
 package org.universaltranslator.fabric;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -12,7 +11,7 @@ import org.universaltranslator.core.ui.UiKey;
  *
  * <p>From Minecraft 1.21.9 on input arrives as events that know what they mean.
  */
-abstract class InputScreen extends Screen {
+abstract class InputScreen extends ScreenBase {
     InputScreen(Component title) {
         super(title);
     }

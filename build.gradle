@@ -143,10 +143,10 @@ tasks.register("validateMixinConfigs") {
                                 "gap until the bundled Mixin exposes JAVA_22 or newer."
                 )
             }
-            // Every forge/modern target shares one mixin dialect, so 1.20.1 belongs in this rule too:
-            // it is the most-used tree of the four and the source layer three NeoForge targets reuse,
-            // and leaving it out meant a single edited value could turn four published JARs from
-            // "skip a missing target" into "fail to load".
+            // The hooks of these targets were written to be skipped when their target is missing, and nothing
+            // checks at build time that it exists; a single edited value would turn "skip" into "fail to load".
+            // Forge 1.20.1 is built in this tree too, but its configuration is the shared one under
+            // forge/shared/mixins, whose targets verifyMixinTargets checks.
             if (relativeConfigPath.contains("/forge/modern/") &&
                     parsed.injectors?.defaultRequire != 0) {
                 throw new GradleException(
@@ -365,92 +365,111 @@ tasks.register("validateDualLayerApiParity") {
         def exemptMembers = [
                 // 1.21.2 replaced the managed drawing of rectangles.
                 "DrawBatch.java": [
-                        "1.21-1.21.1 -> 1.21.2-1.21.5": ["run"]
+                        "1.20-1.21.1 -> 1.21.2-1.21.5": ["run"]
                 ],
-                // The mouse event object came in 1.21.9, the drawing method was renamed in 1.21.11, 26.1 and 26.4.
+                // The mouse event object came in 1.21.9, the drawing method is public in 1.20 only and was renamed in 1.21.11, 26.1 and 26.4.
                 "DrawnButton.java": [
-                        "1.21-1.21.8 -> 1.21.9-1.21.10": ["onPress"],
+                        "1.20-1.21.8 -> 1.21.9-1.21.10": ["onPress", "renderWidget"],
                         "1.21.9-1.21.10 -> 1.21.11": ["renderWidget", "renderContents"],
                         "1.21.11 -> 26.1-26.3": ["renderContents", "extractContents"],
                         "26.1-26.3 -> 26.4": ["extractContents"]
                 ],
-                // 26.3 moved the call to another class.
+                // 1.21 brought the call that takes a path, 26.3 moved it to another class.
                 "FolderOpener.java": [
+                        "1.20-1.21.10 -> 1.21.11-26.2": ["open"],
                         "1.21.11-26.2 -> 26.3-26.4": ["open"]
                 ],
                 // 26.1 split the chat line call by who wrote the line.
                 "GameGui.java": [
-                        "1.21-1.21.11 -> 26.1-26.1.2": ["addChatLine"]
+                        "1.20-1.21.11 -> 26.1-26.1.2": ["addChatLine"]
+                ],
+                // 1.21 made the constructor private.
+                "GameIds.java": [
+                        "1.20-1.20.6 -> 1.21-1.21.10": ["of"]
                 ],
                 // Key categories, key events and the masked text box changed one after the other.
                 "GameInput.java": [
-                        "1.21-1.21.8 -> 1.21.9-1.21.11": ["key", "type", "mask"],
+                        "1.20-1.21.8 -> 1.21.9-1.21.11": ["key", "type", "mask"],
                         "1.21.9-1.21.11 -> 26.1-26.4": ["type"]
                 ],
                 // 1.21.6 draws in layers instead of by depth; 26.1 renamed the text calls.
                 "GamePainter.java": [
-                        "1.21-1.21.5 -> 1.21.6-1.21.11":
+                        "1.20-1.21.5 -> 1.21.6-1.21.11":
                                 ["<fields>", "text", "push", "pop", "translate", "scale", "layer", "onTop", "at"],
                         "1.21.6-1.21.11 -> 26.1-26.4": ["<fields>", "GamePainter", "text", "centeredText"]
                 ],
                 // The drawing hooks of a screen changed with every one of these.
                 "GameScreen.java": [
-                        "1.21-1.21.5 -> 1.21.6-1.21.11": ["<fields>", "render", "renderBackground"],
+                        "1.20-1.21.5 -> 1.21.6-1.21.11": ["<fields>", "render", "renderBackground"],
                         "1.21.6-1.21.11 -> 26.1-26.3": ["drawWidgets", "drawWidget", "render", "extractRenderState"],
                         "26.1-26.3 -> 26.4": ["<fields>", "drawWidgets", "drawWidget", "extractRenderState"]
                 ],
-                // The arguments of the sprite and texture calls.
+                // Before 1.20.2 the sprites are parts of one sheet; later the arguments of the calls changed.
                 "GameTextures.java": [
-                        "1.21-1.21.1 -> 1.21.2-1.21.5": ["draw", "sprite"],
+                        "1.20-1.20.1 -> 1.20.2-1.21.1": ["<fields>", "GameTextures", "sprite", "part"],
+                        "1.20.2-1.21.1 -> 1.21.2-1.21.5": ["draw", "sprite"],
                         "1.21.2-1.21.5 -> 1.21.6-1.21.10": ["draw", "sprite"],
                         "1.21.6-1.21.10 -> 1.21.11-26.3": ["draw", "sprite"],
                         "1.21.11-26.3 -> 26.4": ["draw", "sprite"]
                 ],
                 // 1.21.5 turned the hover events into records.
                 "HoverText.java": [
-                        "1.21-1.21.4 -> 1.21.5-26.4": ["of"]
+                        "1.20-1.21.4 -> 1.21.5-26.4": ["of"]
                 ],
                 // 1.21.9 wrapped mouse and key input in event objects.
                 "InputScreen.java": [
-                        "1.21-1.21.8 -> 1.21.9-26.4":
+                        "1.20-1.21.8 -> 1.21.9-26.4":
                                 ["mouseClicked", "mouseDragged", "mouseReleased", "keyPressed", "meaning"]
                 ],
                 // 1.21.11 renamed the class that names a resource.
                 "LanguageFiles.java": [
-                        "1.21-1.21.10 -> 1.21.11-26.4": ["of"]
+                        "1.20-1.21.10 -> 1.21.11-26.4": ["of"]
+                ],
+                // 1.20.3 renamed the class of plain text.
+                "LiteralText.java": [
+                        "1.20-1.20.2 -> 1.20.3-26.4": ["of"]
                 ],
                 // 1.21.6 renamed the call.
                 "Narration.java": [
-                        "1.21-1.21.5 -> 1.21.6-26.4": ["say"]
+                        "1.20-1.21.5 -> 1.21.6-26.4": ["say"]
                 ],
                 // 26.4 removed FormattedText.getString().
                 "PlainText.java": [
-                        "1.21-26.3 -> 26.4": ["of"]
+                        "1.20-26.3 -> 26.4": ["of"]
                 ],
                 // 1.21.9 brought the game profile that is a record.
                 "PlayerNames.java": [
-                        "1.21-1.21.8 -> 1.21.9-26.4": ["of"]
+                        "1.20-1.21.8 -> 1.21.9-26.4": ["of"]
+                ],
+                // 1.20.2 added the horizontal wheel and gave the background the mouse position.
+                "ScreenBase.java": [
+                        "1.20-1.20.1 -> 1.20.2-26.4":
+                                ["scroll", "mouseScrolled", "mouseScrolled#1", "renderBackground"]
                 ],
                 // 1.21.6 gave the vanilla box a builder and other drawing hooks.
                 "TextArea.java": [
-                        "1.21-1.21.5 -> 1.21.6-26.4":
+                        "1.20-1.21.5 -> 1.21.6-26.4":
                                 ["<fields>", "TextArea", "create", "hidden", "scrolled", "renderWidget",
                                 "renderBackground", "renderDecorations"]
                 ],
                 // Before 1.21.6 the box cannot be told to leave out its shadow; the drawing method was renamed later.
                 "TextBox.java": [
-                        "1.21-1.21.5 -> 1.21.6-1.21.11": ["<fields>", "setTextColor", "renderWidget"],
+                        "1.20-1.21.5 -> 1.21.6-1.21.11": ["<fields>", "setTextColor", "renderWidget"],
                         "1.21.6-1.21.11 -> 26.1-26.3": ["renderWidget", "extractWidgetRenderState"],
                         "26.1-26.3 -> 26.4": ["extractWidgetRenderState"]
                 ],
-                // Up to 1.21.10 the chat wraps a message itself, later the message does.
+                // Up to 1.20.4 one method does everything for a new message and draws the chat without a layer of the
+                // HUD around it; up to 1.21.10 the chat wraps a message itself, later the message does.
                 "mixin/ChatLinesMixin.java": [
-                        "1.21-1.21.10 -> 1.21.11":
+                        "1.20-1.20.4 -> 1.20.5-1.21.10":
+                                ["<fields>"] + handlers("rememberMessage", "wrapTranslation", "markLines",
+                                "enterChat", "leaveChat"),
+                        "1.20.5-1.21.10 -> 1.21.11":
                                 ["<fields>"] + handlers("rememberMessage", "wrapTranslation", "markLines")
                 ],
                 // The drawing methods take other arguments or have other names.
                 "mixin/DrawContextMixin.java": [
-                        "1.21-1.21.5 -> 1.21.6-1.21.11":
+                        "1.20-1.21.5 -> 1.21.6-1.21.11":
                                 handlers("translateTooltipLines", "translateString", "translateText",
                                 "translateOrderedText", "translateCenteredOrderedText", "dropShadow", "inkText",
                                 "inkCursor"),
@@ -459,34 +478,35 @@ tasks.register("validateDualLayerApiParity") {
                                 "translateOrderedText", "translateCenteredString", "translateCenteredText",
                                 "translateCenteredOrderedText")
                 ],
-                // 26.2 moved the HUD to another class and renamed its methods.
+                // 1.20.5 split the drawing of the HUD into layers; 26.2 moved it to another class and renamed them.
                 "mixin/InGameHudContextMixin.java": [
-                        "1.21-26.1.2 -> 26.2-26.4":
+                        "1.20-1.20.4 -> 1.20.5-26.1.2":
+                                handlers("enterChat", "leaveChat", "enterScoreboard", "leaveScoreboard",
+                                "enterTitle", "leaveTitle", "enterActionBar", "leaveActionBar"),
+                        "1.20.5-26.1.2 -> 26.2-26.4":
                                 handlers("enterChat", "leaveChat", "enterScoreboard", "leaveScoreboard",
                                 "enterTitle", "leaveTitle", "enterActionBar", "leaveActionBar")
                 ],
                 // The method that draws the whole HUD.
                 "mixin/InGameHudStatusIndicatorMixin.java": [
+                        "1.20-1.20.6 -> 1.21-1.21.11": handlers("renderStatusIndicator"),
                         "1.21-1.21.11 -> 26.1-26.1.2": handlers("renderStatusIndicator"),
                         "26.1-26.1.2 -> 26.2-26.3": ["<fields>"] + handlers("renderStatusIndicator"),
                         "26.2-26.3 -> 26.4": handlers("renderStatusIndicator")
                 ],
-                // 26.2 moved the HUD to another class and renamed its methods.
-                "mixin/PlayerListHudContextMixin.java": [
-                        "1.21-26.1.2 -> 26.2-26.3": handlers("enterPlayerList", "leavePlayerList"),
-                        "26.2-26.3 -> 26.4": handlers("enterPlayerList", "leavePlayerList")
-                ],
-                // 1.21.11 lays the language screen out with a header.
+                // 1.21 lays the language screen out anew when it is resized, 1.21.11 gives it a header.
                 "mixin/SettingsEntryMixin.java": [
+                        "1.20-1.20.6 -> 1.21-1.21.10": handlers("addSettings", "placeSettings"),
                         "1.21-1.21.10 -> 1.21.11-26.4": ["<fields>"] + handlers("addSettings", "placeSettings")
                 ],
                 // 26.4 rebuilt the sign screen from text fields.
                 "mixin/SignEditScreenMixin.java": [
-                        "1.21-26.3 -> 26.4": handlers("pushSignInput", "popSignInput")
+                        "1.20-26.3 -> 26.4": handlers("pushSignInput", "popSignInput")
                 ],
-                // 1.21.6 prepares a text before it draws it.
+                // 1.21.2 renamed the drawing methods; 1.21.6 prepares a text before it draws it.
                 "mixin/TextRendererMixin.java": [
-                        "1.21-1.21.5 -> 1.21.6-26.4":
+                        "1.20-1.21.1 -> 1.21.2-1.21.5": handlers("translatePreparedOrderedText"),
+                        "1.21.2-1.21.5 -> 1.21.6-26.4":
                                 handlers("translatePreparedString", "translatePreparedOrderedText")
                 ]
         ]
@@ -591,8 +611,9 @@ tasks.register("validateDualLayerApiParity") {
                 }
             }
         }
-        // Only the older versions sort what they draw by depth, and these two serve nothing else.
-        def olderOnly = ["BoxInk.java": "1.21.5", "DrawBatch.java": "1.21.5"]
+        // Only the older versions sort what they draw by depth, which is what the first two are for. The third
+        // hides a constructor from the copies that still name the class of the ids as it was up to 1.21.10.
+        def olderOnly = ["BoxInk.java": "1.21.5", "DrawBatch.java": "1.21.5", "GameIds.java": "1.21.10"]
         directoriesByFile.each { String relative, Map<String, String> directories ->
             def last = olderOnly[relative] ?: versions.last()
             def expected = versions.subList(0, versions.indexOf(last) + 1)
@@ -647,7 +668,10 @@ tasks.register("validateSharedPlatformLayouts") {
         // nothing but its coordinate-only build.gradle: the loader metadata is one template under
         // metadata/common, expanded from the ext.* values that module declares.
         def versionOwnedSources = fileTree("platforms") {
+            include "fabric/1.20/versions/*/src/**"
+            include "fabric/1.21/versions/*/src/**"
             include "fabric/26.x/26.*/src/**"
+            include "forge/modern/1.20.1/src/**"
             include "forge/1.21/versions/*/src/**"
             include "forge/26.x/versions/*/src/**"
             include "neoforge/1.20/versions/*/src/**/*.java"
@@ -681,7 +705,6 @@ tasks.register("validateSharedPlatformLayouts") {
             include "1.0-1.8/versions/*/src/**/fabric.mod.json"
             include "1.8-1.12/versions/*/src/**/fabric.mod.json"
             include "1.14-1.15/versions/*/src/**/fabric.mod.json"
-            include "1.21/versions/*/src/**/fabric.mod.json"
             exclude "**/build/**"
             exclude "**/.gradle/**"
         }.files.findAll { it.isFile() }
@@ -731,11 +754,13 @@ tasks.register("validateSharedPlatformLayouts") {
                 "platforms/fabric/1.8-1.12/shared/common/src/main/resources/fabric.mod.json",
                 "platforms/fabric/1.13/ornithe.gradle",
                 "platforms/fabric/1.13/legacy.gradle",
-                "platforms/fabric/1.21/shared.gradle",
-                "platforms/fabric/shared/client-1.21-26.x/client.gradle",
-                "platforms/fabric/shared/client-1.21-26.x/src/main/resources/fabric.mod.json",
-                "platforms/fabric/shared/client-1.21-26.x/src/main/resources/universal-translator.fabric.mixins.json",
-                "platforms/fabric/shared/client-1.21-26.x/src/client/java/org/universaltranslator/fabric/UniversalTranslatorFabricClient.java",
+                "platforms/fabric/shared/client-1.20-26.x/client.gradle",
+                "platforms/fabric/shared/client-1.20-26.x/version-remapped.gradle",
+                "platforms/fabric/shared/client-1.20-26.x/src/main/resources/fabric.mod.json",
+                "platforms/fabric/shared/client-1.20-26.x/mixins/1.20-1.20.4/src/main/resources/universal-translator.fabric.mixins.json",
+                "platforms/fabric/shared/client-1.20-26.x/mixins/1.20.5-1.20.6/src/main/resources/universal-translator.fabric.mixins.json",
+                "platforms/fabric/shared/client-1.20-26.x/mixins/1.21-26.4/src/main/resources/universal-translator.fabric.mixins.json",
+                "platforms/fabric/shared/client-1.20-26.x/src/client/java/org/universaltranslator/fabric/UniversalTranslatorFabricClient.java",
                 "platforms/fabric/modmenu/modmenu.gradle",
                 "platforms/fabric/26.x/shared.gradle",
                 "platforms/shared/client/sources.gradle",
@@ -751,24 +776,22 @@ tasks.register("validateSharedPlatformLayouts") {
                 "platforms/forge/1.21/shared/common/src/main/resources/pack.mcmeta",
                 "platforms/forge/26.x/shared.gradle",
                 "platforms/forge/26.x/shared/common/src/main/resources/pack.mcmeta",
-                "platforms/forge/shared/entrypoints/common/src/main/resources/universal-translator.forge.mixins.json",
-                "platforms/forge/shared/entrypoints/1.21-1.21.8/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeMod.java",
+                "platforms/forge/shared/mixins/1.20.1/src/main/resources/universal-translator.forge.mixins.json",
+                "platforms/forge/shared/mixins/1.21-26.4/src/main/resources/universal-translator.forge.mixins.json",
+                "platforms/forge/shared/entrypoints/1.20.1-1.21.8/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeMod.java",
                 "platforms/forge/shared/entrypoints/1.21.9-26.4/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeMod.java",
                 "platforms/neoforge/shared.gradle",
-                // 1.20.1 keeps a hand-written source set instead of applying neoforge/shared.gradle,
-                // so nothing else in this file described it; the two files it owns are the only
-                // per-version artefacts allowed on that tree.
+                // 1.20.1 cannot apply neoforge/shared.gradle, so it owns its metadata; these are the only
+                // per-version files allowed on that tree.
                 "platforms/neoforge/1.20.1/build.gradle",
                 "platforms/neoforge/1.20.1/src/main/resources/universal-translator.neoforge.mixins.json",
                 "platforms/neoforge/1.20.1/src/main/resources/META-INF/mods.toml",
                 // The single loader metadata template every NeoForge generation expands (20.2/20.4
                 // rename it to META-INF/mods.toml, which is the name FML reads on that generation).
                 "platforms/neoforge/shared/metadata/common/src/main/resources/META-INF/neoforge.mods.toml",
-                "platforms/neoforge/shared/metadata/1.20-1.20.4/src/main/resources/universal-translator.neoforge.mixins.json",
-                "platforms/neoforge/shared/metadata/1.20.6/src/main/resources/universal-translator.neoforge.mixins.json",
-                "platforms/neoforge/shared/metadata/1.21-26.4/src/main/resources/universal-translator.neoforge.mixins.json",
-                "platforms/neoforge/shared/entrypoints/1.20.2-1.20.4/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeMod.java",
-                "platforms/neoforge/shared/entrypoints/1.20.6/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeMod.java",
+                "platforms/neoforge/shared/metadata/1.20.2-1.20.4/src/main/resources/universal-translator.neoforge.mixins.json",
+                "platforms/neoforge/shared/metadata/1.20.6-26.4/src/main/resources/universal-translator.neoforge.mixins.json",
+                "platforms/neoforge/shared/entrypoints/1.20.2-1.20.6/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeMod.java",
                 "platforms/neoforge/shared/entrypoints/1.21-26.4/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeMod.java"
         ]
         def missing = requiredSharedFiles.findAll { !file(it).isFile() }
@@ -778,11 +801,9 @@ tasks.register("validateSharedPlatformLayouts") {
 
         def forbiddenLegacyCopies = []
         def fabricVersionDir = { String gv ->
-            gv.startsWith("1.16") ? "platforms/fabric/1.16/versions/${gv}" :
-            gv.startsWith("1.19") ? "platforms/fabric/1.19/versions/${gv}" :
-            "platforms/fabric/1.20/versions/${gv}"
+            "platforms/fabric/${gv.startsWith("1.16") ? "1.16" : "1.19"}/versions/${gv}"
         }
-        ["1.16.5", "1.19.2", "1.20.1"].each { gameVersion ->
+        ["1.16.5", "1.19.2"].each { gameVersion ->
             def vDir = fabricVersionDir(gameVersion)
             [
                     "FabricConfig.java",
@@ -834,12 +855,9 @@ tasks.register("validateSharedPlatformLayouts") {
                                 "org/universaltranslator/fabric/mixin/${name}")
             }
         }
-        ["1.19.2", "1.20.1"].each { gameVersion ->
-            ["ForgeLocalTextGuard.java", "RenderedTextBridge.java", "UniversalTranslatorForgeMod.java"].each { name ->
-                forbiddenLegacyCopies.add(
-                        "platforms/forge/modern/${gameVersion}/src/main/java/" +
-                                "org/universaltranslator/forge/${name}")
-            }
+        ["ForgeLocalTextGuard.java", "RenderedTextBridge.java", "UniversalTranslatorForgeMod.java"].each { name ->
+            forbiddenLegacyCopies.add(
+                    "platforms/forge/modern/1.19.2/src/main/java/org/universaltranslator/forge/${name}")
         }
         def duplicated = forbiddenLegacyCopies.findAll { file(it).exists() }
         if (!duplicated.isEmpty()) {
@@ -894,8 +912,7 @@ tasks.register("validateSharedPlatformLayouts") {
         // and the refresh interval are the same value in all of them and live in HudLabelCache, which
         // is what stopped the four copies from drifting apart by 1000L at a time.
         def hudLabelCaches = [
-                "platforms/fabric/shared/hud-indicator/src/client/java/org/universaltranslator/fabric/HudLabels.java",
-                "platforms/fabric/1.20/shared/family/1.20.1/src/client/java/org/universaltranslator/fabric/HudIndicatorLabels.java"
+                "platforms/fabric/shared/hud-indicator/src/client/java/org/universaltranslator/fabric/HudLabels.java"
         ]
         def ownRefreshConstant = ~/(?m)^\s*(?:private|public|protected)\s+static\s+final\s+long\s+\w*REFRESH\w*\s*=\s*\d+/
         def hudProblems = hudLabelCaches.findAll { source ->
@@ -980,7 +997,6 @@ tasks.register("validateSharedPlatformLayouts") {
                         "platforms/fabric/legacy/shared/screens/1.16-1.18/src/client/java/org/universaltranslator/fabric/ScreenWorkers.java"],
                 "org.universaltranslator.fabric.ScreenWorkerPool"         : [
                         "platforms/fabric/1.19/shared/screens/1.19-1.19.4/src/client/java/org/universaltranslator/fabric/ScreenWorkerPool.java",
-                        "platforms/fabric/1.20/shared/family/1.20.1/src/client/java/org/universaltranslator/fabric/ScreenWorkerPool.java",
                         "platforms/shared/client/common/src/main/java/org/universaltranslator/fabric/ScreenWorkerPool.java"],
                 "org.universaltranslator.forge.ScreenWorkers"             : [
                         "platforms/forge/modern/1.16.5/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java"],
@@ -996,8 +1012,6 @@ tasks.register("validateSharedPlatformLayouts") {
                         "platforms/fabric/1.13/shared/common/src/main/java/org/universaltranslator/fabric/HudLabels.java",
                         "platforms/fabric/1.13/shared/legacy-1.13.2/src/main/java/org/universaltranslator/fabric/HudLabels.java",
                         "platforms/fabric/1.14-1.15/shared/family/1.14-1.15-common/src/client/java/org/universaltranslator/fabric/HudLabels.java"],
-                "org.universaltranslator.fabric.HudIndicatorLabels" : [
-                        "platforms/fabric/1.20/shared/family/1.20.1/src/client/java/org/universaltranslator/fabric/HudIndicatorLabels.java"],
                 "org.universaltranslator.forge.HomeButtonGeometry"        : [
                         "platforms/forge/shared/common/src/main/java/org/universaltranslator/forge/HomeButtonGeometry.java"],
                 "org.universaltranslator.forge.ForgeConfigWriter"         : [
@@ -1052,7 +1066,6 @@ tasks.register("validateSharedPlatformLayouts") {
         // declaring JAVA_21 for a class file the compiler produced as 61, which Mixin only reports at
         // run time. Every module that spells the number out has to agree with the tree it lives in.
         def javaReleaseDeclaration = ~/(?m)^\s*(?:project\.)?ext\.(legacyJavaRelease|neoforgeJavaRelease|forgeJavaRelease)\s*=\s*(\d+)\s*$/
-        def neoforgeMetadataLayerDeclaration = ~/(?m)^\s*(?:project\.)?ext\.neoforgeMetadataLayer\s*=\s*["']([^"']+)["']/
         def treePrefixes = gradle.ext.treeJavaRelease.keySet()
                 .collect { it.toString() }
                 .sort { String left, String right -> right.length() <=> left.length() }
@@ -1068,15 +1081,7 @@ tasks.register("validateSharedPlatformLayouts") {
             if (!declarations.find()) {
                 return
             }
-            // NeoForge modules live under platforms/neoforge/<generation>/versions/<version>, which is
-            // not a treeJavaRelease key; the table is keyed by the metadata layer those modules name.
             def prefix = treePrefixes.find { relative.startsWith(it) }
-            if (prefix == null) {
-                def layer = text =~ neoforgeMetadataLayerDeclaration
-                if (layer.find()) {
-                    prefix = "platforms/neoforge/shared/metadata/${layer.group(1)}/".toString()
-                }
-            }
             def bounds = prefix == null ? null : gradle.ext.treeJavaRelease.get(prefix)
             declarations.reset()
             while (declarations.find()) {
@@ -1085,7 +1090,7 @@ tasks.register("validateSharedPlatformLayouts") {
                 if (bounds == null) {
                     releaseMismatches.add(
                             "${relative}: ${key} = ${value} cannot be checked, because no " +
-                                    "treeJavaRelease entry in settings.gradle covers ${prefix}; add " +
+                                    "treeJavaRelease entry in settings.gradle covers it; add " +
                                     "the tree to that table")
                 } else if (value < (bounds[0] as int) || value > (bounds[1] as int)) {
                     releaseMismatches.add(
@@ -1211,7 +1216,7 @@ def selectionColorSubjects = [
         "platforms/fabric/shared/screens-shared/src/client/java/org/universaltranslator/fabric/UniversalTranslatorSettingsScreen.java",
         "platforms/forge/modern/1.16.5/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java",
         "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyConfigScreen.java",
-        "platforms/forge/shared/screens/1.18.2-1.20.6/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java"
+        "platforms/forge/shared/screens/1.18.2-1.19.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java"
 ]
 
 // The layout rule has the same subjects for the wider anchor: every screen that draws the
@@ -1223,7 +1228,7 @@ def settingsLabelSubjects = [
         "platforms/fabric/shared/screens-shared/src/client/java/org/universaltranslator/fabric/UniversalTranslatorSettingsScreen.java",
         "platforms/forge/modern/1.16.5/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java",
         "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyConfigScreen.java",
-        "platforms/forge/shared/screens/1.18.2-1.20.6/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java"
+        "platforms/forge/shared/screens/1.18.2-1.19.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java"
 ]
 def requireDeclaredAnchorSubjects = { String guardName, Collection anchors, Collection candidates, Collection declaredWithoutAnchor ->
     def unaccounted = candidates.findAll { File candidate ->
@@ -1339,7 +1344,7 @@ tasks.register("validateOutgoingTranslationReentryGuards") {
     doLast {
         // Of the files that carry the anchor, the two the filename glob used to miss are the ones
         // nothing else covers: ClientBootstrap is the single re-entry implementation of every Fabric
-        // version and of Forge and NeoForge from 1.21 on, and LegacyClientEvents is what the 1.8.9/1.12.2
+        // version and of Forge and NeoForge from 1.20 on, and LegacyClientEvents is what the 1.8.9/1.12.2
         // assets ship. Deleting the finally block of either left `check` green while the same code in
         // the other Forge clients failed it, so the subjects are declared and compared with what the anchor
         // actually finds.
@@ -1348,12 +1353,9 @@ tasks.register("validateOutgoingTranslationReentryGuards") {
                 "platforms/forge/modern/1.16.5/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeClient.java",
                 "platforms/forge/modern/1.18.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeClient.java",
                 "platforms/forge/modern/1.19.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeClient.java",
-                "platforms/forge/modern/1.20.1/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeClient.java",
-                "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyClientEvents.java",
-                "platforms/neoforge/shared/entrypoints/1.20.2-1.20.4/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeClient.java",
-                "platforms/neoforge/shared/entrypoints/1.20.6/src/main/java/org/universaltranslator/forge/UniversalTranslatorNeoForgeClient.java"
+                "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyClientEvents.java"
         ]
-        // Two shapes carry the guard. The Forge clients, the NeoForge clients and the Fabric base class
+        // Two shapes carry the guard. The older Forge clients and the shared base class
         // set a boolean before the re-send and clear it in a finally block — static in the clients,
         // an instance field in the base class every Fabric client extends. The 1.8.9/1.12.2 client
         // keeps no flag: it remembers the outgoing line inside the runtime on both paths. That second
@@ -1481,8 +1483,8 @@ tasks.register("prepareReleaseAssets", Exec) {
 
 // NeoForge version modules are coordinate-only. Every coordinate they declare must
 // resolve to a real directory, the declared Minecraft version must match the directory
-// the module lives in, and the declared Forge source layer must be the one the matching
-// Forge tree uses. Without this a typo silently compiles the wrong source family.
+// the module lives in. The sources follow from that version, so a typo in it would silently
+// compile the wrong ones.
 tasks.register("validateNeoForgeModuleCoordinates") {
     group = "verification"
     description = "Checks that every NeoForge version module's coordinates resolve."
@@ -1491,16 +1493,13 @@ tasks.register("validateNeoForgeModuleCoordinates") {
         def required = [
                 "neoforgeMinecraftVersion",
                 "neoforgeVersion",
-                "neoforgeJavaRelease",
-                "neoforgeEntryLayer",
-                "neoforgeMetadataLayer",
-                "neoforgeForgeSharedRoot",
-                "neoforgeForgeLayers"
+                "neoforgeJavaRelease"
         ]
+        // Every module but 1.20.1 fills the shared loader metadata as well.
+        def requiredForTemplate = ["neoforgeLoaderVersion", "neoforgeDependencyRange", "neoforgeMinecraftRange"]
         def modules = fileTree("platforms/neoforge") {
-            // 1.20.1 does not apply neoforge/shared.gradle (its Mavenizer run would be re-triggered),
-            // but it must still reuse the same Forge layer, so it declares the same coordinates and
-            // is validated here with everything else.
+            // 1.20.1 does not apply neoforge/shared.gradle, which runs on Mojang's names only, but it
+            // declares the same coordinates and is validated here with everything else.
             include "1.20.1/build.gradle"
             include "1.20/versions/*/build.gradle"
             include "1.21/versions/*/build.gradle"
@@ -1512,8 +1511,6 @@ tasks.register("validateNeoForgeModuleCoordinates") {
             throw new GradleException("No NeoForge version modules were found to validate")
         }
 
-        def unquote = { String value -> value.trim().replaceAll('^"', '').replaceAll('"$', '') }
-        def quoteList = { String value -> (value =~ /"([^"]+)"/).collect { it[1] } }
         def coordinateValue = { String text, String name ->
             def matcher = text =~ /(?m)^\s*ext\.${name}\s*=\s*(.+)$/
             matcher.find() ? matcher.group(1).trim() : null
@@ -1538,7 +1535,8 @@ tasks.register("validateNeoForgeModuleCoordinates") {
             def text = module.getText("UTF-8")
             def directoryVersion = module.parentFile.name
 
-            required.each { name ->
+            def ownScript = relative.startsWith("platforms/neoforge/1.20.1/")
+            (ownScript ? required : required + requiredForTemplate).each { name ->
                 if (coordinateValue(text, name) == null) {
                     problems.add("${relative}: missing coordinate ${name}".toString())
                 }
@@ -1552,75 +1550,16 @@ tasks.register("validateNeoForgeModuleCoordinates") {
                                 "does not match its directory '${directoryVersion}'".toString())
             }
 
-            def entryLayer = coordinateValue(text, "neoforgeEntryLayer")
-            if (entryLayer != null &&
-                    !file("platforms/neoforge/shared/entrypoints/${unquote(entryLayer)}").isDirectory()) {
-                problems.add("${relative}: neoforgeEntryLayer does not resolve".toString())
-            }
-            // Declaring the entrypoint layer is not the same as mounting it: 1.20.1 keeps a hand-written
-            // source set (it cannot apply neoforge/shared.gradle without re-running the Mavenizer), so it
-            // takes its @Mod and client from the Forge 1.20.1 tree and an edit under
-            // entrypoints/1.20.2-1.20.4 never reaches that JAR. A module that opts out has to name the
-            // Forge tree it uses instead, so the "the three 1.20.x targets share one layer" reading stops
-            // being an assumption.
-            def entryLayerMounted = coordinateValue(text, "neoforgeEntryLayerMounted")
-            if (entryLayerMounted != null && unquote(entryLayerMounted) == "false") {
-                def forgeEntrySource = "platforms/forge/modern/${directoryVersion}/src/main/java"
-                if (!file(forgeEntrySource).isDirectory() || !text.contains(forgeEntrySource)) {
-                    problems.add(
-                            "${relative}: neoforgeEntryLayerMounted is false but the module does not mount " +
-                                    "${forgeEntrySource} for its @Mod entrypoint".toString())
-                }
-            }
-
-            def metadataLayer = coordinateValue(text, "neoforgeMetadataLayer")
-            if (metadataLayer != null &&
-                    !file("platforms/neoforge/shared/metadata/${unquote(metadataLayer)}").isDirectory()) {
-                problems.add("${relative}: neoforgeMetadataLayer does not resolve".toString())
-            }
-
-            def forgeRoot = coordinateValue(text, "neoforgeForgeSharedRoot")
-            if (forgeRoot != null && !file(unquote(forgeRoot)).isDirectory()) {
-                problems.add("${relative}: neoforgeForgeSharedRoot does not resolve".toString())
-            }
-
-            def forgeLayers = coordinateValue(text, "neoforgeForgeLayers")
-            if (forgeLayers != null) {
-                def names = quoteList(forgeLayers)
-                if (names.isEmpty()) {
-                    problems.add("${relative}: neoforgeForgeLayers lists no layers".toString())
-                }
-                // From 1.21 on only pack.mcmeta comes from the Forge tree; the code is the shared client of
-                // platforms/shared/client, whose layers follow from the version.
-                def sharesClient = forgeRoot != null &&
-                        unquote(forgeRoot) in ["platforms/forge/1.21/shared", "platforms/forge/26.x/shared"]
-                def validShape = sharesClient ? names == ["common"] : names.size() == 2 && names[0] == "common"
-                if (!validShape) {
-                    problems.add(
-                            ("${relative}: neoforgeForgeLayers must be [\"common\"" +
-                                    (sharesClient ? "" : ", <family layer>") + "], got ${names}").toString())
-                }
-                names.each { name ->
-                    if (forgeRoot != null && !file("${unquote(forgeRoot)}/${name}").isDirectory()) {
-                        problems.add("${relative}: Forge layer '${name}' does not resolve".toString())
-                    }
-                }
-            }
-
-            def extraRoots = coordinateValue(text, "neoforgeForgeExtraRoots")
-            if (extraRoots != null) {
-                quoteList(extraRoots).each { extra ->
-                    if (!file(extra).isDirectory()) {
-                        problems.add("${relative}: extra root '${extra}' does not resolve".toString())
-                    }
-                }
-            }
+            // The sources follow from the version alone, so all there is to check is that it is one the shared
+            // client knows; clientLayersOf throws for any other.
+            project.ext.clientLayersOf(directoryVersion)
+            def metadataRoot = file("platforms/neoforge/shared/metadata")
+            def metadataLayers = ownScript ? [] : project.ext.layersOf(metadataRoot, directoryVersion)
 
             // A mixin config that sits in the jar but is not registered by the loader metadata loads
             // no hooks at all — the game starts, the mod is "loaded", and nothing is translated with
             // not one error in the log. The registration line is hand-written in one shared template, so it
             // is cross-checked here instead of being trusted.
-            def declaredMetadataLayerName = metadataLayer == null ? null : unquote(metadataLayer)
             // The template is the one place the [[mixins]] registration is written now; a version
             // directory still holding a toml is a second copy and is rejected by
             // validateSharedPlatformLayouts, so both sources are read here.
@@ -1633,14 +1572,12 @@ tasks.register("validateNeoForgeModuleCoordinates") {
                 def registeredConfigs = (toml.getText("UTF-8") =~
                         /(?m)^\s*config\s*=\s*"([^"]+)"\s*$/).collect { it[1] }
                 registeredConfigs.each { configName ->
-                    def shipped = declaredMetadataLayerName == null ? null : file(
-                            "platforms/neoforge/shared/metadata/${declaredMetadataLayerName}" +
-                                    "/src/main/resources/${configName}")
-                    if (shipped == null || !shipped.isFile()) {
+                    def shipped = ownScript ? [new File(module.parentFile, "src/main/resources/${configName}")]
+                            : metadataLayers.collect { new File(metadataRoot, "${it}/src/main/resources/${configName}") }
+                    if (shipped.count { it.isFile() } != 1) {
                         problems.add(
-                                ("${relative}: " + relativePath(toml) + " registers '${configName}' but the " +
-                                        "'${declaredMetadataLayerName}' metadata layer does not ship that file")
-                                        .toString())
+                                ("${relative}: " + relativePath(toml) + " registers '${configName}', which has to " +
+                                        "come from exactly one of ${metadataLayers}").toString())
                     }
                 }
             }
@@ -1699,100 +1636,6 @@ tasks.register("validateNeoForgeModuleCoordinates") {
             throw new GradleException(
                     "NeoForge version modules must declare resolvable coordinates:\n" +
                             problems.sort().join("\n"))
-        }
-
-        // Cross-check the declared Forge layer against the Forge tree's own version->layer map. Naming the
-        // wrong family still resolves to a real directory, so only the Forge map can tell us it is the
-        // wrong one. From 1.21 on there is nothing to name but "common", and the version itself has to be
-        // one platforms/shared/client/layers.gradle knows.
-        //   forge/modern sourceLayers    = ["<version>": ["<layer>", ...]]
-        def mapBody = { File source, String mapName ->
-            def matcher = source.getText("UTF-8") =~ /(?s)def\s+${mapName}\s*=\s*\[(.*?)\n\]/
-            if (!matcher.find()) {
-                throw new GradleException("Could not read ${mapName} from ${relativePath(source)}")
-            }
-            matcher.group(1)
-        }
-        // Every key a map declares has to be understood by the regex that reads it. A re-laid-out map
-        // (array value where a string is expected, a key spelled with a nested map, a trailing entry on
-        // the closing line) used to parse to fewer entries than it declares and the cross-check then
-        // reported "cannot resolve the expected Forge layer", which points at the NeoForge module that
-        // is correct instead of at the map that changed shape.
-        def requireShape = { File source, String mapName, String body, int parsed, String expectedShape ->
-            def declared = (body =~ /(?m)^\s*"([^"]+)"\s*:/).size()
-            if (parsed != declared) {
-                throw new GradleException(
-                        "${mapName} in ${relativePath(source)} is not in the expected ${expectedShape} " +
-                                "shape: ${parsed} of ${declared} keys parsed")
-            }
-        }
-
-        def bodyModern = mapBody(file("platforms/forge/modern/shared.gradle"), "sourceLayers")
-        def parsedModern = 0
-        def layerByVersionModern = [:]
-        (bodyModern =~ /"([^"]+)"\s*:\s*\[([^\]]*)\]/).each { match ->
-            parsedModern++
-            def layers = (match[2] =~ /"([^"]+)"/).collect { it[1] }
-            layerByVersionModern[match[1]] = layers.join("/")
-        }
-        requireShape(file("platforms/forge/modern/shared.gradle"), "sourceLayers", bodyModern,
-                parsedModern, '"<version>": ["<layer>", ...]')
-
-        def crossCheckProblems = []
-        modules.each { module ->
-            def relative = relativePath(module).replace('\\', '/')
-            def text = module.getText("UTF-8")
-            def directoryVersion = module.parentFile.name
-
-            def declaredLayers = quoteList(coordinateValue(text, "neoforgeForgeLayers") ?: "")
-
-            def expected = null
-            def expectedLayers = null
-            def source = null
-            if (relative.startsWith("platforms/neoforge/1.20.1/")) {
-                // The hand-written 1.20.1 source set names platforms/forge/modern/1.20.1 plus the same
-                // shared layers the Forge tree maps 1.20.1 to.
-                expected = layerByVersionModern["1.20.1"]
-                source = "platforms/forge/modern/shared.gradle sourceLayers"
-            } else if (relative.startsWith("platforms/neoforge/1.21/versions/") ||
-                    relative.startsWith("platforms/neoforge/26.x/versions/")) {
-                project.ext.clientLayersOf(directoryVersion)
-                expectedLayers = ["common"]
-                source = "platforms/shared/client/layers.gradle"
-            } else if (relative.startsWith("platforms/neoforge/1.20/versions/")) {
-                // 1.20.2/1.20.4/1.20.6 have no Forge counterpart of their own; they reuse
-                // the Forge 1.20.1 sources, exactly as the pre-consolidation modules did.
-                expected = layerByVersionModern["1.20.1"]
-                source = "platforms/forge/modern/shared.gradle sourceLayers"
-            }
-
-            if (source == null) {
-                return
-            }
-            if (expectedLayers != null) {
-                if (declaredLayers != expectedLayers) {
-                    crossCheckProblems.add(
-                            "${relative}: neoforgeForgeLayers ${declaredLayers} must match " +
-                                    "${expectedLayers} from ${source} for ${directoryVersion}".toString())
-                }
-            } else if (expected == null) {
-                crossCheckProblems.add(
-                        "${relative}: cannot resolve the expected Forge layer for " +
-                                "${directoryVersion} from ${source}".toString())
-            } else if (!declaredLayers.contains(expected)) {
-                // A module listing only ["common"] used to short-circuit on the first non-common
-                // layer and was never cross-checked at all; requiring the expected layer by name
-                // makes that omission a failure instead of a silent pass.
-                crossCheckProblems.add(
-                        "${relative}: neoforgeForgeLayers ${declaredLayers} does not contain " +
-                                "'${expected}' from ${source} for ${directoryVersion}".toString())
-            }
-        }
-
-        if (!crossCheckProblems.isEmpty()) {
-            throw new GradleException(
-                    "NeoForge modules must reuse the same Forge source layer as their Forge " +
-                            "counterpart:\n" + crossCheckProblems.sort().join("\n"))
         }
     }
 }

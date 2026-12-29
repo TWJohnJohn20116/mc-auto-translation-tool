@@ -39,7 +39,7 @@ loader module is responsible only for:
 This lets legacy Forge and modern Fabric versions share the same algorithms while producing
 separate compatible JARs.
 
-From Minecraft 1.21 on, all three loaders compile against Mojang's names, so the settings screens, the runtime,
+From Minecraft 1.20 on, all three loaders compile against Mojang's names, so the settings screens, the runtime,
 the HUD and the mixins exist once, in `platforms/shared/client/`; Fabric, Forge and NeoForge keep only their entry point and
 metadata. `common/` is the same for every version, and `api/<version-range>/` holds the few thin classes that
 touch the game's API. The directory name is the rule for which versions mount it, read by `layers.gradle`. For a new

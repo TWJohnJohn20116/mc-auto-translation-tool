@@ -6,27 +6,17 @@ plugins {
 version = project.mod_version
 group = project.maven_group
 
-// This module keeps a hand-written source set instead of applying platforms/neoforge/shared.gradle
-// (that would pull the Forge project into configuration and re-trigger the Minecraft Mavenizer for
-// 3.5 minutes). The coordinates below are declarative only — nothing reads them at build time —
-// but they put 1.20.1 inside validateNeoForgeModuleCoordinates and validateSharedPlatformLayouts,
-// which previously described every NeoForge version except this one.
+// Minecraft 1.20.1 runs on obfuscated names, so this module needs another plugin, a refmap and Forge's own
+// packages, and cannot apply platforms/neoforge/shared.gradle. The sources are the shared ones all the same:
+// platforms/shared/client and the entry point of Forge 1.20.1, whose API this version of NeoForge still has.
 ext.neoforgeMinecraftVersion = minecraft_neoforge_1_20_1_version
 // Single source for the coordinate: legacyForge.enable below reads this same ext value, so the
 // declared version (which validateNeoForgeModuleCoordinates inspects) and the version the plugin
 // actually resolves can no longer drift apart.
 ext.neoforgeVersion = neoforge_1_20_1_version
 ext.neoforgeJavaRelease = 17
-ext.neoforgeEntryLayer = "1.20.2-1.20.4"
-// Declaring the layer above puts this module inside validateNeoForgeModuleCoordinates, but the layer
-// itself is not mounted: this source set comes from platforms/forge/modern/1.20.1, so an edit under
-// entrypoints/1.20.2-1.20.4 never reaches this JAR. The flag makes that exception checkable instead of
-// leaving "the three 1.20.x targets share one entrypoint layer" as an assumption.
-ext.neoforgeEntryLayerMounted = false
-ext.neoforgeMetadataLayer = "1.20-1.20.4"
-ext.neoforgeForgeSharedRoot = "platforms/forge/modern/shared"
-ext.neoforgeForgeLayers = ["common", "family/1.19.2-plus"]
-ext.neoforgeForgeExtraRoots = ["platforms/forge/modern/1.20.1"]
+ext.gameVersion = project.ext.neoforgeMinecraftVersion.toString()
+apply from: rootProject.file("platforms/shared/client/sources.gradle")
 
 base {
     archivesName = "mc-auto-translation-tool-neoforge-1.20.1"
@@ -54,39 +44,27 @@ legacyForge {
     }
 }
 
+// 用路徑而不是 project(":platform-forge-1.20.1")：後者會讓 settings.gradle 必須把整個 Forge 專案 include
+// 進來，於是 ForgeGradle 的 Minecraft Mavenizer 會在配置階段跑 3 分半（2026-10-04 實測 3:29.246），
+// 讓這個 job 變成 PR 裡最慢的一個。這裡只需要檔案，不需要那個專案被評估。
 def forgeLegacyShared = rootProject.file("platforms/forge/modern/shared")
-def forgeScreenShared = rootProject.file("platforms/forge/shared/screens/1.18.2-1.20.6")
+def entryRoot = rootProject.file("platforms/forge/shared/entrypoints")
+def entryPoints = layersOf(entryRoot, project.ext.gameVersion).collect { new File(entryRoot, "${it}/src/main/java") }
+def missingDirs = entryPoints.findAll { !it.isDirectory() }
+if (entryPoints.isEmpty() || !missingDirs.isEmpty()) {
+    throw new GradleException("Missing Forge entry points for ${project.ext.gameVersion} under " +
+            "${rootProject.relativePath(entryRoot)}: ${missingDirs.collect { it.path }.join(', ')}")
+}
 
 sourceSets {
     main {
-        java.srcDirs = [
-                // 用路徑而不是 project(":platform-forge-1.20.1")：後者會讓 settings.gradle 必須把
-                // 整個 Forge 專案 include 進來，於是 ForgeGradle 的 Minecraft Mavenizer 會在配置階段
-                // 跑 3 分半（2026-10-04 實測 3:29.246），讓這個 job 變成 PR 裡最慢的一個。這裡只需要
-                // 檔案路徑，不需要那個專案被評估。
-                rootProject.file("platforms/forge/modern/1.20.1/src/main/java"),
-                new File(forgeLegacyShared, "common/src/main/java"),
-                new File(forgeLegacyShared, "family/1.19.2-plus/src/main/java"),
-                // RenderedTextBridge and ForgeLocalTextGuard moved to shared Forge layers.
-                new File(rootProject.file("platforms/forge/shared"),
-                        "rendered-1.19.2-plus/src/main/java"),
-                new File(rootProject.file("platforms/forge/shared"),
-                        "local-guard-1.18.2-plus/src/main/java"),
-                new File(forgeScreenShared, "src/main/java"),
-                new File(rootProject.file("platforms/forge/shared/widgets/1.20.1-1.20.6"), "src/main/java"),
-                // ForgeConfig and the other files every Forge tree shares live in the global layer.
-                new File(rootProject.file("platforms/forge/shared"), "common/src/main/java"),
-                project(":translator-core").file("src/main/java")
-        ]
-        // Clearing the default resource directory left src/main/resources reachable only through the
-        // processResources copy spec, so anything that reads sourceSets.main.resources (IDE resource
-        // sync, withSourcesJar) never saw the mixin config or META-INF/mods.toml. List both
-        // directories instead; the duplicate copy from the explicit from(...) below is dropped by
-        // duplicatesStrategy = EXCLUDE.
-        resources.setSrcDirs([
-                "src/main/resources",
-                rootProject.file("platforms/shared/lang/json")
-        ])
+        java.srcDirs = project.ext.gameSourceDirs + entryPoints + [project(":translator-core").file("src/main/java")]
+        // The Fabric half of the shared bootstrap; it needs Fabric Loader.
+        java.exclude "**/FabricClientBootstrapBase.java"
+        // ForgeGui never calls the method this mixin hooks; HudEvents draws the status instead.
+        java.exclude "**/InGameHudStatusIndicatorMixin.java"
+        project.ext.gameResourceDirs.each { resources.srcDir it }
+        resources.srcDir rootProject.file("platforms/shared/lang/json")
     }
 }
 
@@ -137,8 +115,9 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 17
 }
 
-// The reverse mixin check the Fabric trees already run, and the one this module most needed: its own
-// mixins.json is the only list of the eleven @Mixin classes it compiles, and the shipped 1.4 JAR carried
-// InGameHudStatusIndicatorMixin while the config did not name it. A class in no config is applied by
-// nothing and `required: true` never complains about it, so the list is checked against the JAR here.
+// A mixin that is in no config is applied by nothing, and `required: true` never complains about it, so the list
+// in this module's mixins.json is checked against the classes in the JAR.
 apply from: rootProject.file("gradle/fabric-mixin-config-verify.gradle")
+// The shared mixins require all of their targets, so one that is missing here is a crash in the game.
+ext.mixinTargetClasspath = files({ sourceSets.main.compileClasspath })
+apply from: rootProject.file("gradle/mixin-target-verify.gradle")

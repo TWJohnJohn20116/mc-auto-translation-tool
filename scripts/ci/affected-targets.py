@@ -47,11 +47,11 @@ def _under(path, prefix):
 
 def _shared_client_targets(groups):
     # platforms/shared/client and the layers it mounts from platforms/fabric/shared are compiled by all
-    # three loaders from 1.21 on. NeoForge 26.x is only in legacy-targets.yml today; the prefix is
+    # three loaders from 1.20 on. NeoForge 26.x is only in legacy-targets.yml today; the prefix is
     # listed so that adding one to build.yml will not silently miss changes.
     return {
         name for name in names_of(groups, *GROUPS)
-        if name.split("-", 1)[-1].startswith(("1.21.", "26."))
+        if name.split("-", 1)[-1].startswith(("1.20.", "1.21.", "26."))
     }
 
 
@@ -59,8 +59,8 @@ def _fabric_targets(path, groups):
     fabric = {name for name in names_of(groups, *GROUPS) if name.startswith("fabric-")}
     if _under(path, "platforms/fabric/26.x"):
         return {"fabric-26.x"} & fabric
-    if _under(path, "platforms/fabric/shared/client-1.21-26.x"):
-        return {"fabric-1.21.x", "fabric-26.x"} & fabric
+    if _under(path, "platforms/fabric/shared/client-1.20-26.x"):
+        return {"fabric-1.20.x", "fabric-1.20.1", "fabric-1.21.x", "fabric-26.x"} & fabric
     if _under(path, "platforms/fabric/1.21"):
         return {"fabric-1.21.x"} & fabric
     if _under(path, "platforms/fabric/1.20"):
@@ -125,14 +125,14 @@ def _forge_targets(path, groups):
             if _under(path, prefix):
                 return names & all_names
         # modern/shared or an unlisted modern path is consumed by all modern Forge targets;
-        # neoforge-1.20.1 also builds from the modern tree.
+        # NeoForge 1.20.x takes pack.mcmeta from it.
         return {
             "forge-1.16.5", "forge-1.18.2", "forge-1.19.2", "forge-1.20.1", "neoforge-1.20.1",
         } & all_names
     if _under(path, "platforms/forge/legacy"):
         # Standalone Forge 1.8.9 / 1.12.2 live only in legacy-targets.yml, not in build.yml.
         return set()
-    # platforms/forge/shared (screens/widgets/entrypoints/common used by Forge and NeoForge),
+    # platforms/forge/shared (screens/mixins/entrypoints/common used by Forge and NeoForge),
     # platforms/forge/shared.gradle, and unknown Forge paths: every Forge-family target.
     return forge_family
 

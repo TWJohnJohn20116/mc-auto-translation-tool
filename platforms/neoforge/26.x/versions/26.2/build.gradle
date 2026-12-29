@@ -12,10 +12,6 @@ ext.neoforgeLoaderVersion = "[10,)"
 ext.neoforgeDependencyRange = "[26.2.0.59,26.3.0.0)"
 ext.neoforgeMinecraftRange = "[26.2,26.3)"
 ext.neoforgeJavaRelease = 25
-ext.neoforgeEntryLayer = "1.21-26.4"
-ext.neoforgeMetadataLayer = "1.21-26.4"
-ext.neoforgeForgeSharedRoot = "platforms/forge/26.x/shared"
-ext.neoforgeForgeLayers = ["common"]
 // Resource pack format from the client's version.json (26.2 = 88.0), not the data pack format (107).
 ext.neoforgeResourcePackFormat = 88
 

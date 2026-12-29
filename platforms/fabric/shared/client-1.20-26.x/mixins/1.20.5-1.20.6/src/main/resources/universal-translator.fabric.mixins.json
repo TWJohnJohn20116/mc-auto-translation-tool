@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "package": "org.universaltranslator.fabric.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "SettingsEntryMixin",
+    "ChatImageMixin",
+    "DrawContextMixin",
+    "ScreenMixin",
+    "SignEditScreenMixin",
+    "TextFieldWidgetMixin",
+    "CommandSuggestionsMixin",
+    "SplashRendererMixin",
+    "ClientLanguageMixin",
+    "TextRendererMixin",
+    "TextWidthMixin",
+    "InGameHudContextMixin",
+    "ChatLinesMixin",
+    "ChatComponentMixin",
+    "PlayerListHudContextMixin",
+    "BossBarHudContextMixin",
+    "InGameHudStatusIndicatorMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

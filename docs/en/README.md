@@ -201,7 +201,7 @@ The first run downloads about 502 MB in the background. Keep playing; you will s
 | <kbd>F8</kbd> | Turn translation on or off |
 | <kbd>U</kbd> | Open translation settings |
 
-You can change both keys in the game's key-binding settings (on Fabric 1.13–1.13.2, edit `settings-key` and `toggle-key` in `config/universal-translator.properties`). The “Translation settings” button at the top right of the title screen opens the same page, and so does the mods list if you have Mod Menu. On Minecraft 1.21 and later the button is a speech-bubble icon to the right of the search box on the Language screen instead.
+You can change both keys in the game's key-binding settings (on Fabric 1.13–1.13.2, edit `settings-key` and `toggle-key` in `config/universal-translator.properties`). The “Translation settings” button at the top right of the title screen opens the same page, and so does the mods list if you have Mod Menu. On Minecraft 1.20 and later the button is a speech-bubble icon to the right of the search box on the Language screen instead.
 
 ## Privacy
 

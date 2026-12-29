@@ -1,15 +1,16 @@
 // Which directories belong to a Minecraft version.
 //
-// The directory name is the whole rule: api/1.21-1.21.5 holds the classes 1.21 through 1.21.5 share and
+// The directory name is the whole rule: api/1.20-1.21.5 holds the classes 1.20 through 1.21.5 share and
 // api/26.4 the ones only 26.4 needs. Nothing else lists them, so a new range is a new directory, and a new
 // Minecraft version is one more entry in clientVersions plus the ranges that have to reach it.
 //
 //     apply from: rootProject.file("platforms/shared/client/layers.gradle")
-//     clientLayersOf("1.21.4")            // the names under api/: ["1.21-1.21.4", "1.21-1.21.5", ...]
+//     clientLayersOf("1.21.4")            // the names under api/: ["1.20-1.21.4", "1.20-1.21.5", ...]
 //     layersOf(someDirectory, "1.21.4")   // the same rule for another directory; "common" is left out
 
 // In release order. 26.4.1 is a hotfix of 26.4 and compiles exactly the same sources.
-ext.clientVersions = ["1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8",
+ext.clientVersions = ["1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4", "1.20.5", "1.20.6",
+                      "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8",
                       "1.21.9", "1.21.10", "1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4"]
 def versions = ext.clientVersions
 def hotfixes = ["26.4.1": "26.4"]

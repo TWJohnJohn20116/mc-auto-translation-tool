@@ -77,8 +77,9 @@ class AffectedTargetsTest(unittest.TestCase):
         self.assertEqual(expected, self.selected("platforms/forge/26.x/shared/common/src/main/java/X.java"))
         self.assertEqual(expected, self.selected("platforms/forge/26.x/shared.gradle"))
 
-    def test_the_shared_client_builds_every_loader_from_1_21_on(self):
+    def test_the_shared_client_builds_every_loader_from_1_20_on(self):
         clients = {
+            "fabric-1.20.x", "fabric-1.20.1", "forge-1.20.1", "neoforge-1.20.1",
             "fabric-1.21.x", "fabric-26.x",
             "forge-1.21.1", "forge-1.21.7", "forge-1.21.9", "forge-1.21.11",
             "neoforge-1.21.1", "neoforge-1.21.3", "neoforge-1.21.11",
@@ -111,7 +112,7 @@ class AffectedTargetsTest(unittest.TestCase):
     def test_forge_modern_1_20_1_is_shared_with_neoforge_1_20_1(self):
         self.assertEqual(
             {"forge-1.20.1", "neoforge-1.20.1"},
-            self.selected("platforms/forge/modern/1.20.1/src/main/java/X.java"),
+            self.selected("platforms/forge/modern/1.20.1/build.gradle"),
         )
         self.assertEqual({"forge-1.16.5"}, self.selected("platforms/forge/modern/1.16.5/src/main/java/X.java"))
         self.assertEqual({"forge-1.18.2"}, self.selected("platforms/forge/modern/1.18.2/src/main/java/X.java"))
@@ -127,8 +128,9 @@ class AffectedTargetsTest(unittest.TestCase):
             if name.startswith("forge-") or name.startswith("neoforge-")
         }
         for path in (
-            "platforms/forge/shared/screens/1.18.2-1.20.6/src/main/java/X.java",
-            "platforms/forge/shared/widgets/1.20.1-1.20.6/src/main/java/X.java",
+            "platforms/forge/shared/screens/1.18.2-1.19.2/src/main/java/X.java",
+            "platforms/forge/shared/entrypoints/1.20.1/src/main/java/X.java",
+            "platforms/forge/shared/mixins/1.20.1/src/main/resources/x.mixins.json",
             "platforms/forge/shared.gradle",
         ):
             with self.subTest(path=path):
@@ -157,7 +159,9 @@ class AffectedTargetsTest(unittest.TestCase):
             "platforms/fabric/1.19/versions/1.19.2/src/main/java/X.java": {"fabric-1.19.x", "fabric-1.19.2"},
             "platforms/fabric/1.20/versions/1.20.1/src/main/java/X.java": {"fabric-1.20.x", "fabric-1.20.1"},
             "platforms/fabric/1.21/shared/common/src/main/java/X.java": {"fabric-1.21.x"},
-            "platforms/fabric/shared/client-1.21-26.x/client.gradle": {"fabric-1.21.x", "fabric-26.x"},
+            "platforms/fabric/shared/client-1.20-26.x/client.gradle": {
+                "fabric-1.20.x", "fabric-1.20.1", "fabric-1.21.x", "fabric-26.x",
+            },
             "platforms/fabric/26.x/shared/common/src/client/java/X.java": {"fabric-26.x"},
             "platforms/fabric/1.13/shared/common/src/main/java/X.java": set(),
             "platforms/fabric/1.14-1.15/shared/common/src/main/java/X.java": set(),

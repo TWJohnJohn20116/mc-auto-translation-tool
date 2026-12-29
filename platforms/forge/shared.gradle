@@ -24,17 +24,17 @@ ext.gameVersion = project.name.startsWith("platform-forge-")
         : project.name
 apply from: rootProject.file("platforms/shared/client/sources.gradle")
 
-// Which entry point starts the mod. Forge replaced its event bus in 1.21.6 and gave the key mapping event
-// a bus of its own in 1.21.9; the @Mod class follows only the second change.
+// Which entry point starts the mod, and which mixins it lists. Forge replaced its event bus in 1.21.6 and gave
+// the key mapping event a bus of its own in 1.21.9; the @Mod class follows only the second change.
 def globalSharedRoot = rootProject.file("platforms/forge/shared")
 def entryRoot = new File(globalSharedRoot, "entrypoints")
 def entryPoints = layersOf(entryRoot, project.ext.gameVersion).collect { new File(entryRoot, "${it}/src/main/java") }
+def mixinRoot = new File(globalSharedRoot, "mixins")
 def metadata = [
-        // mods.toml, the mixin configuration, and the pack.mcmeta that belongs to the tree.
+        // mods.toml, the pack.mcmeta that belongs to the tree, and the mixin configuration.
         new File(globalSharedRoot, "common/src/main/resources"),
-        new File(globalSharedRoot, "entrypoints/common/src/main/resources"),
         rootProject.file("${project.ext.forgeTree}/shared/common/src/main/resources")
-]
+] + layersOf(mixinRoot, project.ext.gameVersion).collect { new File(mixinRoot, "${it}/src/main/resources") }
 def missingDirs = (entryPoints + metadata).findAll { !it.isDirectory() }
 if (!missingDirs.isEmpty()) {
     throw new GradleException("Missing Forge directories for ${project.ext.gameVersion}: " +

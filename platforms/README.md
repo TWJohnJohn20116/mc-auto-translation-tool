@@ -28,18 +28,16 @@ platforms/
 │  ├─ 1.19/               # Fabric 1.19.0 ~ 1.19.4 (5 versions)
 │  │  ├─ versions/        # 1.19, 1.19.1, 1.19.2, 1.19.3, 1.19.4
 │  │  └─ bundle/
-│  ├─ 1.20/               # Fabric 1.20.0 ~ 1.20.6 (6 versions)
+│  ├─ 1.20/               # Fabric 1.20.0 ~ 1.20.6 (7 versions)
 │  │  ├─ versions/        # 1.20, 1.20.1, 1.20.2, 1.20.3, 1.20.4, 1.20.5, 1.20.6
 │  │  └─ bundle/
 │  ├─ 1.21/               # Fabric 1.21.0 ~ 1.21.11 (12 versions)
 │  │  ├─ versions/
-│  │  ├─ shared/          # Key registration only; the rest is in platforms/shared/client
 │  │  └─ bundle/          # Aggregates 1.21.x
 │  ├─ 26.x/               # Fabric 26.1 through 26.4.1
 │  │  ├─ versions/
-│  │  ├─ shared/          # Key registration only; the rest is in platforms/shared/client
 │  │  └─ bundle/          # Aggregates 26.x
-│  ├─ legacy/shared/      # Shared rendering, HUD, and network layers for 1.14~1.20.6
+│  ├─ legacy/shared/      # Shared rendering, HUD, and network layers for 1.14~1.19.4
 │  └─ modmenu/            # Shared ModMenu API compatibility layer
 ├─ forge/
 │  ├─ legacy/             # Forge 1.8.9 & 1.12.2 (ForgeGradle 2.x, Gradle 4.9 wrapper)
@@ -52,14 +50,14 @@ platforms/
 │  ├─ 26.x/               # Forge 26.1 through 26.4.1
 │  │  ├─ versions/
 │  │  └─ shared/          # pack.mcmeta only
-│  └─ shared/             # Entry points of 1.21 and later; screens and Mixins of 1.16.5 through 1.20.1
+│  └─ shared/             # Entry points of 1.20.1 and later; screens and Mixins of 1.18.2 and 1.19.2
 ├─ neoforge/
 │  ├─ 1.20.1/             # NeoForge 47.1.106 (shares Forge 1.20.1 source layer)
 │  ├─ 1.20/versions/      # NeoForge 1.20.2, 1.20.4, 1.20.6
 │  ├─ 1.21/versions/      # NeoForge 1.21 through 1.21.11
 │  └─ 26.x/versions/      # NeoForge 26.1 through 26.4.1
 └─ shared/
-   ├─ client/             # Screens, runtime and mixins of Fabric, Forge and NeoForge from 1.21 on
+   ├─ client/             # Screens, runtime and mixins of Fabric, Forge and NeoForge from 1.20 on
    └─ lang/               # Language files of every loader
 ```
 

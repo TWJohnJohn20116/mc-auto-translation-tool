@@ -204,8 +204,9 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
   （2026-10-06 的 4 個 26.x toml 就是這樣）。
 - **NeoForge 版本目錄只放一份 `build.gradle`**：`platforms/neoforge/<線>/versions/<版本>/`
   底下**不得**再出現 `.java`、`*.mixins.json`、`assets/` 或 `META-INF/*.toml`。Java 進入點在
-  `platforms/neoforge/shared/entrypoints/<layer>/`，mixin 設定在
-  `platforms/neoforge/shared/metadata/<layer>/`，載入器元資料則只有**一份**模板：
+  `platforms/neoforge/shared/entrypoints/<版本範圍>/`，mixin 設定在
+  `platforms/neoforge/shared/metadata/<版本範圍>/`，目錄名稱就是掛載規則（與 `platforms/shared/client/api`
+  相同，由 `layers.gradle` 解讀），模組不宣告層。載入器元資料則只有**一份**模板：
   `platforms/neoforge/shared/metadata/common/src/main/resources/META-INF/neoforge.mods.toml`。
   `shared.gradle` 會展開 `${version}`、`${loaderVersion}`、`${dependencyRange}`、`${minecraftRange}`，
   並驗證兩個 range 的起點等於該模組宣告的 `ext.neoforgeVersion` / `ext.neoforgeMinecraftVersion`
@@ -213,23 +214,25 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
   檢查比對彼此。1.20.2／1.20.4 的 FML 只讀 `META-INF/mods.toml`，靠
   `ext.neoforgeLoaderMetadataName = "mods.toml"` 改名，不另外維護第二份模板。其餘資源一律指向對應的
   `platforms/forge/` 目錄。`build.gradle` 的 `validateSharedPlatformLayouts` 會擋下違規（含版本目錄
-  殘留的 toml），`validateNeoForgeModuleCoordinates` 會檢查座標解析、`[[mixins]]` 註冊與 Forge 層是否
-  對得上 Forge 樹自己的版本表。新增 NeoForge 版本時只要在 `build.gradle` 填座標（除了
+  殘留的 toml），`validateNeoForgeModuleCoordinates` 會檢查座標齊全、版本與目錄相符，以及 `[[mixins]]` 註冊的
+  設定檔恰好有一份。新增 NeoForge 版本時只要在 `build.gradle` 填座標（除了
   `neoforgeVersion` 還要填 `neoforgeLoaderVersion`、`neoforgeDependencyRange`、
-  `neoforgeMinecraftRange`）；只有當 NeoForge 的載入器 API 真的改變時，才新增一個 entrypoint 層。
+  `neoforgeMinecraftRange`）；只有當 NeoForge 的載入器 API 真的改變時，才拆開進入點的範圍。
   載入器版本同時是玩家的最低需求（Forge 的 `forgeVersion` 也是），所以選能編譯的較早版本，並確認 Modrinth
   的清單（`https://launcher-meta.modrinth.com/{forge,neo}/v0/manifest.json`）有這一版：26.4.1 曾要求
   Forge 68.0.2 與 NeoForge 26.4.1.5-beta，但 Modrinth App 只能裝到 68.0.0 與 26.4.1.3-beta，遊戲因此開不起來。
-  目前的分層（內容相同的版本共用一層）：
+  目前的進入點（畫面、翻譯與 mixin 全部來自 `platforms/shared/client`）：
 
-  | 層 | 版本 | 差異 |
-  | --- | --- | --- |
-  | `1.20.2-1.20.4` | 1.20.2、1.20.4 | `TickEvent`，`@Mod.EventBusSubscriber` |
-  | `1.20.6` | 1.20.6 | `ClientTickEvent.Post`，但仍沿用舊 `@Mod` 標註 |
-  | `1.21-26.4` | 1.21–26.4.1 | 入口只負責按鍵、每刻更新與送出聊天，其餘掛載 `platforms/shared/client`（與 Fabric、Forge 同一份）；版本差異都在那裡的 `api/<版本範圍>` |
+  | 目錄 | 內容 |
+  | --- | --- |
+  | `1.20.2-26.4` | `UniversalTranslatorNeoForgeClient`：按鍵、每刻更新與送出聊天 |
+  | `1.20.2-1.20.6`、`1.21-26.4` | `@Mod` 類別；1.20.x 的標註不能限定用戶端，改在建構子內判斷 |
+  | `1.20.2-1.20.4`、`1.20.6-26.4` | `ClientTicks`：每刻結束的事件（`TickEvent` 的階段，或 `ClientTickEvent.Post`） |
+  | `1.20.2-1.20.4` | 另有 `HudEvents` 與 `LoaderHudMixin`：這些版本的 HUD 由 NeoForge 自己的 `ExtendedGui` 繪製，不呼叫 `Gui.render` |
 
-  metadata 層則只有 3 種（`1.20-1.20.4`、`1.20.6`、`1.21-26.4`），差異在 mixin 清單
-  （1.20.x 沒有 `InGameHudStatusIndicatorMixin`；1.21 以上登記的是 `platforms/shared/client` 的 mixin，三個載入器的清單必須相同）與 `compatibilityLevel`。
+  mixin 設定有兩份（`1.20.2-1.20.4`、`1.20.6-26.4`），差別在 `compatibilityLevel`，以及前者以 `LoaderHudMixin`
+  取代 `InGameHudStatusIndicatorMixin`。Forge 1.20.1 與 NeoForge 1.20.1 同樣如此，`ForgeGui` 也不呼叫 `Gui.render`；
+  其餘 mixin 三個載入器必須相同（Fabric 1.20.x 另有 `ChatImageMixin`）。
 - 慢的目標不要放進 PR 必經的 `build.yml`：需要 ForgeGradle decompile 或大量舊版 remap 的目標放
   `legacy-targets.yml`。PR 的牆鐘時間由最慢的 job 決定——曾經有一個 job 序列跑 7 個舊版目標，
   讓整體變成 15.9 分；拆成各自獨立的 matrix job 平行跑之後瓶頸才回到單一目標。
@@ -245,13 +248,13 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
     `docs/en/THIRD_PARTY_OFFLINE.md` 會被打包進每顆 JAR，仍全量建置。
   - 共用層（`translator-core/`、`build.gradle`、`settings.gradle`、`gradle.properties`、`gradle/`、
     wrapper、`.github/`、`scripts/`）與任何無法辨識的路徑一律全量。`platforms/forge/26.x` 只建
-    Forge 26.x；`platforms/shared/client/` 建三個載入器的 1.21 與 26.x 目標（NeoForge 26.x 不在
+    Forge 26.x；`platforms/shared/client/` 建三個載入器的 1.20、1.21 與 26.x 目標（NeoForge 1.20.4、1.20.6 與 26.x 不在
     build.yml，改到這裡要另外手動觸發 `legacy-targets.yml`）；`platforms/forge/1.21` 同時建 Forge 與 NeoForge 的
     1.21 目標（NeoForge 從那裡取 `pack.mcmeta`）；`platforms/forge/modern/1.20.1` 同時建 legacy
     `forge-1.20.1` 與 `neoforge-1.20.1`；`platforms/forge/shared/` 建所有 Forge／NeoForge 目標。
   - Fabric 依版本樹映射：`1.16` 建 `fabric-1.16.x` 與 legacy `fabric-1.16.5`；`1.19`、`1.20` 同理
-    含 legacy 的 `1.19.2`／`1.20.1`；`platforms/fabric/shared/client-1.21-26.x`
-    同時建 `fabric-1.21.x` 與 `fabric-26.x`；其餘 `platforms/fabric/shared/`、`legacy/`、`modmenu/`、`bundles/` 等共用目錄建所有 Fabric 目標。
+    含 legacy 的 `1.19.2`／`1.20.1`；`platforms/fabric/shared/client-1.20-26.x`
+    同時建 `fabric-1.20.x`、`fabric-1.20.1`、`fabric-1.21.x` 與 `fabric-26.x`；其餘 `platforms/fabric/shared/`、`legacy/`、`modmenu/`、`bundles/` 等共用目錄建所有 Fabric 目標。
     只由 `legacy-targets.yml` 建置的樹（`platforms/forge/legacy/`、Fabric 1.0–1.15、
     `platforms/neoforge/1.20/` 與 `26.x/`）不選任何 build.yml 目標。
   - 空矩陣不能傳給 GitHub，所以腳本輸出只有 `none` 的哨兵；`platform-build`／`legacy-build` 的

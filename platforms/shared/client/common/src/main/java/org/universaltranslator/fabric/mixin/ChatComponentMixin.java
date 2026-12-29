@@ -23,21 +23,16 @@ abstract class ChatComponentMixin {
     @Shadow
     private boolean newMessageSinceScroll;
 
+    /** Wraps every message again and scrolls to the bottom. */
     @Shadow
-    private void refreshTrimmedMessages() {
-        throw new AssertionError();
-    }
+    public abstract void rescaleChat();
 
     @Shadow
     public abstract int getLinesPerPage();
 
-    // One method under three names: up to Minecraft 1.21.10, in 1.21.11, and from 26.1 on.
-    @Inject(
-            method = {
-                    "render(Lnet/minecraft/client/gui/GuiGraphics;IIIZ)V",
-                    "render(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IIZ)V",
-                    "extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V"},
-            at = @At("HEAD"))
+    // Its parameters differ from version to version, and Minecraft 26.1 renamed it. Where two methods share
+    // the name one calls the other, and only the first to run finds a request.
+    @Inject(method = {"render", "extractRenderState"}, at = @At("HEAD"))
     private void universalTranslator$layOutTranslations(CallbackInfo callback) {
         if (!ChatMessages.takeLayoutRequest()) {
             return;
@@ -49,8 +44,7 @@ abstract class ChatComponentMixin {
         boolean news = newMessageSinceScroll;
         int anchor = scrolled > 0 && scrolled < trimmedMessages.size()
                 ? universalTranslator$messagesUpTo(scrolled) : 0;
-        chatScrollbarPos = 0;
-        refreshTrimmedMessages();
+        rescaleChat();
         if (anchor > 0) {
             int row = 0;
             while (row < trimmedMessages.size() - 1 && universalTranslator$messagesUpTo(row) < anchor) {
