@@ -172,6 +172,28 @@ This option remains only for compatibility with 0.1.x configurations. The legacy
 has announced shutdown on 2026-09-30. Creating long-lived keys for new installations is not
 recommended; prefer Offline or LibreTranslate mode.
 
+### How keys are stored
+
+A key entered in the settings screen or typed into the file is saved in
+`config/universal-translator.properties` as an encrypted value starting with `enc:v1:`. Keys typed by
+hand, and clear-text keys left by older versions, are rewritten the next time the game starts. The
+master key that decrypts them lives outside the game directory, in
+`.universal-translator/secret.key` in your user home folder.
+
+- **What this protects**: a configuration file, `config` folder, modpack or instance backup you give
+  to someone else does not reveal your keys.
+- **What it does not protect**: programs running as the same system user (other mods and malware
+  included), and backups that copy your home folder as well. If the account may be compromised,
+  revoke the key with the provider.
+- **After moving to another computer or deleting `secret.key`**: the key shows as not set; enter it
+  again. The old encrypted value stays in the file until you do.
+- **If the home folder cannot be written** (some launchers or restricted environments): keys stay in
+  clear text.
+- **Going back to an older mod version**: it cannot read encrypted values, so enter the keys again.
+
+No system keyring is used: Java 8 has no common API for one, each system needs its own native code,
+and another mod in the same process could read the key just as well.
+
 ### LibreTranslate
 
 The default address, `http://127.0.0.1:5000/translate`, refers only to a local service on the user's

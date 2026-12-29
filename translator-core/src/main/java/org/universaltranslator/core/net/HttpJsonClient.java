@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 import javax.net.ssl.SSLException;
+import org.universaltranslator.core.SecretValues;
 import org.universaltranslator.core.TextPreview;
 import org.universaltranslator.core.UserAgent;
 
@@ -223,7 +224,8 @@ public final class HttpJsonClient {
                             + " (its error body could not be read)",
                     retryAfterSeconds, unreadable);
         }
-        String providerError = providerErrorText(response);
+        // Some servers quote the request back, and this message reaches the game log.
+        String providerError = SecretValues.hide(providerErrorText(response), "[key hidden]");
         HttpStatusException failure = new HttpStatusException(status,
                 "Translation service returned HTTP " + status
                         + (providerError == null ? "" : ": " + providerError), retryAfterSeconds);

@@ -218,7 +218,7 @@ Text is split on your computer first. Player names and server addresses stay whe
 | **Online language models** | Yes | Usually | DeepSeek, Qwen, Volcengine Ark, Zhipu, Gemini, Claude, Azure OpenAI and others |
 | **Custom HTTP JSON** | Depends on the address | Depends on the service | You define the request body, headers and response path |
 
-- The project never receives your game text and does not hold your keys. API keys are stored only in the current game instance's configuration file.
+- The project never receives your game text and does not hold your keys. API keys are stored encrypted in the current game instance's configuration file.
 - Remote services must use HTTPS.
 - Cache files use SHA-256 keys and never contain the original text.
 
