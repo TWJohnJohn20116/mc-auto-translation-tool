@@ -1,0 +1,35 @@
+name: 🧩 版本适配与模组兼容 / Compatibility
+description: 请求支持新版本或加载器，或与其他模组冲突。 New version support or a conflict with another mod.
+title: "[适配] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 🧩 版本适配与模组兼容 / Compatibility
+        提交前请先看 [兼容性矩阵](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/blob/main/docs/Zh-cn/COMPATIBILITY.md)。
+        Please check the compatibility matrix first.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 类型 / Kind
+      options:
+        - 支持新的 Minecraft 版本 / Support a new Minecraft version
+        - 支持某个版本的另一种加载器 / Support another loader
+        - 与其他模组或客户端冲突 / Conflict with another mod or client
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: 目标版本与加载器 / Game version and loader
+      placeholder: "1.21.11 Fabric"
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: 详细说明 / Details
+      description: 冲突请写明对方模组的名称、版本和下载链接，并附日志。 For conflicts, give the mod's name, version, link and a log.
+    validations:
+      required: true

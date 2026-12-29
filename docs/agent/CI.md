@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | 主要建置 | `.github/workflows/build.yml` | PR、push `main`、`workflow_dispatch` | workflow 靜態檢查（actionlint + shellcheck）、核心檢查、網站檢查（PR 動到 `website/`、`README.md` 或 `docs/` 才跑）、由 `plan` 依事件與變更路徑選出的 19 個平台目標與 7 個舊版目標（動態 matrix，各自獨立 job 平行跑）、發布資產驗證，最後由 `CI 總結` 彙總。這是 PR 必經路徑，牆鐘依變更範圍而異（實測見下方「受影響目標偵測」） |
 | 舊版目標 | `.github/workflows/legacy-targets.yml` | 每週排程（週一 03:17 UTC）、`workflow_dispatch` | 4 個 Ornithe／舊版 Fabric bundle（1.3.1–1.15）、2 個獨立 Forge 1.8.9／1.12.2 建置，以及 18 個 NeoForge 目標（1.20.4～26.4.1）。這些要 remap／decompile 或跑 Minecraft Mavenizer，刻意不放在 PR 路徑 |
-| 準備發布資產 | `.github/workflows/prepare-release.yml` | 只有 `workflow_dispatch` | 一鍵準備 `<mod_version>`：建置 54 個目標、收集到 `build/prepared-release/<version>/`、對完整 JAR 產生 `SHA256SUMS.txt`、跑 `verify_release_jars.py`，全量時上傳 `prepared-release-<version>` Actions artifact（原始 JAR＋checksum＋清單，保留 30 天）。在 `main` 上再開只提交 `downloads/<version>/release-assets.txt` 的 PR；非 `main` 只驗證與上傳 artifact，不開 PR。手動觸發，不在 PR 路徑上（一次約 10～20 分鐘牆鐘時間） |
+| 準備發布資產 | `.github/workflows/prepare-release.yml` | 只有 `workflow_dispatch` | 一鍵準備 `<mod_version>`：建置 54 個目標、收集到 `build/prepared-release/<version>/`、對完整 JAR 產生 `SHA256SUMS.txt`、跑 `verify_release_jars.py`，全量時上傳 `prepared-release-<version>` Actions artifact（原始 JAR＋checksum＋清單，保留 30 天）。同時用 `scripts/ci/release_banner.py` 與 `release_notes.py --write` 產生三語橫幅與日誌頁，橫幅另存 `release-banners-<version>` artifact。在 `main` 上再開只提交 `downloads/<version>/release-assets.txt`、橫幅與日誌頁的 PR，橫幅直接顯示在 PR 說明與執行摘要；非 `main` 只驗證與上傳 artifact，不開 PR。手動觸發，不在 PR 路徑上（一次約 10～20 分鐘牆鐘時間） |
 | 發布下載資產 | `.github/workflows/publish-release.yml` | push `main`（限特定路徑）、`workflow_dispatch` | 新版本從 `prepared-release-<version>` artifact 取回原始 JAR、比對版控清單、驗證原始與可安裝 JAR 後建立 GitHub Release；push 遇到既有 Release 只更新說明，`workflow_dispatch` 可重建目前版本，`dry_run=true` 供分支乾跑驗證 |
 | 部署官網 | `.github/workflows/deploy-pages.yml` | push `main`（`website/**` 或該 workflow 有變動）、`workflow_dispatch` | 以 `output: "export"` 建置 `website/`，用官方 Pages actions 部署 `website/dist/client` 到 `https://twjohnjohn20116.github.io/mc-auto-translation-tool/`；與 `build.yml` 的 `website` job 用相同的 `NEXT_PUBLIC_SITE_URL` 執行 `pnpm test`，首次啟用需管理員在 Settings → Pages 選 GitHub Actions |
 
@@ -164,7 +164,7 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
   - **不要**在 `publish-release.yml` 裡加回手寫清單或數字：它從 artifact 的 `SHA256SUMS.txt` 推導原始 JAR，
     再用兩條自我一致關係（`assets == jars + 1`、`checksum_lines == jars`）驗證可安裝資產，並以 `cmp`
     確認 artifact 內與實際縮減後的 `release-assets.txt` 都等於 `downloads/<version>/release-assets.txt`。
-    手寫清單在版本 bump 之後必然漂移，而 `prepare-release` 開的 PR 只 `git add -A downloads`（只有清單），
+    手寫清單在版本 bump 之後必然漂移，而 `prepare-release` 開的 PR 只 `git add -A downloads docs/releases`（清單、橫幅與日誌頁），
     沒有人會記得改那一段。
   - 每個目標的 `project` 與 `jar_dir` 也要對得上 `settings.gradle`（`jar_dir` 是專案目錄，JAR 會在
     它的 `build/release-assets`、`build/release` 或 `build/libs` 下）。收集時是用**版本號精確比對**
@@ -271,7 +271,8 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
 - **產物只在非 PR 的執行上傳**：個別建置的 `upload-artifact` 步驟都帶 `github.event_name != 'pull_request'`，
   `retention-days` 是 **3 天**；PR 是最頻繁的觸發來源，產物對審查沒有幫助卻會佔用儲存與頻寬。
   唯一例外是 `prepare-release.yml` 的 `prepared-release-<version>`：它只在全量 `workflow_dispatch` 上傳、
-  保留 **30 天**，是 `publish-release` 與 `build.yml` 發布驗證共用的交接產物；PR 本身仍不上傳任何產物。
+  保留 **30 天**，是 `publish-release` 與 `build.yml` 發布驗證共用的交接產物；同一次執行也會上傳幾百 KB 的
+  `release-banners-<version>` 供預覽橫幅。PR 本身仍不上傳任何產物。
   要取個別建置產物就手動觸發或看 push `main` 的執行。
 - `downloads/` 只保留目前 `mod_version` 的目錄，且目錄裡只有 `release-assets.txt`：`prepare-release.yml` 的
   `assemble` job 會在開 PR 前移除其他版本目錄，`git add -A downloads` 只會納入清單的新增與舊清單刪除。

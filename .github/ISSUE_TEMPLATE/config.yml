@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 安装与使用指南 / User guide
+    url: https://github.com/TWJohnJohn20116/mc-auto-translation-tool/blob/main/docs/Zh-cn/USER_GUIDE.md
+    about: 装不上、不知道怎么设置、模型下载中断，先看这里。 Setup and troubleshooting.
+  - name: 💬 QQ 交流群 1054795488 / QQ group
+    url: https://github.com/TWJohnJohn20116/mc-auto-translation-tool#作者与授权
+    about: 使用上的提问与闲聊。 Questions and chat.
+  - name: 🔒 安全漏洞（私下回报） / Security report
+    url: https://github.com/TWJohnJohn20116/mc-auto-translation-tool/security/advisories/new
+    about: 密钥外泄、任意代码执行等问题请不要公开发 Issue。 Please do not file these publicly.

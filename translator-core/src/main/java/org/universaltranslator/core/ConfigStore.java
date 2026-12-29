@@ -154,6 +154,13 @@ public final class ConfigStore {
         }
         Properties properties = ConfigSnapshot.migrated(stored);
         boolean migrated = ConfigSnapshot.configVersion(stored) < ConfigSnapshot.CURRENT_VERSION;
+        // Credentials still in clear are rewritten encrypted. A file from a newer version is left
+        // alone: rewriting it would drop the settings this version does not know.
+        if (ConfigSnapshot.configVersion(stored) <= ConfigSnapshot.CURRENT_VERSION
+                && ConfigSecrets.shouldEncrypt(stored)) {
+            migrated = true;
+        }
+        ConfigSecrets.reveal(properties);
         LocalConfigSecurity.restrictToOwner(file);
         ConfigSnapshot loaded = ConfigSnapshot.of(properties, file,
                 configDirectory.resolve(PersistentTranslationCache.FILE_NAME), this);
@@ -286,6 +293,7 @@ public final class ConfigStore {
         // Merge before the generation moves. The merge read can then still be answered by the copy
         // withXxx() just built — this process has not touched the file since.
         Properties staged = snapshot.properties();
+        ConfigSecrets.protect(staged, readProperties(file));
         saveCounter++;
         // Unique per attempt. Writers on the same path used to share one "<file>.tmp" name, and the
         // second writer's deleteIfExists removed the file the first one was still writing into.

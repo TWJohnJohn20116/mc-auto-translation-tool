@@ -1,0 +1,91 @@
+name: 🐛 问题反馈 / Bug report
+description: 功能不正常、显示错误、设置不生效。 Something does not work as expected.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 🐛 问题反馈 / Bug report
+        感谢反馈！信息越完整，修得越快。游戏打不开或闪退请改用「💥 崩溃」表单。
+        Thanks for reporting. For crashes, please use the crash form instead.
+
+        > ⚠️ 这里是**公开页面**。请勿贴出 API Key、服务器地址或私人聊天。
+        > This page is **public**. Never post API keys, server addresses or private chat.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: 提交前确认 / Before you submit
+      options:
+        - label: 我用的是最新版本 / I am on the latest release
+          required: true
+        - label: 我搜索过现有 Issue，没有重复的 / I searched existing issues
+          required: true
+  - type: input
+    id: mod-version
+    attributes:
+      label: 模组版本 / Mod version
+      placeholder: "1.4.1.2"
+    validations:
+      required: true
+  - type: input
+    id: minecraft-version
+    attributes:
+      label: Minecraft 版本 / Minecraft version
+      placeholder: "1.21.4"
+    validations:
+      required: true
+  - type: dropdown
+    id: loader
+    attributes:
+      label: 模组加载器 / Mod loader
+      options:
+        - Fabric
+        - Forge
+        - NeoForge
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 加载器版本、启动器与系统 / Loader version, launcher and OS
+      placeholder: "Fabric Loader 0.19.3, Prism Launcher, Windows 11"
+    validations:
+      required: true
+  - type: dropdown
+    id: provider
+    attributes:
+      label: 翻译方式 / Translation service
+      options:
+        - 离线模型 Lite / Offline Lite
+        - 离线模型 Quality / Offline Quality
+        - 自己运行的服务 / Self-hosted service
+        - 在线机器翻译 / Online machine translation
+        - 在线大模型 / Online LLM
+        - 自定义 HTTP JSON / Custom HTTP JSON
+        - 不确定或无关 / Not sure or not related
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      placeholder: |
+        1. 进入单人世界 / Join a single player world
+        2. 打开…… / Open ...
+        3. 看到…… / See ...
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果与预期结果 / What happened and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: attachments
+    attributes:
+      label: 截图与诊断包 / Screenshots and diagnostics
+      description: |
+        按 U →「翻译诊断」→「导出诊断包」，把 config 里生成的 zip 拖到这里。密钥与接口地址会被遮蔽，但调试记录可能含部分原文和译文，上传前请看一眼。
+        Press U, open the diagnostics page and export the bundle. Keys and endpoints are hidden, but the debug log can contain parts of the translated text.

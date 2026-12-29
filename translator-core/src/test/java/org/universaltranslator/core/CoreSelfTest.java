@@ -37,6 +37,9 @@ import java.util.zip.ZipOutputStream;
 /** Dependency-free checks that can also run on legacy Java-compatible builds. */
 public final class CoreSelfTest {
     public static void main(String[] args) throws Exception {
+        // Saving a configuration creates a master key; keep it out of the real home folder.
+        System.setProperty(ConfigSecrets.DIRECTORY_PROPERTY,
+                Files.createTempDirectory("universal-translator-secret").toString());
         org.universaltranslator.core.ui.UiPanelSelfTest.run();
         protectsDynamicScoreboardValues();
         skipsAlreadyChineseAndNonTextValues();
@@ -139,6 +142,10 @@ public final class CoreSelfTest {
         redactsDebugLogSecrets();
         writesAndRotatesTheDebugLog();
         exportsADiagnosticsBundle();
+        recognisesEveryCredentialSetting();
+        encryptsStoredCredentials();
+        keepsCredentialsWhenTheMasterKeyIsUnusable();
+        hidesKnownCredentialsByValue();
         System.out.println("CoreSelfTest: all checks passed");
     }
 
@@ -3457,6 +3464,158 @@ public final class CoreSelfTest {
             }
             Files.deleteIfExists(directory);
         }
+    }
+
+    /** A provider added later is covered only if its key names follow the rule; this catches one. */
+    private static void recognisesEveryCredentialSetting() {
+        Properties defaults = new Properties();
+        org.universaltranslator.core.provider.OnlineProviderConfig.applyDefaults(defaults);
+        for (String key : defaults.stringPropertyNames()) {
+            boolean looksSecret = key.contains("key") || key.contains("secret")
+                    || key.contains("token");
+            // youdao-app-key is the public application id that goes with youdao-secret.
+            boolean expected = looksSecret && !"youdao-app-key".equals(key);
+            assertTrue(ConfigSecrets.isSecretKey(key) == expected, key);
+        }
+        assertTrue(ConfigSecrets.isSecretKey("custom-service-3-api-key"));
+        assertTrue(ConfigSecrets.isSecretKey("custom-api-header.Authorization"));
+        assertFalse(ConfigSecrets.isSecretKey("custom-api-header.Accept"));
+        assertFalse(ConfigSecrets.isSecretKey("hotkey-toggle"));
+        // The settings screen never shows a SECRET field again; the file must treat the same ones.
+        for (org.universaltranslator.core.provider.ServiceField field
+                : org.universaltranslator.core.provider.ServiceField.all()) {
+            boolean secret = field.kind()
+                    == org.universaltranslator.core.provider.ServiceField.Kind.SECRET;
+            assertTrue(ConfigSecrets.isSecretKey(field.key()) == secret, field.key());
+        }
+        // Deleting a service the player added must not bring back a key that cannot be decrypted.
+        Properties onDisk = new Properties();
+        onDisk.setProperty("custom-service-1-api-key", "enc:v1:unreadable");
+        Properties removed = new Properties();
+        ConfigSecrets.protect(removed, onDisk);
+        assertTrue(removed.getProperty("custom-service-1-api-key") == null);
+        Properties kept = new Properties();
+        kept.setProperty("custom-service-1-name", "relay");
+        ConfigSecrets.protect(kept, onDisk);
+        assertEquals("enc:v1:unreadable", kept.getProperty("custom-service-1-api-key"));
+    }
+
+    private static void encryptsStoredCredentials() throws Exception {
+        Path directory = Files.createTempDirectory("universal-translator-encrypt");
+        Path file = directory.resolve(ConfigSnapshot.FILE_NAME);
+        String key = "plain-relay-key-for-migration";
+        String header = "header-credential-value";
+        ConfigStore store = new ConfigStore(ConfigStore.Quarantine.TIMESTAMPED,
+                ConfigStore.BoundedIntPolicy.CLAMP, false);
+        try {
+            // A current-version file written before encryption existed, or edited by hand.
+            Files.write(file, ("config-version=" + ConfigSnapshot.CURRENT_VERSION
+                    + "\nllm-api-key=" + key
+                    + "\ncustom-api-header.X-Auth-Token=" + header
+                    + "\ncustom-api-header.Accept=application/json\n")
+                    .getBytes(StandardCharsets.UTF_8));
+
+            ConfigSnapshot loaded = store.load(directory);
+            assertEquals(key, loaded.properties().getProperty("llm-api-key"));
+            Properties stored = readProperties(file);
+            assertTrue(stored.getProperty("llm-api-key").startsWith("enc:v1:"));
+            assertTrue(stored.getProperty("custom-api-header.X-Auth-Token").startsWith("enc:v1:"));
+            assertEquals("application/json", stored.getProperty("custom-api-header.Accept"));
+            String raw = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+            assertFalse(raw.contains(key));
+            assertFalse(raw.contains(header));
+
+            ConfigSnapshot reloaded = store.load(directory);
+            assertEquals(key, reloaded.properties().getProperty("llm-api-key"));
+            reloaded.save();
+            assertTrue(readProperties(file).getProperty("llm-api-key").startsWith("enc:v1:"));
+
+            // The file arrives on a computer with a different master key.
+            String sealed = readProperties(file).getProperty("llm-api-key");
+            String original = System.getProperty(ConfigSecrets.DIRECTORY_PROPERTY);
+            Path elsewhere = Files.createTempDirectory("universal-translator-other-key");
+            System.setProperty(ConfigSecrets.DIRECTORY_PROPERTY, elsewhere.toString());
+            try {
+                ConfigSnapshot foreign = store.load(directory);
+                assertEquals("", foreign.properties().getProperty("llm-api-key"));
+                foreign.save();
+                assertEquals(sealed, readProperties(file).getProperty("llm-api-key"));
+            } finally {
+                System.setProperty(ConfigSecrets.DIRECTORY_PROPERTY, original);
+                Files.deleteIfExists(elsewhere.resolve(ConfigSecrets.KEY_FILE));
+                Files.deleteIfExists(elsewhere);
+            }
+            // Back home nothing was lost.
+            assertEquals(key, store.load(directory).properties().getProperty("llm-api-key"));
+        } finally {
+            deleteFlatDirectory(directory);
+        }
+    }
+
+    private static void keepsCredentialsWhenTheMasterKeyIsUnusable() throws Exception {
+        Path directory = Files.createTempDirectory("universal-translator-plain");
+        Path file = directory.resolve(ConfigSnapshot.FILE_NAME);
+        String key = "plain-key-without-a-master-key";
+        String original = System.getProperty(ConfigSecrets.DIRECTORY_PROPERTY);
+        // A regular file where the key directory should be: it can never be created.
+        Path blocked = Files.createTempFile("universal-translator-blocked", ".tmp");
+        System.setProperty(ConfigSecrets.DIRECTORY_PROPERTY, blocked.toString());
+        try {
+            Files.write(file, ("llm-api-key=" + key + "\n").getBytes(StandardCharsets.UTF_8));
+            ConfigStore store = new ConfigStore(ConfigStore.Quarantine.MILLIS,
+                    ConfigStore.BoundedIntPolicy.FALLBACK, false);
+            ConfigSnapshot loaded = store.load(directory);
+            loaded.save();
+            assertEquals(key, readProperties(file).getProperty("llm-api-key"));
+            assertEquals(key, store.load(directory).properties().getProperty("llm-api-key"));
+        } finally {
+            System.setProperty(ConfigSecrets.DIRECTORY_PROPERTY, original);
+            Files.deleteIfExists(blocked);
+            deleteFlatDirectory(directory);
+        }
+    }
+
+    /** Keys that no pattern recognises: short, no digits, no credential name in front. */
+    private static void hidesKnownCredentialsByValue() throws Exception {
+        Path directory = Files.createTempDirectory("universal-translator-known");
+        Path configFile = directory.resolve(ConfigSnapshot.FILE_NAME);
+        Path logFile = directory.resolve(DebugLog.FILE_NAME);
+        String relay = "quietriverstone";
+        String baidu = "maplewindow";
+        try {
+            Files.write(configFile, ("deepl-api-key=" + relay + "\nbaidu-secret: " + baidu + "\n")
+                    .getBytes(StandardCharsets.UTF_8));
+            Files.write(logFile, ("server said " + relay + " and " + baidu + " are wrong\n")
+                    .getBytes(StandardCharsets.UTF_8));
+
+            Path archive = DiagnosticsBundleExporter.export(directory, configFile, logFile,
+                    "fabric-1.21.x", Collections.singletonList("status " + relay));
+            for (Map.Entry<String, String> entry : readArchive(archive).entrySet()) {
+                assertFalse(entry.getValue().contains(relay), entry.getKey());
+                assertFalse(entry.getValue().contains(baidu), entry.getKey());
+            }
+            assertFalse(DebugLog.redact("rejected " + relay).contains(relay));
+        } finally {
+            deleteFlatDirectory(directory);
+        }
+    }
+
+    private static Properties readProperties(Path file) throws Exception {
+        Properties properties = new Properties();
+        try (java.io.Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            properties.load(reader);
+        }
+        return properties;
+    }
+
+    private static void deleteFlatDirectory(Path directory) throws Exception {
+        File[] leftovers = directory.toFile().listFiles();
+        if (leftovers != null) {
+            for (File leftover : leftovers) {
+                leftover.delete();
+            }
+        }
+        Files.deleteIfExists(directory);
     }
 
     /** Reads a zip archive into a name to text map. */

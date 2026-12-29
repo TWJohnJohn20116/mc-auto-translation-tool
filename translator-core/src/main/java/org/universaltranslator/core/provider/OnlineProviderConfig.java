@@ -1,5 +1,6 @@
 package org.universaltranslator.core.provider;
 
+import org.universaltranslator.core.SecretValues;
 import org.universaltranslator.core.DebugLog;
 import org.universaltranslator.core.TranslationPrompt;
 import org.universaltranslator.core.TranslationProvider;
@@ -153,6 +154,8 @@ public final class OnlineProviderConfig {
                 }
             }
         }
+        // Every service is configured through here, so this is where logs learn what to hide.
+        SecretValues.remember(copy);
         return new OnlineProviderConfig(copy);
     }
 
