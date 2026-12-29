@@ -8,6 +8,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.universaltranslator.fabric.RenderedTextBridge;
 import org.universaltranslator.fabric.TranslationRenderContext;
 
@@ -47,6 +48,28 @@ abstract class TextFieldWidgetMixin {
             GuiGraphicsExtractor graphics, CallbackInfo callback) {
         RenderedTextBridge.surface("text-field-input-pop-26.x",
                 universalTranslator$popTextInputSurface);
+        TranslationRenderContext.popTextInput();
+    }
+
+    // The field also measures what is being typed outside of drawing, and measuring translates too.
+
+    @Inject(method = "updateTextPosition", at = @At("HEAD"), require = 0)
+    private void universalTranslator$pushPosition(CallbackInfo callback) {
+        TranslationRenderContext.pushTextInput();
+    }
+
+    @Inject(method = "updateTextPosition", at = @At("RETURN"), require = 0)
+    private void universalTranslator$popPosition(CallbackInfo callback) {
+        TranslationRenderContext.popTextInput();
+    }
+
+    @Inject(method = {"canChangeValueTo", "getScreenX"}, at = @At("HEAD"), require = 0)
+    private void universalTranslator$pushMeasure(CallbackInfoReturnable<?> callback) {
+        TranslationRenderContext.pushTextInput();
+    }
+
+    @Inject(method = {"canChangeValueTo", "getScreenX"}, at = @At("RETURN"), require = 0)
+    private void universalTranslator$popMeasure(CallbackInfoReturnable<?> callback) {
         TranslationRenderContext.popTextInput();
     }
 }

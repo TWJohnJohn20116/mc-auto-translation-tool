@@ -8,6 +8,7 @@
     "ScreenMixin",
     "SignEditScreenMixin",
     "TextFieldWidgetMixin",
+    "CommandSuggestionsMixin",
     "TextRendererMixin",
     "InGameHudContextMixin",
     "GuiMessageMixin",
