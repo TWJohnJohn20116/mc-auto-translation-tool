@@ -169,6 +169,8 @@ public final class DiagnosticsLogExporter {
             String keyPlaceholder
     ) {
         String clean = value == null ? "" : value.replace('\r', ' ').replace('\n', ' ').trim();
+        // By value first, while every credential is still in one piece.
+        clean = SecretValues.hide(clean, keyPlaceholder);
         clean = ADDRESS.matcher(clean).replaceAll(Matcher.quoteReplacement(addressPlaceholder));
         clean = JSON_SECRET.matcher(clean)
                 .replaceAll("\"$1\":\"" + Matcher.quoteReplacement(secretPlaceholder) + "\"");

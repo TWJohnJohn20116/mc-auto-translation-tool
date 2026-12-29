@@ -1,5 +1,6 @@
 package org.universaltranslator.core.provider;
 
+import org.universaltranslator.core.SecretValues;
 import org.universaltranslator.core.net.JsonStrings;
 
 import java.io.IOException;
@@ -40,7 +41,7 @@ final class ProviderErrors {
 
     private static Exception classify(String provider, String response, String code, String message) {
         String detail = (code == null ? "" : " (" + code + ")")
-                + (message == null ? "" : ": " + message);
+                + (message == null ? "" : ": " + SecretValues.hide(message, "[key hidden]"));
         String hint = hintFor(code);
         if (isRateLimited(code)) {
             return new IOException(provider + " rate limit" + detail

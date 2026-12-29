@@ -6,6 +6,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.io.Reader;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
@@ -17,7 +18,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Properties;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -37,6 +41,10 @@ public final class DiagnosticsBundleExporter {
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT);
     /** Archives kept in the configuration directory; the oldest ones are deleted before a new one. */
     private static final int MAXIMUM_RETAINED_EXPORTS = 5;
+
+    /** Indentation, name, separator and value of one line of a properties file. */
+    private static final Pattern SETTING =
+            Pattern.compile("(\\s*)([^=:\\s#!][^=:\\s]*)(\\s*[=:]\\s*|\\s+)(.*)");
 
     private DiagnosticsBundleExporter() {
     }
@@ -64,6 +72,8 @@ public final class DiagnosticsBundleExporter {
         }
         Files.createDirectories(configDirectory);
         DiagnosticsLogExporter.prune(configDirectory, FILE_PREFIX, MAXIMUM_RETAINED_EXPORTS);
+        // A key typed into the file since it was loaded must not survive in the log slice either.
+        rememberSecrets(configFile);
         Path output = DiagnosticsLogExporter.reserve(configDirectory,
                 FILE_PREFIX + LocalDateTime.now().format(FILE_TIME), ".zip");
         // Written under a temporary name and moved onto the reserved one afterwards. Writing straight
@@ -83,9 +93,10 @@ public final class DiagnosticsBundleExporter {
                 put(zip, "environment.txt", environment(platform));
                 put(zip, "diagnostics.txt", report(diagnosticLines, configFile));
                 putRedactedFile(zip, "config.properties", configFile,
-                        "# The configuration is redacted: keys, tokens and endpoints are replaced.");
+                        "# The configuration is redacted: keys, tokens and endpoints are replaced.",
+                        true);
                 putRedactedFile(zip, "debug.log", debugLogFile,
-                        "# Debug logging was off, so no log was written.");
+                        "# Debug logging was off, so no log was written.", false);
             }
             DiagnosticsLogExporter.moveIntoPlace(temporary, output);
         } catch (IOException | RuntimeException failed) {
@@ -116,7 +127,8 @@ public final class DiagnosticsBundleExporter {
             ZipOutputStream zip,
             String name,
             Path source,
-            String missingComment
+            String missingComment,
+            boolean settings
     ) throws IOException {
         zip.putNextEntry(new ZipEntry(name));
         if (source == null || !Files.isRegularFile(source)) {
@@ -128,10 +140,37 @@ public final class DiagnosticsBundleExporter {
                 new InputStreamReader(Files.newInputStream(source), tolerantUtf8()), 8192)) {
             String line;
             while ((line = reader.readLine()) != null) {
-                zip.write((DebugLog.redact(line) + '\n').getBytes(StandardCharsets.UTF_8));
+                String clean = settings ? redactSetting(line) : DebugLog.redact(line);
+                zip.write((clean + '\n').getBytes(StandardCharsets.UTF_8));
             }
         }
         zip.closeEntry();
+    }
+
+    /** A credential setting loses its value by name, whatever the value looks like. */
+    private static String redactSetting(String line) {
+        Matcher setting = SETTING.matcher(line);
+        if (setting.matches() && ConfigSecrets.isSecretKey(setting.group(2))
+                && !setting.group(4).isEmpty()) {
+            return setting.group(1) + setting.group(2) + setting.group(3) + "[hidden]";
+        }
+        return DebugLog.redact(line);
+    }
+
+    /** Best effort: an unreadable configuration must not stop the export. */
+    private static void rememberSecrets(Path configFile) {
+        if (configFile == null || !Files.isRegularFile(configFile)) {
+            return;
+        }
+        Properties stored = new Properties();
+        try (Reader reader = new InputStreamReader(
+                Files.newInputStream(configFile), tolerantUtf8())) {
+            stored.load(reader);
+        } catch (IOException | RuntimeException unreadable) {
+            return;
+        }
+        ConfigSecrets.reveal(stored);
+        SecretValues.remember(stored);
     }
 
     /**
