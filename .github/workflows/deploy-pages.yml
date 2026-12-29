@@ -70,7 +70,7 @@ jobs:
           test -s og-card.png
 
       - name: 封裝靜態產物
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           path: website/dist/client
 
