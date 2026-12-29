@@ -1,0 +1,75 @@
+name: 💥 崩溃或无法启动 / Crash
+description: 游戏打不开、闪退或卡死。 The game fails to start, crashes or freezes.
+title: "[Crash] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 💥 崩溃或无法启动 / Crash report
+        先确认 `mods` 里只有**一个** `MCAutoTranslationTool-*`，并且版本和加载器对得上；Fabric 还需要 Fabric API 与足够新的 Loader。
+        First check that only one jar of this mod is installed and that it matches your game and loader.
+
+        > ⚠️ 日志**没有经过清洗**，上传前请删掉 API Key、用户名和服务器地址。
+        > Logs are **not redacted**. Remove keys, user names and server addresses before uploading.
+  - type: input
+    id: mod-version
+    attributes:
+      label: 模组版本 / Mod version
+      placeholder: "1.4.1.2"
+    validations:
+      required: true
+  - type: input
+    id: minecraft-version
+    attributes:
+      label: Minecraft 版本 / Minecraft version
+      placeholder: "26.4.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: loader
+    attributes:
+      label: 模组加载器 / Mod loader
+      options:
+        - Fabric
+        - Forge
+        - NeoForge
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 加载器版本、启动器、Java 与系统 / Loader, launcher, Java and OS
+      placeholder: "NeoForge 21.4.157, Modrinth App, Java 21, Windows 11"
+    validations:
+      required: true
+  - type: dropdown
+    id: moment
+    attributes:
+      label: 什么时候发生 / When does it happen
+      options:
+        - 启动游戏时 / While starting
+        - 进入世界或服务器时 / Joining a world or server
+        - 打开某个界面时 / Opening a screen
+        - 游戏进行中 / While playing
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 发生经过 / What happened
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 崩溃报告与日志 / Crash report and log
+      description: |
+        把 `crash-reports/` 里最新的文件和 `logs/latest.log` 拖到这里。 Drag both files here.
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: 同时安装的其他模组 / Other installed mods
+      description: 只装本模组时是否仍然崩溃？ Does it still crash with only this mod?

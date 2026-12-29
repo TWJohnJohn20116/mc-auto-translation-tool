@@ -1,0 +1,34 @@
+name: 🛠 工程改进 / Engineering task
+description: 给开发者：重构、测试、构建与发布流程。 For contributors working on the code.
+title: ""
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 🛠 工程改进 / Engineering task
+        标题请直接写问题本身。 Describe the problem in the title.
+  - type: textarea
+    id: background
+    attributes:
+      label: 背景 / Background
+      description: 现状是什么？请附文件路径或数字。 Current state, with paths or numbers.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: 影响 / Impact
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议做法 / Proposal
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准 / Acceptance criteria
+    validations:
+      required: true

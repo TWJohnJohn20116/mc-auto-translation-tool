@@ -1,0 +1,67 @@
+name: 🌐 翻译问题 / Translation issue
+description: 漏翻、错翻、排版错乱、名字被翻译。 Missing, wrong or badly formatted translations.
+title: "[翻译] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 🌐 翻译问题 / Translation issue
+        请尽量附上**原文**和截图。做成图片的文字目前无法识别。
+        Please include the original text and a screenshot. Text drawn as an image cannot be captured.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 问题类型 / Kind of problem
+      options:
+        - 没有翻译 / Not translated
+        - 译文错误 / Wrong translation
+        - 颜色或排版错乱 / Broken style or layout
+        - 不该翻的内容被翻了 / Translated but should not be
+        - 原文与译文来回闪烁 / Flickering
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: 出现位置 / Where
+      multiple: true
+      options:
+        - 聊天 / Chat
+        - 计分板或 Tab / Scoreboard or player list
+        - 标题、动作栏或 Boss Bar / Titles, action bar or boss bar
+        - 物品名称与说明 / Item names and tooltips
+        - 书或告示牌 / Books or signs
+        - 任务书或其他模组界面 / Quest books or mod screens
+        - 其他 / Other
+    validations:
+      required: true
+  - type: textarea
+    id: text
+    attributes:
+      label: 原文、现在的译文、期望的译文 / Original, current and expected text
+      placeholder: |
+        原文 Original:
+        现在 Current:
+        期望 Expected:
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: 模组版本、Minecraft 版本与加载器 / Mod, game and loader versions
+      placeholder: "1.4.1.2 / 1.20.1 / Forge"
+    validations:
+      required: true
+  - type: input
+    id: service
+    attributes:
+      label: 翻译方式、模型与目标语言 / Service, model and target language
+      placeholder: "离线模型 Lite → 简体中文"
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: 截图与相关模组 / Screenshots and related mods
+      description: 模组界面请写明模组名称与版本。 For mod screens, name the mod and its version.

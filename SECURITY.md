@@ -2,7 +2,7 @@
 
 ## 回報安全漏洞
 
-請**不要**用公開 issue 回報安全問題（本倉庫的 issue 也不作為支援管道）。
+請**不要**用公開 issue 回報安全問題。一般問題與建議請用 [Issue 表單](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/issues/new/choose)。
 
 請使用 GitHub 的私有漏洞回報，內容只有維護者看得到：
 

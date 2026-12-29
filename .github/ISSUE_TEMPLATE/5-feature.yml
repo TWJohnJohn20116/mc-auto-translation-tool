@@ -1,0 +1,35 @@
+name: ✨ 功能建议 / Feature request
+description: 新功能、新翻译服务、界面与体验改进。 A new feature, service or improvement.
+title: "[建议] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## ✨ 功能建议 / Feature request
+        先说你遇到了什么麻烦，再说你希望怎么解决。
+        Tell us the problem first, then the solution you have in mind.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: 提交前确认 / Before you submit
+      options:
+        - label: 我搜索过现有 Issue，没有重复的 / I searched existing issues
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 遇到的问题 / The problem
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: 期望的做法 / Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 替代方案与参考 / Alternatives and references
+      description: 现在怎么绕过？其他模组怎么做？可附示意图。 Workarounds, examples or mock-ups.
