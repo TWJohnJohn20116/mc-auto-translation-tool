@@ -1,0 +1,99 @@
+// Gives the shared sources the names their Minecraft version uses.
+//
+// The sources are written with Mojang's names. Up to 1.19.4 a few classes and methods were called something
+// else while doing the same, and Forge 1.16.5 knows every class under its MCP name. A copy of the source for
+// each of those would differ in nothing but words, so the words are exchanged before compiling instead. The
+// tables are names/<versions>/all.properties for every loader and fabric.properties or forge.properties for
+// one; the directories are named like the ones in api. A key is
+//   a class with its package      also its simple name, in a file that imports the class, and in descriptors
+//   a class written with slashes  in descriptors only
+//   a bare word                   a method, but not inside a text, where a mixin names those of all versions
+//
+//     def dirs = project.ext.withNamesOf("forge", gameSourceDirs + ownDirs)
+//
+// Returns the directories themselves when nothing has to be renamed, which is so from 1.20 on.
+import java.util.regex.Matcher
+import java.util.regex.Pattern
+
+def namesRoot = rootProject.file("platforms/shared/client/names")
+def ranges = project.ext.layersOf(namesRoot, project.ext.gameVersion)
+
+def namesFor = { String loader ->
+    def names = new TreeMap<String, String>()
+    ["all", loader].each { part ->
+        ranges.each { range ->
+            def file = new File(namesRoot, "${range}/${part}.properties")
+            if (file.isFile()) {
+                def table = new Properties()
+                file.withInputStream { table.load(it) }
+                table.each { from, to -> names.put(from.toString(), to.toString()) }
+            }
+        }
+    }
+    return names
+}
+
+def anyOf = { Collection<String> words ->
+    // Longest first, so that a nested class is not taken for the one around it.
+    words.isEmpty() ? "(?!)" : words.sort(false) { -it.length() }.collect { Pattern.quote(it) }.join("|")
+}
+def simple = { String name -> name.substring(name.lastIndexOf(".") + 1).replace('$', '.') }
+
+def rename = { Map<String, String> names, String text ->
+    def classes = names.findAll { it.key.contains(".") }
+    def descriptors = classes.collectEntries { from, to -> [(from.replace(".", "/")): to.replace(".", "/")] } +
+            names.findAll { it.key.contains("/") }
+    def methods = names.findAll { !it.key.contains(".") && !it.key.contains("/") }
+    def words = [:]
+    classes.each { from, to ->
+        words.put(from.replace('$', '.'), to.replace('$', '.'))
+        if (text.contains("import " + from.tokenize('$').first() + ";")) {
+            words.put(simple(from), simple(to))
+        }
+    }
+    def matcher = Pattern.compile(
+            '(?<=L)(' + anyOf(descriptors.keySet()) + ')(?=[;$])' +
+            '|(?<![\\w$.])(' + anyOf(words.keySet()) + ')(?![\\w$])' +
+            '|(?<![\\w$"])(' + anyOf(methods.keySet()) + ')(?![\\w$"])').matcher(text)
+    def result = new StringBuffer()
+    while (matcher.find()) {
+        def replacement = matcher.group(1) != null ? descriptors[matcher.group(1)]
+                : matcher.group(2) != null ? words[matcher.group(2)] : methods[matcher.group(3)]
+        matcher.appendReplacement(result, Matcher.quoteReplacement(replacement.toString()))
+    }
+    matcher.appendTail(result)
+    return result.toString()
+}
+
+project.ext.withNamesOf = { String loader, List<File> dirs ->
+    def names = namesFor(loader)
+    if (names.isEmpty()) {
+        return dirs
+    }
+    def target = layout.buildDirectory.dir("generated/client-names")
+    def task = tasks.register("nameClientSources") {
+        description = "Writes the shared sources with the names of Minecraft ${project.ext.gameVersion}."
+        inputs.files(dirs).withPropertyName("sources").withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.property("names", names)
+        outputs.dir(target)
+        doLast {
+            def root = target.get().asFile
+            project.delete(root)
+            dirs.each { dir ->
+                project.fileTree(dir).matching { include "**/*.java" }.visit { source ->
+                    if (source.directory) {
+                        return
+                    }
+                    def file = new File(root, source.path)
+                    // The compiler would find two of the same class; here one would replace the other.
+                    if (file.exists()) {
+                        throw new GradleException("${source.path} is in more than one source directory")
+                    }
+                    file.parentFile.mkdirs()
+                    file.setText(rename(names, source.file.getText("UTF-8")), "UTF-8")
+                }
+            }
+        }
+    }
+    return [task]
+}

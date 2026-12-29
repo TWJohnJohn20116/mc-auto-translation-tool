@@ -47,20 +47,14 @@ def _under(path, prefix):
 
 def _shared_client_targets(groups):
     # platforms/shared/client and the layers it mounts from platforms/fabric/shared are compiled by all
-    # three loaders from 1.20 on. NeoForge 26.x is only in legacy-targets.yml today; the prefix is
-    # listed so that adding one to build.yml will not silently miss changes.
-    return {
-        name for name in names_of(groups, *GROUPS)
-        if name.split("-", 1)[-1].startswith(("1.20.", "1.21.", "26."))
-    }
+    # three loaders from 1.16 on, and build.yml builds nothing older.
+    return names_of(groups, *GROUPS)
 
 
 def _fabric_targets(path, groups):
     fabric = {name for name in names_of(groups, *GROUPS) if name.startswith("fabric-")}
     if _under(path, "platforms/fabric/26.x"):
         return {"fabric-26.x"} & fabric
-    if _under(path, "platforms/fabric/shared/client-1.20-26.x"):
-        return {"fabric-1.20.x", "fabric-1.20.1", "fabric-1.21.x", "fabric-26.x"} & fabric
     if _under(path, "platforms/fabric/1.21"):
         return {"fabric-1.21.x"} & fabric
     if _under(path, "platforms/fabric/1.20"):
@@ -89,8 +83,8 @@ def _fabric_targets(path, groups):
         "platforms/fabric/shared/settings/modern",
     ):
         if _under(path, prefix):
-            return fabric | _shared_client_targets(groups)
-    # platforms/fabric/shared, legacy, modmenu, bundles and any unknown Fabric path: every Fabric
+            return _shared_client_targets(groups)
+    # platforms/fabric/shared (client-1.16-26.x among it), legacy, modmenu, bundles and any unknown Fabric path: every Fabric
     # target in build.yml is safer than guessing that a shared file is unused.
     return fabric
 

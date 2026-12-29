@@ -1,13 +1,10 @@
 package org.universaltranslator.fabric;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -17,15 +14,14 @@ import java.util.List;
  * {@link #start()} once, and answers the hooks {@link ClientBootstrap} still leaves open.
  */
 public abstract class GameClient extends ClientBootstrap {
-    private static final Logger LOGGER = LoggerFactory.getLogger("universal_translator");
     /** The client the loader started; the screens have no other way to reach it. */
     private static volatile GameClient started;
 
     private final String loader;
     private final KeyMapping openSettings =
-            GameInput.key("key.universal_translator.open_settings", InputConstants.KEY_U);
+            GameInput.key("key.universal_translator.open_settings", GameInput.KEY_U);
     private final KeyMapping toggleTranslation =
-            GameInput.key("key.universal_translator.toggle_translation", InputConstants.KEY_F8);
+            GameInput.key("key.universal_translator.toggle_translation", GameInput.KEY_F8);
 
     /** @param loader the name that tells the loaders apart in an exported diagnostics archive */
     protected GameClient(String loader) {
@@ -34,7 +30,7 @@ public abstract class GameClient extends ClientBootstrap {
 
     /** Everything the loader has to register before the game reads the keys the player chose. */
     public final List<KeyMapping> keys() {
-        return List.of(openSettings, toggleTranslation, HudCapsulePainter.SHOW);
+        return Arrays.asList(openSettings, toggleTranslation, HudCapsulePainter.SHOW);
     }
 
     /** Loads the settings and starts translating; called once while the game starts. */
@@ -64,6 +60,16 @@ public abstract class GameClient extends ClientBootstrap {
         return client == null ? null : client.toggleTranslation;
     }
 
+    /**
+     * Whether the game may send {@code message} itself; otherwise its translation is sent later.
+     *
+     * <p>For the versions without an event for this, where a mixin asks.
+     */
+    public static boolean allowsToSend(String message) {
+        GameClient client = started;
+        return client == null || client.interceptOutgoingMessage(message);
+    }
+
     static String loader() {
         GameClient client = started;
         return client == null ? "" : client.loader;
@@ -71,32 +77,32 @@ public abstract class GameClient extends ClientBootstrap {
 
     @Override
     protected void info(String message) {
-        LOGGER.info(message);
+        GameLog.info(message);
     }
 
     @Override
     protected void error(String message, Throwable failure) {
-        LOGGER.error(message, failure);
+        GameLog.error(message, failure);
     }
 
     @Override
     protected Object text(String key, Object... arguments) {
-        return Component.translatable(key, arguments);
+        return Texts.translatable(key, arguments);
     }
 
     @Override
     protected void chat(String key, Object... arguments) {
-        GameGui.addChatLine(Minecraft.getInstance(), Component.translatable(key, arguments));
+        GameGui.addChatLine(Minecraft.getInstance(), Texts.translatable(key, arguments));
     }
 
     @Override
     protected void overlay(String key, Object... arguments) {
-        GameGui.setOverlay(Minecraft.getInstance(), Component.translatable(key, arguments));
+        GameGui.setOverlay(Minecraft.getInstance(), Texts.translatable(key, arguments));
     }
 
     @Override
     protected String translateKey(String key, Object... arguments) {
-        return Component.translatable(key, arguments).getString();
+        return Texts.translatable(key, arguments).getString();
     }
 
     @Override
@@ -121,7 +127,7 @@ public abstract class GameClient extends ClientBootstrap {
 
     @Override
     protected void sendChat(String message) {
-        Minecraft.getInstance().getConnection().sendChat(message);
+        ChatSender.send(Minecraft.getInstance(), message);
     }
 
     @Override

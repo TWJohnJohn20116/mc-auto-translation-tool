@@ -143,16 +143,6 @@ tasks.register("validateMixinConfigs") {
                                 "gap until the bundled Mixin exposes JAVA_22 or newer."
                 )
             }
-            // The hooks of these targets were written to be skipped when their target is missing, and nothing
-            // checks at build time that it exists; a single edited value would turn "skip" into "fail to load".
-            // Forge 1.20.1 is built in this tree too, but its configuration is the shared one under
-            // forge/shared/mixins, whose targets verifyMixinTargets checks.
-            if (relativeConfigPath.contains("/forge/modern/") &&
-                    parsed.injectors?.defaultRequire != 0) {
-                throw new GradleException(
-                        "Legacy Forge Mixin hooks must remain tolerant (defaultRequire 0): ${relativeConfigPath}"
-                )
-            }
         }
 
         // Mixin owns every class under a config's package and refuses to load a plain one from there:
@@ -174,37 +164,6 @@ tasks.register("validateMixinConfigs") {
                             plainClassesInMixinPackages.collect { relativePath(it) }.sort().join("\n"))
         }
 
-        // 1.19.3 and 1.19.4 moved two hooks onto hooks that no longer exist under the old name
-        // (SignEditScreen became AbstractSignEditScreen, ChatHud's render moved to the DrawContext
-        // generation), so the 1.19.3-1.19.4 family config lists the replacement classes while 1.19.2
-        // still lists the older ones. The two generations therefore disagree on exactly these pairs and
-        // on nothing else. That is the only record of which generation uses which implementation, and
-        // it was a comment-free split until now: rename one side or add a hook to one side and the
-        // other generation silently loses an injection, which `required: true` plus defaultRequire 1
-        // turns into a startup crash instead of a build error.
-        def supersededMixinPairs = [
-                "SignEditScreenMixin": "AbstractSignEditScreenMixin",
-                "ChatHudContextMixin" : "ChatHudRenderContextMixin"
-        ]
-        def familyBase = "platforms/fabric/1.19/shared/family/"
-        def clientHooks = { String family ->
-            def familyConfig = file(familyBase + family +
-                    "/src/main/resources/universal-translator.fabric.mixins.json")
-            if (!familyConfig.isFile()) {
-                throw new GradleException("Missing 1.19 Mixin config for ${family}: ${familyConfig}")
-            }
-            def parsedFamily = new groovy.json.JsonSlurper().parse(familyConfig)
-            return (parsedFamily.client ?: []).collect { it.toString() } as Set
-        }
-        def legacyHooks = clientHooks("1.19.2")
-        def replacedHooks = clientHooks("1.19.3-1.19.4")
-        def expectedReplacedHooks = legacyHooks.collect { key -> supersededMixinPairs.get(key) ?: key } as Set
-        if (replacedHooks != expectedReplacedHooks) {
-            throw new GradleException(
-                    "The 1.19.2 and 1.19.3-1.19.4 Mixin configs must differ by exactly " +
-                            "${supersededMixinPairs}: 1.19.2 lists ${legacyHooks.toList().sort()}, " +
-                            "1.19.3-1.19.4 lists ${replacedHooks.toList().sort()}")
-        }
     }
 }
 
@@ -363,12 +322,19 @@ tasks.register("validateDualLayerApiParity") {
         // else in a copy has to stay the same, so that a fix cannot reach half of the versions.
         def handlers = { String... names -> names.collect { 'universalTranslator$' + it } }
         def exemptMembers = [
+                // 1.19.1 signs what a player sends; 1.19.3 moved sending to the connection.
+                "ChatSender.java": [
+                        "1.16-1.19 -> 1.19.1-1.19.2": ["send"],
+                        "1.19.1-1.19.2 -> 1.19.3-26.4": ["send"]
+                ],
                 // 1.21.2 replaced the managed drawing of rectangles.
                 "DrawBatch.java": [
                         "1.20-1.21.1 -> 1.21.2-1.21.5": ["run"]
                 ],
-                // The mouse event object came in 1.21.9, the drawing method is public in 1.20 only and was renamed in 1.21.11, 26.1 and 26.4.
+                // The drawing method was renamed in 1.19.4, 1.21.11, 26.1 and 26.4, and the mouse event object came in
+                // 1.21.9.
                 "DrawnButton.java": [
+                        "1.16-1.19.4 -> 1.20-1.21.8": ["renderButton", "renderWidget"],
                         "1.20-1.21.8 -> 1.21.9-1.21.10": ["onPress", "renderWidget"],
                         "1.21.9-1.21.10 -> 1.21.11": ["renderWidget", "renderContents"],
                         "1.21.11 -> 26.1-26.3": ["renderContents", "extractContents"],
@@ -376,37 +342,53 @@ tasks.register("validateDualLayerApiParity") {
                 ],
                 // 1.21 brought the call that takes a path, 26.3 moved it to another class.
                 "FolderOpener.java": [
-                        "1.20-1.21.10 -> 1.21.11-26.2": ["open"],
+                        "1.16-1.21.10 -> 1.21.11-26.2": ["open"],
                         "1.21.11-26.2 -> 26.3-26.4": ["open"]
                 ],
-                // 26.1 split the chat line call by who wrote the line.
+                // 1.19.1 lets a message know its last line; 26.1 split the chat line call by who wrote the line.
                 "GameGui.java": [
-                        "1.20-1.21.11 -> 26.1-26.1.2": ["addChatLine"]
+                        "1.16-1.19 -> 1.19.1-1.21.11": ["endsMessage"],
+                        "1.19.1-1.21.11 -> 26.1-26.1.2": ["addChatLine"]
                 ],
                 // 1.21 made the constructor private.
                 "GameIds.java": [
-                        "1.20-1.20.6 -> 1.21-1.21.10": ["of"]
+                        "1.16-1.20.6 -> 1.21-1.21.10": ["of"]
                 ],
                 // Key categories, key events and the masked text box changed one after the other.
                 "GameInput.java": [
-                        "1.20-1.21.8 -> 1.21.9-1.21.11": ["key", "type", "mask"],
+                        "1.16-1.21.8 -> 1.21.9-1.21.11": ["<fields>", "key", "type", "mask"],
                         "1.21.9-1.21.11 -> 26.1-26.4": ["type"]
                 ],
-                // 1.21.6 draws in layers instead of by depth; 26.1 renamed the text calls.
+                // 1.18.2 comes with another logging library.
+                "GameLog.java": [
+                        "1.16-1.18.1 -> 1.18.2-26.4": ["<fields>"]
+                ],
+                // Before 1.20 there is only a matrix to draw with; 1.21.6 draws in layers instead of by depth; 26.1
+                // renamed the text calls.
                 "GamePainter.java": [
+                        "1.16-1.19.4 -> 1.20-1.21.5":
+                                ["<fields>", "GamePainter", "width", "height", "fill", "corner", "flush", "text",
+                                "centeredText", "push", "pop", "translate", "scale", "clip", "unclip", "applyClip",
+                                "layer", "at"],
                         "1.20-1.21.5 -> 1.21.6-1.21.11":
                                 ["<fields>", "text", "push", "pop", "translate", "scale", "layer", "onTop", "at"],
                         "1.21.6-1.21.11 -> 26.1-26.4": ["<fields>", "GamePainter", "text", "centeredText"]
                 ],
+                // 1.19 finds a resource without an exception.
+                "GameResources.java": [
+                        "1.16-1.18.2 -> 1.19-26.4": ["isOfTheGame", "open"]
+                ],
                 // The drawing hooks of a screen changed with every one of these.
                 "GameScreen.java": [
+                        "1.16-1.19.4 -> 1.20-1.21.5":
+                                ["<fields>", "drawWidgets", "drawWidget", "render", "renderBackground"],
                         "1.20-1.21.5 -> 1.21.6-1.21.11": ["<fields>", "render", "renderBackground"],
                         "1.21.6-1.21.11 -> 26.1-26.3": ["drawWidgets", "drawWidget", "render", "extractRenderState"],
                         "26.1-26.3 -> 26.4": ["<fields>", "drawWidgets", "drawWidget", "extractRenderState"]
                 ],
                 // Before 1.20.2 the sprites are parts of one sheet; later the arguments of the calls changed.
                 "GameTextures.java": [
-                        "1.20-1.20.1 -> 1.20.2-1.21.1": ["<fields>", "GameTextures", "sprite", "part"],
+                        "1.16-1.20.1 -> 1.20.2-1.21.1": ["<fields>", "GameTextures", "draw", "sprite", "part"],
                         "1.20.2-1.21.1 -> 1.21.2-1.21.5": ["draw", "sprite"],
                         "1.21.2-1.21.5 -> 1.21.6-1.21.10": ["draw", "sprite"],
                         "1.21.6-1.21.10 -> 1.21.11-26.3": ["draw", "sprite"],
@@ -414,59 +396,111 @@ tasks.register("validateDualLayerApiParity") {
                 ],
                 // 1.21.5 turned the hover events into records.
                 "HoverText.java": [
-                        "1.20-1.21.4 -> 1.21.5-26.4": ["of"]
+                        "1.16-1.21.4 -> 1.21.5-26.4": ["of"]
                 ],
                 // 1.21.9 wrapped mouse and key input in event objects.
                 "InputScreen.java": [
-                        "1.20-1.21.8 -> 1.21.9-26.4":
+                        "1.16-1.21.8 -> 1.21.9-26.4":
                                 ["mouseClicked", "mouseDragged", "mouseReleased", "keyPressed", "meaning"]
                 ],
-                // 1.21.11 renamed the class that names a resource.
+                // 1.19 finds a resource without an exception, 1.21.11 renamed the class that names one.
                 "LanguageFiles.java": [
-                        "1.20-1.21.10 -> 1.21.11-26.4": ["of"]
+                        "1.16-1.18.2 -> 1.19-1.21.10": ["of"],
+                        "1.19-1.21.10 -> 1.21.11-26.4": ["of"]
                 ],
-                // 1.20.3 renamed the class of plain text.
+                // 1.19 and 1.20.3 renamed the class of plain text.
                 "LiteralText.java": [
-                        "1.20-1.20.2 -> 1.20.3-26.4": ["of"]
+                        "1.16-1.18.2 -> 1.19-1.20.2": ["of"],
+                        "1.19-1.20.2 -> 1.20.3-26.4": ["of"]
                 ],
-                // 1.21.6 renamed the call.
+                // 1.19.1 and 1.21.6 renamed the call.
                 "Narration.java": [
-                        "1.20-1.21.5 -> 1.21.6-26.4": ["say"]
+                        "1.16-1.19 -> 1.19.1-1.21.5": ["say"],
+                        "1.19.1-1.21.5 -> 1.21.6-26.4": ["say"]
+                ],
+                // 1.17 gave the textures to shaders, 1.20 to its own drawing class.
+                "Pictures.java": [
+                        "1.16-1.16.5 -> 1.17-1.19.4": ["draw"],
+                        "1.17-1.19.4 -> 1.20-1.20.1": ["draw"]
                 ],
                 // 26.4 removed FormattedText.getString().
                 "PlainText.java": [
-                        "1.20-26.3 -> 26.4": ["of"]
+                        "1.16-26.3 -> 26.4": ["of"]
                 ],
                 // 1.21.9 brought the game profile that is a record.
                 "PlayerNames.java": [
-                        "1.20-1.21.8 -> 1.21.9-26.4": ["of"]
+                        "1.16-1.21.8 -> 1.21.9-26.4": ["of"]
                 ],
-                // 1.20.2 added the horizontal wheel and setHeight, and gave the background the mouse position.
+                // 1.17 draws with shaders.
+                "Quads.java": [
+                        "1.16-1.16.5 -> 1.17-1.19.4": ["begin", "end"]
+                ],
+                // 1.20.2 added the horizontal wheel and setHeight, and gave the background the mouse position; before
+                // 1.20 the parts of a screen are drawn and focused another way.
                 "ScreenBase.java": [
+                        "1.16-1.19.4 -> 1.20-1.20.1":
+                                ["<fields>", "resize", "setFocused", "mouseScrolled#1", "renderBackground"],
                         "1.20-1.20.1 -> 1.20.2-26.4":
                                 ["scroll", "resize", "mouseScrolled", "mouseScrolled#1", "renderBackground"]
                 ],
-                // 1.21.6 gave the vanilla box a builder and other drawing hooks. Only 1.20.1 needs resize.
-                "TextArea.java": [
-                        "1.20-1.21.5 -> 1.21.6-26.4":
-                                ["<fields>", "TextArea", "create", "hidden", "scrolled", "resize", "renderWidget",
-                                "renderBackground", "renderDecorations"]
+                // 1.17 has one list of the parts of a screen where 1.16 has two.
+                "ScreenParts.java": [
+                        "1.16-1.16.5 -> 1.17-1.19.4": ["<fields>", "addRenderableWidget", "removeWidget"]
                 ],
-                // Before 1.21.6 the box cannot be told to leave out its shadow; the drawing method was renamed later.
-                // Only 1.20.1 needs resize.
+                // 1.17 introduced the narration of widgets, 1.19.3 renamed its method.
+                "SpokenBox.java": [
+                        "1.16-1.16.5 -> 1.17-1.19.2": ["<fields>", "updateNarration"],
+                        "1.17-1.19.2 -> 1.19.3-1.19.4": ["<fields>", "updateNarration"]
+                ],
+                // 1.17 introduced the narration of widgets, 1.19.3 renamed its method.
+                "SpokenButton.java": [
+                        "1.16-1.16.5 -> 1.17-1.19.2": ["renderButton", "updateNarration"],
+                        "1.17-1.19.2 -> 1.19.3-26.4":
+                                ["<fields>", "lit", "renderButton", "updateNarration", "updateWidgetNarration"]
+                ],
+                // Before 1.20 it is the text area of this mod; 1.21.6 gave the one of the game a builder and other
+                // drawing hooks. Only up to 1.20.1 it needs resize.
+                "TextArea.java": [
+                        "1.16-1.19.4 -> 1.20-1.21.5":
+                                ["<fields>", "TextArea", "create", "show", "hidden", "scrolled", "resize", "getValue",
+                                "renderButton", "mouseClicked", "mouseDragged", "mouseScrolled", "charTyped",
+                                "keyPressed", "meaning", "renderWidget", "renderBackground", "renderDecorations"],
+                        "1.20-1.21.5 -> 1.21.6-26.4":
+                                ["<fields>", "TextArea", "create", "show", "hidden", "scrolled", "resize",
+                                "renderWidget", "renderBackground", "renderDecorations"]
+                ],
+                // Before 1.21.6 the box cannot be told to leave out its shadow; the drawing method was renamed in
+                // 1.19.4 and later. Only up to 1.20.1 it needs resize.
                 "TextBox.java": [
+                        "1.16-1.19.4 -> 1.20-1.21.5": ["<fields>", "renderButton", "renderWidget"],
                         "1.20-1.21.5 -> 1.21.6-1.21.11": ["<fields>", "resize", "setTextColor", "renderWidget"],
                         "1.21.6-1.21.11 -> 26.1-26.3": ["renderWidget", "extractWidgetRenderState"],
                         "26.1-26.3 -> 26.4": ["extractWidgetRenderState"]
                 ],
-                // Up to 1.20.4 one method does everything for a new message and draws the chat without a layer of the
-                // HUD around it; up to 1.21.10 the chat wraps a message itself, later the message does.
+                // 1.16.2 brought lines that are ready to be drawn, 1.19 the calls that make a text.
+                "Texts.java": [
+                        "1.16-1.16.1 -> 1.16.2-1.18.2": ["ordered", "plain"],
+                        "1.16.2-1.18.2 -> 1.19-26.4": ["literal", "translatable", "empty"]
+                ],
+                // 1.19.3 hid the position of a widget behind methods.
+                "WidgetPlace.java": [
+                        "1.16-1.19.2 -> 1.19.3-26.4": ["left", "top", "move"]
+                ],
+                // The arguments of the method that adds a message changed in 1.16.2 and 1.19.1. Up to 1.20.4 one
+                // method does everything for a new message and draws the chat without a layer of the HUD around it; up
+                // to 1.21.10 the chat wraps a message itself, later the message does.
                 "mixin/ChatLinesMixin.java": [
-                        "1.20-1.20.4 -> 1.20.5-1.21.10":
+                        "1.16-1.16.1 -> 1.16.2-1.19": handlers("rememberMessage", "wrapTranslation", "markLines"),
+                        "1.16.2-1.19 -> 1.19.1-1.20.4": handlers("rememberMessage", "wrapTranslation", "markLines"),
+                        "1.19.1-1.20.4 -> 1.20.5-1.21.10":
                                 ["<fields>"] + handlers("rememberMessage", "wrapTranslation", "markLines",
                                 "enterChat", "leaveChat"),
                         "1.20.5-1.21.10 -> 1.21.11":
                                 ["<fields>"] + handlers("rememberMessage", "wrapTranslation", "markLines")
+                ],
+                // 1.19.4 passes the codes of the languages instead of the languages.
+                "mixin/ClientLanguageMixin.java": [
+                        "1.16-1.19.3 -> 1.19.4-26.4": handlers("readGameTexts")
                 ],
                 // The drawing methods take other arguments or have other names.
                 "mixin/DrawContextMixin.java": [
@@ -475,40 +509,60 @@ tasks.register("validateDualLayerApiParity") {
                                 "translateOrderedText", "translateCenteredOrderedText", "dropShadow", "inkText",
                                 "inkCursor"),
                         "1.21.6-1.21.11 -> 26.1-26.4":
-                                ["<fields>"] + handlers("translateString", "translateText",
-                                "translateOrderedText", "translateCenteredString", "translateCenteredText",
-                                "translateCenteredOrderedText")
+                                ["<fields>"] + handlers("translateString", "translateText", "translateOrderedText",
+                                "translateCenteredString", "translateCenteredText", "translateCenteredOrderedText")
                 ],
                 // 1.20.5 split the drawing of the HUD into layers; 26.2 moved it to another class and renamed them.
                 "mixin/InGameHudContextMixin.java": [
-                        "1.20-1.20.4 -> 1.20.5-26.1.2":
-                                handlers("enterChat", "leaveChat", "enterScoreboard", "leaveScoreboard",
-                                "enterTitle", "leaveTitle", "enterActionBar", "leaveActionBar"),
+                        "1.16-1.20.4 -> 1.20.5-26.1.2":
+                                handlers("enterScoreboard", "leaveScoreboard", "enterTitle", "leaveTitle",
+                                "enterActionBar", "leaveActionBar", "enterChat", "leaveChat"),
                         "1.20.5-26.1.2 -> 26.2-26.4":
-                                handlers("enterChat", "leaveChat", "enterScoreboard", "leaveScoreboard",
-                                "enterTitle", "leaveTitle", "enterActionBar", "leaveActionBar")
+                                handlers("enterChat", "leaveChat", "enterScoreboard", "leaveScoreboard", "enterTitle",
+                                "leaveTitle", "enterActionBar", "leaveActionBar")
                 ],
                 // The method that draws the whole HUD.
                 "mixin/InGameHudStatusIndicatorMixin.java": [
+                        "1.16-1.19.4 -> 1.20-1.20.6": handlers("renderStatusIndicator"),
                         "1.20-1.20.6 -> 1.21-1.21.11": handlers("renderStatusIndicator"),
                         "1.21-1.21.11 -> 26.1-26.1.2": handlers("renderStatusIndicator"),
                         "26.1-26.1.2 -> 26.2-26.3": ["<fields>"] + handlers("renderStatusIndicator"),
                         "26.2-26.3 -> 26.4": handlers("renderStatusIndicator")
                 ],
-                // 1.21 lays the language screen out anew when it is resized, 1.21.11 gives it a header.
+                // 1.20 made the method static that lists the lines of a tooltip.
+                "mixin/ScreenMixin.java": [
+                        "1.16-1.19.4 -> 1.20-26.4": handlers("translateItemTooltip")
+                ],
+                // 1.17 has one list of widgets; 1.21 lays the language screen out anew when it is resized, 1.21.11
+                // gives it a header.
                 "mixin/SettingsEntryMixin.java": [
-                        "1.20-1.20.6 -> 1.21-1.21.10": handlers("addSettings", "placeSettings"),
+                        "1.16-1.16.5 -> 1.17-1.20.6":
+                                ["<fields>", "SettingsEntryMixin"] + handlers("addSettings", "placeSettings"),
+                        "1.17-1.20.6 -> 1.21-1.21.10": handlers("addSettings", "placeSettings"),
                         "1.21-1.21.10 -> 1.21.11-26.4": ["<fields>"] + handlers("addSettings", "placeSettings")
                 ],
                 // 26.4 rebuilt the sign screen from text fields.
                 "mixin/SignEditScreenMixin.java": [
-                        "1.20-26.3 -> 26.4": handlers("pushSignInput", "popSignInput")
+                        "1.16-26.3 -> 26.4": handlers("pushSignInput", "popSignInput")
                 ],
-                // 1.21.2 renamed the drawing methods; 1.21.6 prepares a text before it draws it.
+                // Before 1.20 the title screen draws the splash itself.
+                "mixin/SplashRendererMixin.java": [
+                        "1.16-1.19.4 -> 1.20-26.4": ["<fields>"] + handlers("keepSplash", "pushSplash", "popSplash")
+                ],
+                // 1.16.2, 1.19.4 and 1.21.2 changed the drawing methods; 1.21.6 prepares a text before it draws it.
                 "mixin/TextRendererMixin.java": [
-                        "1.20-1.21.1 -> 1.21.2-1.21.5": handlers("translatePreparedOrderedText"),
+                        "1.16-1.16.1 -> 1.16.2-1.19.3":
+                                handlers("translatePreparedText", "translatePreparedOrderedText"),
+                        "1.16.2-1.19.3 -> 1.19.4-1.21.1":
+                                handlers("translatePreparedString", "translatePreparedOrderedText"),
+                        "1.19.4-1.21.1 -> 1.21.2-1.21.5": handlers("translatePreparedOrderedText"),
                         "1.21.2-1.21.5 -> 1.21.6-26.4":
                                 handlers("translatePreparedString", "translatePreparedOrderedText")
+                ],
+                // 1.16.2 brought lines that are ready to be drawn.
+                "mixin/TextWidthMixin.java": [
+                        "1.16-1.16.1 -> 1.16.2-26.4":
+                                handlers("translateMeasuredText", "translateMeasuredOrderedText")
                 ]
         ]
 
@@ -612,17 +666,35 @@ tasks.register("validateDualLayerApiParity") {
                 }
             }
         }
-        // Only the older versions sort what they draw by depth, which is what the first two are for. The third
-        // hides a constructor from the copies that still name the class of the ids as it was up to 1.21.10.
-        def olderOnly = ["BoxInk.java": "1.21.5", "DrawBatch.java": "1.21.5", "GameIds.java": "1.21.10"]
+        // Classes that some versions have no use for, with the versions that have one.
+        def notEverywhere = [
+                // Lines that are ready to be drawn; the mod brings its own to the two versions without them.
+                "FormattedCharSequence.java": ["1.16", "1.16.1"],
+                "FormattedCharSink.java"    : ["1.16", "1.16.1"],
+                "WrappedText.java"          : ["1.16", "1.16.1"],
+                // What a game without one class for all of its drawing needs instead of DrawContextMixin.
+                "Quads.java"                : ["1.16", "1.19.4"],
+                "ScreenParts.java"          : ["1.16", "1.19.4"],
+                "SpokenBox.java"            : ["1.16", "1.19.4"],
+                "mixin/BoxCursorMixin.java" : ["1.16", "1.19.4"],
+                "mixin/BoxTextMixin.java"   : ["1.16", "1.19.4"],
+                "mixin/DrawContextMixin.java": ["1.20", "26.4"],
+                // The parts of the sheets that hold the sprites before 1.20.2.
+                "Pictures.java"             : ["1.16", "1.20.1"],
+                // Only the older versions sort what they draw by depth.
+                "BoxInk.java"               : ["1.16", "1.21.5"],
+                "DrawBatch.java"            : ["1.20", "1.21.5"],
+                // Hides a constructor from the copies that still name the class of the ids as it was.
+                "GameIds.java"              : ["1.16", "1.21.10"]
+        ]
         directoriesByFile.each { String relative, Map<String, String> directories ->
-            def last = olderOnly[relative] ?: versions.last()
-            def expected = versions.subList(0, versions.indexOf(last) + 1)
+            def ends = notEverywhere[relative] ?: [versions.first(), versions.last()]
+            def expected = versions.subList(versions.indexOf(ends[0]), versions.indexOf(ends[1]) + 1)
             if (new ArrayList(directories.keySet()) != expected) {
                 failures.add("${relative} exists for ${directories.keySet()}, but has to for ${expected}")
             }
             def order = directories.values().unique(false) as List
-            if (order.size() == 1 && last == versions.last()) {
+            if (order.size() == 1 && expected == versions) {
                 failures.add("${relative} has one copy for every version; move it to common")
             }
             def exempt = new LinkedHashMap(exemptMembers[relative] ?: [:])
@@ -649,8 +721,8 @@ tasks.register("validateDualLayerApiParity") {
             }
             exempt.keySet().each { failures.add("exemptMembers names ${it} for ${relative}, which are no neighbours") }
         }
-        (exemptMembers.keySet() - directoriesByFile.keySet()).each {
-            failures.add("exemptMembers names ${it}, which exists in no api directory")
+        ((exemptMembers.keySet() + notEverywhere.keySet()) - directoriesByFile.keySet()).each {
+            failures.add("exemptMembers or notEverywhere names ${it}, which exists in no api directory")
         }
         if (!failures.isEmpty()) {
             throw new GradleException("The shared client layers drifted apart:\n" + failures.join("\n"))
@@ -669,10 +741,15 @@ tasks.register("validateSharedPlatformLayouts") {
         // nothing but its coordinate-only build.gradle: the loader metadata is one template under
         // metadata/common, expanded from the ext.* values that module declares.
         def versionOwnedSources = fileTree("platforms") {
+            include "fabric/legacy/1.*/src/**"
+            include "fabric/1.14-1.15/versions/*/src/**"
+            include "fabric/1.16/versions/*/src/**"
+            include "fabric/1.17-1.18/versions/*/src/**"
+            include "fabric/1.19/versions/*/src/**"
             include "fabric/1.20/versions/*/src/**"
             include "fabric/1.21/versions/*/src/**"
             include "fabric/26.x/26.*/src/**"
-            include "forge/modern/1.20.1/src/**"
+            include "forge/modern/1.*/src/**"
             include "forge/1.21/versions/*/src/**"
             include "forge/26.x/versions/*/src/**"
             include "neoforge/1.20/versions/*/src/**/*.java"
@@ -755,17 +832,20 @@ tasks.register("validateSharedPlatformLayouts") {
                 "platforms/fabric/1.8-1.12/shared/common/src/main/resources/fabric.mod.json",
                 "platforms/fabric/1.13/ornithe.gradle",
                 "platforms/fabric/1.13/legacy.gradle",
-                "platforms/fabric/shared/client-1.20-26.x/client.gradle",
-                "platforms/fabric/shared/client-1.20-26.x/version-remapped.gradle",
-                "platforms/fabric/shared/client-1.20-26.x/src/main/resources/fabric.mod.json",
-                "platforms/fabric/shared/client-1.20-26.x/mixins/1.20-1.20.4/src/main/resources/universal-translator.fabric.mixins.json",
-                "platforms/fabric/shared/client-1.20-26.x/mixins/1.20.5-1.20.6/src/main/resources/universal-translator.fabric.mixins.json",
-                "platforms/fabric/shared/client-1.20-26.x/mixins/1.21-26.4/src/main/resources/universal-translator.fabric.mixins.json",
-                "platforms/fabric/shared/client-1.20-26.x/src/client/java/org/universaltranslator/fabric/UniversalTranslatorFabricClient.java",
+                "platforms/fabric/shared/client-1.16-26.x/client.gradle",
+                "platforms/fabric/shared/client-1.16-26.x/version-remapped.gradle",
+                "platforms/fabric/shared/client-1.16-26.x/src/main/resources/fabric.mod.json",
+                "platforms/fabric/shared/client-1.16-26.x/mixins/1.16-1.16.5/src/main/resources/universal-translator.fabric.mixins.json",
+                "platforms/fabric/shared/client-1.16-26.x/mixins/1.17-1.19.4/src/main/resources/universal-translator.fabric.mixins.json",
+                "platforms/fabric/shared/client-1.16-26.x/mixins/1.20-1.20.4/src/main/resources/universal-translator.fabric.mixins.json",
+                "platforms/fabric/shared/client-1.16-26.x/mixins/1.20.5-1.20.6/src/main/resources/universal-translator.fabric.mixins.json",
+                "platforms/fabric/shared/client-1.16-26.x/mixins/1.21-26.4/src/main/resources/universal-translator.fabric.mixins.json",
+                "platforms/fabric/shared/client-1.16-26.x/src/client/java/org/universaltranslator/fabric/UniversalTranslatorFabricClient.java",
                 "platforms/fabric/modmenu/modmenu.gradle",
                 "platforms/fabric/26.x/shared.gradle",
                 "platforms/shared/client/sources.gradle",
                 "platforms/shared/client/layers.gradle",
+                "platforms/shared/client/names.gradle",
                 "platforms/forge/modern/shared.gradle",
                 "platforms/forge/modern/shared/common/src/main/resources/META-INF/mods.toml",
                 // One resource root per Forge tree; the 1.21 and modern entries were missing, so the
@@ -777,9 +857,11 @@ tasks.register("validateSharedPlatformLayouts") {
                 "platforms/forge/1.21/shared/common/src/main/resources/pack.mcmeta",
                 "platforms/forge/26.x/shared.gradle",
                 "platforms/forge/26.x/shared/common/src/main/resources/pack.mcmeta",
+                "platforms/forge/shared/mixins/1.16.5/src/main/resources/universal-translator.forge.mixins.json",
+                "platforms/forge/shared/mixins/1.18.2-1.19.2/src/main/resources/universal-translator.forge.mixins.json",
                 "platforms/forge/shared/mixins/1.20.1/src/main/resources/universal-translator.forge.mixins.json",
                 "platforms/forge/shared/mixins/1.21-26.4/src/main/resources/universal-translator.forge.mixins.json",
-                "platforms/forge/shared/entrypoints/1.20.1-1.21.8/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeMod.java",
+                "platforms/forge/shared/entrypoints/1.16.5-1.21.8/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeMod.java",
                 "platforms/forge/shared/entrypoints/1.21.9-26.4/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeMod.java",
                 "platforms/neoforge/shared.gradle",
                 // 1.20.1 cannot apply neoforge/shared.gradle, so it owns its metadata; these are the only
@@ -798,74 +880,6 @@ tasks.register("validateSharedPlatformLayouts") {
         def missing = requiredSharedFiles.findAll { !file(it).isFile() }
         if (!missing.isEmpty()) {
             throw new GradleException("Missing shared platform files:\n" + missing.join("\n"))
-        }
-
-        def forbiddenLegacyCopies = []
-        def fabricVersionDir = { String gv ->
-            "platforms/fabric/${gv.startsWith("1.16") ? "1.16" : "1.19"}/versions/${gv}"
-        }
-        ["1.16.5", "1.19.2"].each { gameVersion ->
-            def vDir = fabricVersionDir(gameVersion)
-            [
-                    "FabricConfig.java",
-                    "FabricLocalTextGuard.java",
-                    "FabricTranslationRuntime.java",
-                    "RenderedTextBridge.java",
-                    "TranslationRenderContext.java"
-            ].each { name ->
-                forbiddenLegacyCopies.add(
-                        "${vDir}/src/client/java/" +
-                                "org/universaltranslator/fabric/${name}")
-            }
-            ["en_us.json", "zh_cn.json", "zh_tw.json"].each { name ->
-                forbiddenLegacyCopies.add(
-                        "${vDir}/src/main/resources/" +
-                                "assets/universal_translator/lang/${name}")
-                forbiddenLegacyCopies.add(
-                        "platforms/forge/modern/${gameVersion}/src/main/resources/" +
-                                "assets/universal_translator/lang/${name}")
-            }
-            forbiddenLegacyCopies.add(
-                    "${vDir}/src/main/resources/fabric.mod.json")
-            [
-                    "ForgeConfig.java",
-                    "ForgeTranslationRuntime.java",
-                    "TranslationRenderContext.java"
-            ].each { name ->
-                forbiddenLegacyCopies.add(
-                        "platforms/forge/modern/${gameVersion}/src/main/java/" +
-                                "org/universaltranslator/forge/${name}")
-            }
-            forbiddenLegacyCopies.add(
-                    "platforms/forge/modern/${gameVersion}/src/main/resources/META-INF/mods.toml")
-            forbiddenLegacyCopies.add(
-                    "platforms/forge/modern/${gameVersion}/src/main/resources/pack.mcmeta")
-        }
-        ["1.16.5", "1.19.2"].each { gameVersion ->
-            forbiddenLegacyCopies.add(
-                    "platforms/fabric/legacy/${gameVersion}/src/client/java/" +
-                            "org/universaltranslator/fabric/ButtonWidget.java")
-            [
-                    "BossBarHudContextMixin.java", "ChatHudContextMixin.java",
-                    "InGameHudContextMixin.java", "PlayerListHudContextMixin.java",
-                    "ScreenMixin.java", "SignEditScreenMixin.java",
-                    "TextFieldWidgetMixin.java", "TextRendererMixin.java"
-            ].each { name ->
-                forbiddenLegacyCopies.add(
-                        "platforms/fabric/legacy/${gameVersion}/src/client/java/" +
-                                "org/universaltranslator/fabric/mixin/${name}")
-            }
-        }
-        ["ForgeLocalTextGuard.java", "RenderedTextBridge.java", "UniversalTranslatorForgeMod.java"].each { name ->
-            forbiddenLegacyCopies.add(
-                    "platforms/forge/modern/1.19.2/src/main/java/org/universaltranslator/forge/${name}")
-        }
-        def duplicated = forbiddenLegacyCopies.findAll { file(it).exists() }
-        if (!duplicated.isEmpty()) {
-            throw new GradleException(
-                    "Legacy shared files must not be copied back into version directories:\n" +
-                            duplicated.sort().join("\n")
-            )
         }
 
         // Minecraft 1.11 renamed lang/en_US.lang to lang/en_us.lang and 1.10 and earlier only read the
@@ -913,7 +927,11 @@ tasks.register("validateSharedPlatformLayouts") {
         // and the refresh interval are the same value in all of them and live in HudLabelCache, which
         // is what stopped the four copies from drifting apart by 1000L at a time.
         def hudLabelCaches = [
-                "platforms/fabric/shared/hud-indicator/src/client/java/org/universaltranslator/fabric/HudLabels.java"
+                "platforms/fabric/1.0-1.8/shared/common/src/main/java/org/universaltranslator/fabric/HudLabels.java",
+                "platforms/fabric/1.8-1.12/shared/common/src/main/java/org/universaltranslator/fabric/HudLabels.java",
+                "platforms/fabric/1.13/shared/common/src/main/java/org/universaltranslator/fabric/HudLabels.java",
+                "platforms/fabric/1.13/shared/legacy-1.13.2/src/main/java/org/universaltranslator/fabric/HudLabels.java",
+                "platforms/fabric/1.14-1.15/shared/family/1.14-1.15-common/src/client/java/org/universaltranslator/fabric/HudLabels.java"
         ]
         def ownRefreshConstant = ~/(?m)^\s*(?:private|public|protected)\s+static\s+final\s+long\s+\w*REFRESH\w*\s*=\s*\d+/
         def hudProblems = hudLabelCaches.findAll { source ->
@@ -994,29 +1012,19 @@ tasks.register("validateSharedPlatformLayouts") {
                 "org.universaltranslator.fabric.ScreenWorkers"            : [
                         "platforms/fabric/1.0-1.12/shared/screens/src/main/java/org/universaltranslator/fabric/ScreenWorkers.java",
                         "platforms/fabric/1.13/shared/screens/src/main/java/org/universaltranslator/fabric/ScreenWorkers.java",
-                        "platforms/fabric/1.14-1.15/shared/family/1.14-1.15-common/src/client/java/org/universaltranslator/fabric/ScreenWorkers.java",
-                        "platforms/fabric/legacy/shared/screens/1.16-1.18/src/client/java/org/universaltranslator/fabric/ScreenWorkers.java"],
+                        "platforms/fabric/1.14-1.15/shared/family/1.14-1.15-common/src/client/java/org/universaltranslator/fabric/ScreenWorkers.java"],
                 "org.universaltranslator.fabric.ScreenWorkerPool"         : [
-                        "platforms/fabric/1.19/shared/screens/1.19-1.19.4/src/client/java/org/universaltranslator/fabric/ScreenWorkerPool.java",
                         "platforms/shared/client/common/src/main/java/org/universaltranslator/fabric/ScreenWorkerPool.java"],
-                "org.universaltranslator.forge.ScreenWorkers"             : [
-                        "platforms/forge/modern/1.16.5/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java"],
                 "org.universaltranslator.fabric.HudLabels"          : [
-                        "platforms/fabric/shared/hud-indicator/src/client/java/org/universaltranslator/fabric/HudLabels.java",
-                        // The pre-1.16 trees do not mount shared/hud-indicator (that directory is wired
-                        // into platforms/fabric/legacy/shared.gradle only), and each of them resolves the
-                        // activity label through a different HUD API, so each keeps its own copy. No two
-                        // of these share a source set: 1.13's legacy.gradle and ornithe.gradle mount
-                        // shared/common or legacy-1.13.2 respectively, never both.
+                        // Each of the older trees resolves the activity label through a different HUD
+                        // API, so each keeps its own copy. No two of these share a source set: 1.13's
+                        // legacy.gradle and ornithe.gradle mount shared/common or legacy-1.13.2
+                        // respectively, never both.
                         "platforms/fabric/1.0-1.8/shared/common/src/main/java/org/universaltranslator/fabric/HudLabels.java",
                         "platforms/fabric/1.8-1.12/shared/common/src/main/java/org/universaltranslator/fabric/HudLabels.java",
                         "platforms/fabric/1.13/shared/common/src/main/java/org/universaltranslator/fabric/HudLabels.java",
                         "platforms/fabric/1.13/shared/legacy-1.13.2/src/main/java/org/universaltranslator/fabric/HudLabels.java",
                         "platforms/fabric/1.14-1.15/shared/family/1.14-1.15-common/src/client/java/org/universaltranslator/fabric/HudLabels.java"],
-                "org.universaltranslator.forge.HomeButtonGeometry"        : [
-                        "platforms/forge/shared/common/src/main/java/org/universaltranslator/forge/HomeButtonGeometry.java"],
-                "org.universaltranslator.forge.ForgeConfigWriter"         : [
-                        "platforms/forge/shared/common/src/main/java/org/universaltranslator/forge/ForgeConfigWriter.java"],
                 "org.universaltranslator.forge.legacy.LegacyScreenWorkers": [
                         "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyScreenWorkers.java"]
         ]
@@ -1215,9 +1223,7 @@ def selectionColorSubjects = [
         "platforms/fabric/1.13/shared/screens/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
         "platforms/shared/client/common/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
         "platforms/fabric/shared/screens-shared/src/client/java/org/universaltranslator/fabric/UniversalTranslatorSettingsScreen.java",
-        "platforms/forge/modern/1.16.5/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java",
-        "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyConfigScreen.java",
-        "platforms/forge/shared/screens/1.18.2-1.19.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java"
+        "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyConfigScreen.java"
 ]
 
 // The layout rule has the same subjects for the wider anchor: every screen that draws the
@@ -1227,9 +1233,7 @@ def settingsLabelSubjects = [
         "platforms/fabric/1.13/shared/screens/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
         "platforms/shared/client/common/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
         "platforms/fabric/shared/screens-shared/src/client/java/org/universaltranslator/fabric/UniversalTranslatorSettingsScreen.java",
-        "platforms/forge/modern/1.16.5/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java",
-        "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyConfigScreen.java",
-        "platforms/forge/shared/screens/1.18.2-1.19.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java"
+        "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyConfigScreen.java"
 ]
 def requireDeclaredAnchorSubjects = { String guardName, Collection anchors, Collection candidates, Collection declaredWithoutAnchor ->
     def unaccounted = candidates.findAll { File candidate ->
@@ -1316,7 +1320,6 @@ tasks.register("validateOpaqueDiagnosticsTextColors") {
         def transparentRgb = ~/0x[0-9A-Fa-f]{6}\b/
         def candidates = fileTree("platforms") {
             include "**/*DiagnosticsScreen.java"
-            include "**/UniversalTranslatorScreens.java"
             exclude "**/build/**"
             exclude "**/.gradle/**"
         }.files
@@ -1345,20 +1348,16 @@ tasks.register("validateOutgoingTranslationReentryGuards") {
     doLast {
         // Of the files that carry the anchor, the two the filename glob used to miss are the ones
         // nothing else covers: ClientBootstrap is the single re-entry implementation of every Fabric
-        // version and of Forge and NeoForge from 1.20 on, and LegacyClientEvents is what the 1.8.9/1.12.2
+        // version and of Forge and NeoForge from 1.16 on, and LegacyClientEvents is what the 1.8.9/1.12.2
         // assets ship. Deleting the finally block of either left `check` green while the same code in
-        // the other Forge clients failed it, so the subjects are declared and compared with what the anchor
+        // another client failed it, so the subjects are declared and compared with what the anchor
         // actually finds.
         def outgoingClientSubjects = [
                 "platforms/fabric/shared/base/src/main/java/org/universaltranslator/fabric/ClientBootstrap.java",
-                "platforms/forge/modern/1.16.5/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeClient.java",
-                "platforms/forge/modern/1.18.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeClient.java",
-                "platforms/forge/modern/1.19.2/src/main/java/org/universaltranslator/forge/UniversalTranslatorForgeClient.java",
                 "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyClientEvents.java"
         ]
-        // Two shapes carry the guard. The older Forge clients and the shared base class
-        // set a boolean before the re-send and clear it in a finally block — static in the clients,
-        // an instance field in the base class every Fabric client extends. The 1.8.9/1.12.2 client
+        // Two shapes carry the guard. The shared base class sets a boolean before the re-send and
+        // clears it in a finally block. The 1.8.9/1.12.2 client
         // keeps no flag: it remembers the outgoing line inside the runtime on both paths. That second
         // shape is named here instead of being inferred, so a third one cannot appear unguarded.
         def outgoingGuardShapes = [

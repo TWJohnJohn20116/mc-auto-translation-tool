@@ -3,6 +3,7 @@ package org.universaltranslator.fabric;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.FormattedCharSink;
 import org.universaltranslator.core.HudStatus;
@@ -77,18 +78,23 @@ public final class ChatMessages {
         Message message = message(content);
         List<FormattedCharSequence> lines = new ArrayList<FormattedCharSequence>(wrapped.size());
         for (FormattedCharSequence line : wrapped) {
-            lines.add(new Line(message, line));
+            lines.add(new Line(message, line, lines.size() == wrapped.size() - 1));
         }
         return lines;
     }
 
     /** True for a line of the chat, which is drawn as it is. Looks for news about its message. */
-    static boolean isLine(FormattedCharSequence text) {
+    static boolean isLine(Object text) {
         if (!(text instanceof Line)) {
             return false;
         }
         ((Line) text).message.look();
         return true;
+    }
+
+    /** Whether {@code text} is a line of the chat with which its message ends. */
+    static boolean isLastLine(Object text) {
+        return text instanceof Line && ((Line) text).last;
     }
 
     /** Whether a row the chat keeps is the last one of its message. */
@@ -187,11 +193,11 @@ public final class ChatMessages {
                 return original;
             }
             boolean failed = mark == TextProgress.FAILED;
-            Style style = Style.EMPTY.withColor(failed ? FAILED_COLOR : TRANSLATING_COLOR)
-                    .withHoverEvent(HoverText.of(Component.translatable(
+            Style style = Style.EMPTY.withColor(TextColor.fromRgb(failed ? FAILED_COLOR : TRANSLATING_COLOR))
+                    .withHoverEvent(HoverText.of(Texts.translatable(
                             HudStatus.PREFIX + (failed ? "mark_failed" : "mark_working"))));
-            return Component.empty().append(original)
-                    .append(Component.literal(failed ? " !" : " \u2026").setStyle(style));
+            return Texts.empty().append(original)
+                    .append(Texts.literal(failed ? " !" : " \u2026").setStyle(style));
         }
 
         private boolean phraseArrived() {
@@ -215,7 +221,7 @@ public final class ChatMessages {
                 }
                 return known;
             };
-            FormattedCharSequence characters = original.getVisualOrderText();
+            FormattedCharSequence characters = Texts.ordered(original);
             Component styled = StyledLines.restyle(characters, text, translated, phrases);
             missing = unknown;
             return styled != null ? styled : RenderedTextBridge.singleStyle(characters, translated);
@@ -225,10 +231,12 @@ public final class ChatMessages {
     private static final class Line implements FormattedCharSequence {
         private final Message message;
         private final FormattedCharSequence characters;
+        private final boolean last;
 
-        private Line(Message message, FormattedCharSequence characters) {
+        private Line(Message message, FormattedCharSequence characters, boolean last) {
             this.message = message;
             this.characters = characters;
+            this.last = last;
         }
 
         @Override

@@ -20,100 +20,39 @@ if (!project.ext.has("legacyFabricDependency")) {
     project.ext.legacyFabricDependency = project.gradle.ext.fabricApiModId
 }
 
-def sourceLayers = [
-        "1.14": ["family/1.14-1.15-common", "family/1.14"],
-        "1.14.1": ["family/1.14-1.15-common", "family/1.14"],
-        "1.14.2": ["family/1.14-1.15-common", "family/1.14"],
-        "1.14.3": ["family/1.14-1.15-common", "family/1.14"],
-        "1.14.4": ["family/1.14-1.15-common", "family/1.14"],
-        "1.15": ["family/1.14-1.15-common", "family/1.15"],
-        "1.15.1": ["family/1.14-1.15-common", "family/1.15"],
-        "1.15.2": ["family/1.14-1.15-common", "family/1.15"],
-        // 1.16 through 1.18.2 share one copy of the three screens (screens/1.16-1.18) and add a
-        // single per-generation base class holding whatever the game renamed in that generation.
-        "1.16": ["screens/1.16-1.18", "screen-base/1.16.0-1.16.4", "family/1.16-common",
-                 "family/1.16-1.16.1"],
-        "1.16.1": ["screens/1.16-1.18", "screen-base/1.16.0-1.16.4", "family/1.16-common",
-                   "family/1.16-1.16.1"],
-        "1.16.2": ["screens/1.16-1.18", "screen-base/1.16.0-1.16.4", "family/1.16-common",
-                   "family/1.16.0-1.16.4", "family/1.16.5-1.19.2", "rendered/1.16.5"],
-        "1.16.3": ["screens/1.16-1.18", "screen-base/1.16.0-1.16.4", "family/1.16-common",
-                   "family/1.16.0-1.16.4", "family/1.16.5-1.19.2", "rendered/1.16.5"],
-        "1.16.4": ["screens/1.16-1.18", "screen-base/1.16.0-1.16.4", "family/1.16-common",
-                   "family/1.16.0-1.16.4", "family/1.16.5-1.19.2", "rendered/1.16.5"],
-        "1.16.5": ["screens/1.16-1.18", "screen-base/1.16.5", "family/1.16-common", "family/1.16.5",
-                   "family/1.16.5-1.19.2", "rendered/1.16.5"],
-        "1.17": ["screens/1.16-1.18", "screen-base/1.17", "family/1.17-1.18-common",
-                 "family/1.16.5-1.19.2", "rendered/1.16.5", "family/1.17"],
-        "1.17.1": ["screens/1.16-1.18", "screen-base/1.17.1-1.18.1", "family/1.17-1.18-common",
-                   "family/1.17.1-1.18-client", "family/1.16.5-1.19.2", "rendered/1.16.5"],
-        "1.18": ["screens/1.16-1.18", "screen-base/1.17.1-1.18.1", "family/1.17-1.18-common",
-                 "family/1.17.1-1.18-client", "family/1.16.5-1.19.2", "rendered/1.16.5"],
-        "1.18.1": ["screens/1.16-1.18", "screen-base/1.17.1-1.18.1", "family/1.17-1.18-common",
-                   "family/1.17.1-1.18-client", "family/1.16.5-1.19.2", "rendered/1.16.5"],
-        "1.18.2": ["screens/1.16-1.18", "screen-base/1.18.2", "family/1.17-1.18-common",
-                   "family/1.17.1-1.18-client", "family/1.16.5-1.19.2", "rendered/1.16.5"],
-        "1.19": ["screens/1.19-1.19.4", "screen-base/1.19-1.19.2", "family/1.16.5-1.19.2",
-                 "rendered/1.19.2-plus", "family/1.19.2"],
-        "1.19.1": ["screens/1.19-1.19.4", "screen-base/1.19-1.19.2", "family/1.16.5-1.19.2",
-                   "rendered/1.19.2-plus", "family/1.19.2"],
-        "1.19.2": ["screens/1.19-1.19.4", "screen-base/1.19-1.19.2", "family/1.16.5-1.19.2",
-                   "rendered/1.19.2-plus", "family/1.19.2"],
-        "1.19.3": ["screens/1.19-1.19.4", "screen-base/1.19.3-1.19.4",
-                   "rendered/1.19.2-plus", "family/1.19.3-1.19.4"],
-        "1.19.4": ["screens/1.19-1.19.4", "screen-base/1.19.3-1.19.4",
-                   "rendered/1.19.2-plus", "family/1.19.3-1.19.4"]
-]
+// The one Fabric tree left that compiles against Yarn's names; platforms/fabric/shared/client-1.16-26.x
+// builds everything newer.
 def gameVersion = project.ext.legacyMinecraftVersion.toString()
-def layers = sourceLayers[gameVersion]
-if (layers == null) {
-    throw new GradleException("No Fabric legacy source layers are registered for ${gameVersion}")
+def generation = ["1.14", "1.15"].find { gameVersion == it || gameVersion.startsWith("${it}.") }
+if (generation == null) {
+    throw new GradleException("platforms/fabric/legacy/shared.gradle builds 1.14 and 1.15, not ${gameVersion}")
 }
-// Layer names that are mount flags only: the code they pull in lives in platforms/fabric/shared/*,
-// so this tree has no client source directory of that name. Kept as an explicit list so the srcDir
-// loop below can tell "flag" from "typo" — every name used to be treated as a path as well, which
-// silently added four non-existent source directories to twenty-one projects and would have produced
-// a duplicate class the day one of those directories appeared.
-def sharedFlagLayers = [
-        "family/1.16-common",
-        "family/1.16.0-1.16.4",
-        "family/1.16.5",
-        "family/1.17",
-        "rendered/1.19.2-plus"
-] as Set
-
-def sharedRoot = rootProject.file("platforms/fabric/legacy/shared")
-def rootForLayer = { layer ->
-    if (layer == "family/1.16-1.16.1" || layer == "family/1.16.0-1.16.4" || layer == "family/1.16.5"
-            || layer == "family/1.16-common") {
-        return rootProject.file("platforms/fabric/1.16/shared")
-    }
-    if (layer == "family/1.14" || layer == "family/1.15" || layer == "family/1.14-1.15"
-            || layer == "family/1.14-1.15-common") {
-        return rootProject.file("platforms/fabric/1.14-1.15/shared")
-    }
-    if (layer.startsWith("family/1.17")) {
-        return rootProject.file("platforms/fabric/1.17-1.18/shared")
-    }
-    if (layer.startsWith("family/1.19.2") || layer.startsWith("family/1.19.3")
-            || layer.startsWith("screens/1.19") || layer.startsWith("screen-base/1.19")) {
-        return rootProject.file("platforms/fabric/1.19/shared")
-    }
-    return sharedRoot
+def familyRoot = rootProject.file("platforms/fabric/1.14-1.15/shared/family")
+def fabricShared = rootProject.file("platforms/fabric/shared")
+def clientDirs = [
+        new File(familyRoot, "1.14-1.15-common/src/client/java"),
+        // InGameHudStatusIndicatorMixin; the HUD draws through different methods in the two.
+        new File(familyRoot, "${generation}/src/client/java"),
+        new File(fabricShared, "settings/legacy/src/main/java"),
+        // The runtime and the bootstrap every Fabric tree shares.
+        new File(fabricShared, "base/src/main/java"),
+        new File(fabricShared, "common/src/client/java"),
+        new File(fabricShared, "runtime-common/src/client/java"),
+        new File(fabricShared, "legacy-common/src/client/java"),
+        new File(fabricShared, "screen-mixin/src/client/java"),
+        new File(fabricShared, "screens-shared/src/client/java")
+]
+def metadataDirs = [
+        rootProject.file("platforms/fabric/legacy/shared/common/src/main/resources"),
+        new File(familyRoot, "1.14-1.15-common/src/main/resources"),
+        rootProject.file("platforms/shared/lang/json")
+]
+// Gradle ignores a missing srcDir in silence and would build the jar without what lies in it.
+def missingDirs = (clientDirs + metadataDirs).findAll { !it.isDirectory() }
+if (!missingDirs.isEmpty()) {
+    throw new GradleException("Missing source directories for ${gameVersion}: " +
+            missingDirs.collect { rootProject.relativePath(it) }.join(", "))
 }
-def splitEnvironment = !(gameVersion in ["1.14", "1.14.1", "1.14.2", "1.14.3", "1.14.4",
-        "1.15", "1.15.1", "1.15.2", "1.16", "1.16.1", "1.16.2", "1.16.3", "1.16.4", "1.16.5", "1.17", "1.17.1"])
-def early114115 = gameVersion.startsWith("1.14") || gameVersion.startsWith("1.15")
-def early116 = gameVersion in ["1.16", "1.16.1"]
-def hasModMenu = !(early114115 || early116 || gameVersion in ["1.16.2", "1.16.3", "1.16.4"])
-def modmenuEntrypoint = hasModMenu ? """,
-    "modmenu": [
-      "org.universaltranslator.fabric.ModMenuIntegration"
-    ]""" : ""
-def modmenuSuggests = hasModMenu ? """,
-  "suggests": {
-    "modmenu": "*"
-  }""" : ""
 
 version = project.mod_version
 group = project.maven_group
@@ -148,188 +87,8 @@ dependencies {
 sourceSets {
     main {
         java.srcDir project(":translator-core").file("src/main/java")
-        resources.srcDir new File(sharedRoot, "common/src/main/resources")
-        resources.srcDir rootProject.file("platforms/shared/lang/json")
-        layers.each { layer ->
-            resources.srcDir new File(rootForLayer(layer), "${layer}/src/main/resources")
-        }
-    }
-}
-
-if (splitEnvironment) {
-    loom {
-        splitEnvironmentSourceSets()
-
-        mods {
-            "universal_translator" {
-                sourceSet sourceSets.main
-                sourceSet sourceSets.client
-            }
-        }
-    }
-
-    sourceSets {
-        client {
-            if (!early114115) {
-                java.srcDir new File(sharedRoot, "common/src/client/java")
-            }
-            // FabricConfig is shared by every Fabric tree, so it is added unconditionally: the
-            // early 1.14/1.15 builds used to read it from family/1.14-1.15-common.
-            java.srcDir rootProject.file("platforms/fabric/shared/settings/legacy/src/main/java")
-            // FabricTranslationRuntimeBase is the single copy of the runtime body every Fabric
-            // tree shares; each tree keeps only its generation-specific FabricTranslationRuntime.
-            java.srcDir rootProject.file("platforms/fabric/shared/base/src/main/java")
-            // TranslationRenderContext is byte-identical in every Fabric tree from 1.14 up, so it
-            // lives in one shared layer instead of one copy per tree.
-            java.srcDir rootProject.file("platforms/fabric/shared/common/src/client/java")
-            // FabricTranslationRuntime is byte-identical for 1.14 through 1.19.
-            java.srcDir rootProject.file("platforms/fabric/shared/runtime-common/src/client/java")
-            java.srcDir rootProject.file("platforms/fabric/shared/legacy-common/src/client/java")
-            // 1.19 shares RenderedTextBridge; 1.14–1.18 use their own copies.
-            if (layers.contains("rendered/1.19.2-plus")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/rendered-common/src/client/java")
-            }
-            // InGameHudStatusIndicatorMixin is identical for 1.16 through 1.19.4. 1.14/1.15 keep
-            // their own copy (different HUD entry points).
-            if (!early114115) {
-                java.srcDir rootProject.file("platforms/fabric/shared/hud-indicator/src/client/java")
-                // The six small HUD/input mixins below are identical for 1.16 through 1.19.4 as
-                // well; 1.14/1.15 keep their own copies.
-                java.srcDir rootProject.file("platforms/fabric/shared/mixin-1.16-1.19/src/client/java")
-            }
-            // ScreenMixin is identical for 1.14 through 1.19.4.
-            java.srcDir rootProject.file("platforms/fabric/shared/screen-mixin/src/client/java")
-            // UniversalTranslatorFabricClient is identical for 1.14 through 1.16.4.
-            if (layers.contains("family/1.14-1.15-common")
-                    || layers.contains("family/1.16.0-1.16.4")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/client-1.14-1.16.4/src/client/java")
-            }
-            // UniversalTranslatorFabricClient is identical for 1.16.5 and 1.17 as well.
-            if (layers.contains("family/1.16.5") || layers.contains("family/1.17")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/client-1.16.5-1.17/src/client/java")
-            }
-            // ButtonWidget is identical for 1.16–1.16.1 and 1.16.5–1.19.2.
-            if (layers.contains("family/1.16-1.16.1") || layers.contains("family/1.16.5-1.19.2")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/button-widget-1.16-1.19/src/client/java")
-            }
-            // The settings screen body is identical for 1.14 through 1.19.4.
-            if (layers.contains("family/1.14-1.15-common") || layers.contains("screens/1.16-1.18")
-                    || layers.contains("screens/1.19-1.19.4")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/screens-shared/src/client/java")
-            }
-            // TitleScreenMixin of 1.19.3–1.19.4.
-            if (layers.contains("family/1.19.3-1.19.4")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/title-screen-1.19-1.20/src/client/java")
-            }
-            // ClientPlayerEntityMixin is identical for 1.14 through 1.18.
-            if (layers.contains("family/1.14-1.15-common") || layers.contains("family/1.16-common")
-                    || layers.contains("family/1.17-1.18-common")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/mixin-1.14-1.18/src/client/java")
-            }
-            // TitleScreenMixin is identical for 1.14 through 1.16 only; 1.17+ uses addButton and
-            // keeps its own copy.
-            if (layers.contains("family/1.14-1.15-common") || layers.contains("family/1.16-common")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/mixin-1.14-1.16/src/client/java")
-            }
-            layers.each { layer ->
-                def layerDir = new File(rootForLayer(layer), "${layer}/src/client/java")
-                if (layerDir.directory) {
-                    java.srcDir layerDir
-                } else if (!sharedFlagLayers.contains(layer)) {
-                    // Neither a directory nor a known mount flag: a typo, or a layer whose sources were
-                    // never added. Gradle ignores a missing srcDir in silence, so the project would
-                    // build without the code the table promised.
-                    throw new GradleException(
-                            "Source layer '${layer}' of ${gameVersion} has no directory under " +
-                                    "${rootForLayer(layer)} and is not one of the shared flag layers " +
-                                    sharedFlagLayers)
-                }
-            }
-        }
-    }
-    // Two of the six shared HUD/input mixins hook targets that 1.19.3 removed: ChatHud.render's
-    // (MatrixStack;I) became (MatrixStack;III), and SignEditScreen.render moved to
-    // AbstractSignEditScreen. The 1.19.3-1.19.4 family layer carries its own pair for those, so
-    // compiling these two as well only put dead classes and refmap entries into the released jars —
-    // and no config may name them (the targets are gone, so `required: true` would refuse to start).
-    if (gameVersion.startsWith("1.19.3") || gameVersion.startsWith("1.19.4")) {
-        sourceSets.client.java.exclude "**/SignEditScreenMixin.java", "**/ChatHudContextMixin.java"
-    }
-} else {
-    sourceSets {
-        main {
-            java.srcDir "src/client/java"
-            if (!early114115) {
-                java.srcDir new File(sharedRoot, "common/src/client/java")
-            }
-            java.srcDir rootProject.file("platforms/fabric/shared/settings/legacy/src/main/java")
-            // FabricTranslationRuntimeBase is the single copy of the runtime body every Fabric
-            // tree shares; each tree keeps only its generation-specific FabricTranslationRuntime.
-            java.srcDir rootProject.file("platforms/fabric/shared/base/src/main/java")
-            // TranslationRenderContext is byte-identical in every Fabric tree from 1.14 up, so it
-            // lives in one shared layer instead of one copy per tree.
-            java.srcDir rootProject.file("platforms/fabric/shared/common/src/client/java")
-            // FabricTranslationRuntime is byte-identical for 1.14 through 1.19.
-            java.srcDir rootProject.file("platforms/fabric/shared/runtime-common/src/client/java")
-            java.srcDir rootProject.file("platforms/fabric/shared/legacy-common/src/client/java")
-            // 1.19 shares RenderedTextBridge; 1.14–1.18 use their own copies.
-            if (layers.contains("rendered/1.19.2-plus")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/rendered-common/src/client/java")
-            }
-            // InGameHudStatusIndicatorMixin is identical for 1.16 through 1.19.4. 1.14/1.15 keep
-            // their own copy (different HUD entry points).
-            if (!early114115) {
-                java.srcDir rootProject.file("platforms/fabric/shared/hud-indicator/src/client/java")
-                // The six small HUD/input mixins below are identical for 1.16 through 1.19.4 as
-                // well; 1.14/1.15 keep their own copies.
-                java.srcDir rootProject.file("platforms/fabric/shared/mixin-1.16-1.19/src/client/java")
-            }
-            // ScreenMixin is identical for 1.14 through 1.19.4.
-            java.srcDir rootProject.file("platforms/fabric/shared/screen-mixin/src/client/java")
-            // UniversalTranslatorFabricClient is identical for 1.14 through 1.16.4.
-            if (layers.contains("family/1.14-1.15-common")
-                    || layers.contains("family/1.16.0-1.16.4")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/client-1.14-1.16.4/src/client/java")
-            }
-            // UniversalTranslatorFabricClient is identical for 1.16.5 and 1.17 as well.
-            if (layers.contains("family/1.16.5") || layers.contains("family/1.17")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/client-1.16.5-1.17/src/client/java")
-            }
-            // ButtonWidget is identical for 1.16–1.16.1 and 1.16.5–1.19.2.
-            if (layers.contains("family/1.16-1.16.1") || layers.contains("family/1.16.5-1.19.2")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/button-widget-1.16-1.19/src/client/java")
-            }
-            // The settings screen body is identical for 1.14 through 1.19.4.
-            if (layers.contains("family/1.14-1.15-common") || layers.contains("screens/1.16-1.18")
-                    || layers.contains("screens/1.19-1.19.4")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/screens-shared/src/client/java")
-            }
-            // TitleScreenMixin of 1.19.3–1.19.4.
-            if (layers.contains("family/1.19.3-1.19.4")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/title-screen-1.19-1.20/src/client/java")
-            }
-            // ClientPlayerEntityMixin is identical for 1.14 through 1.18.
-            if (layers.contains("family/1.14-1.15-common") || layers.contains("family/1.16-common")
-                    || layers.contains("family/1.17-1.18-common")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/mixin-1.14-1.18/src/client/java")
-            }
-            // TitleScreenMixin is identical for 1.14 through 1.16 only; 1.17+ uses addButton and
-            // keeps its own copy.
-            if (layers.contains("family/1.14-1.15-common") || layers.contains("family/1.16-common")) {
-                java.srcDir rootProject.file("platforms/fabric/shared/mixin-1.14-1.16/src/client/java")
-            }
-            layers.each { layer ->
-                def layerDir = new File(rootForLayer(layer), "${layer}/src/client/java")
-                if (layerDir.directory) {
-                    java.srcDir layerDir
-                } else if (!sharedFlagLayers.contains(layer)) {
-                    throw new GradleException(
-                            "Source layer '${layer}' of ${gameVersion} has no directory under " +
-                                    "${rootForLayer(layer)} and is not one of the shared flag layers " +
-                                    sharedFlagLayers)
-                }
-            }
-        }
+        clientDirs.each { java.srcDir it }
+        metadataDirs.each { resources.srcDir it }
     }
 }
 
@@ -344,9 +103,7 @@ processResources {
             "minecraftVersion": gameVersion,
             "loaderVersion": project.ext.legacyLoaderVersion,
             "javaVersion": project.ext.legacyJavaRelease,
-            "fabricDependency": project.ext.legacyFabricDependency,
-            "modmenuEntrypoint": modmenuEntrypoint,
-            "modmenuSuggests": modmenuSuggests
+            "fabricDependency": project.ext.legacyFabricDependency
     )
     filesMatching("fabric.mod.json") {
         expand(
@@ -354,9 +111,7 @@ processResources {
                 "minecraftVersion": gameVersion,
                 "loaderVersion": project.ext.legacyLoaderVersion,
                 "javaVersion": project.ext.legacyJavaRelease,
-                "fabricDependency": project.ext.legacyFabricDependency,
-                "modmenuEntrypoint": modmenuEntrypoint,
-                "modmenuSuggests": modmenuSuggests
+                "fabricDependency": project.ext.legacyFabricDependency
         )
     }
 }
@@ -408,8 +163,3 @@ tasks.register("verifyBuiltJar", Exec) {
 tasks.named("build").configure {
     dependsOn tasks.named("verifyBuiltJar")
 }
-
-ext.modmenuEnabled = hasModMenu
-ext.modmenuApiFamily = "yarn"
-ext.modmenuClientSourceSet = splitEnvironment ? "client" : "main"
-apply from: rootProject.file("platforms/fabric/modmenu/modmenu.gradle")

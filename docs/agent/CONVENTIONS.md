@@ -20,7 +20,7 @@
   Mojang 名稱編譯，沒有 yarn 鍵），
   唯二的例外鍵（1.13.2、1.20.1）集中在 `fabricIrregularCoordinates`。新增版本只改 `platformProjects`、
   `gradle.properties` 的鍵與 bundle 的 `supportedVersions`，**不要**再新增 `versions/<版本>/build.gradle`。
-- **Fabric 的 `fabric.mod.json` 每棵樹只有一份模板**（1.20、1.21 與 26.x 共用 `platforms/fabric/shared/client-1.20-26.x` 的那一份）：`platforms/fabric/<樹>/shared/common/src/main/resources/
+- **Fabric 的 `fabric.mod.json` 每棵樹只有一份模板**（1.20、1.21 與 26.x 共用 `platforms/fabric/shared/client-1.16-26.x` 的那一份）：`platforms/fabric/<樹>/shared/common/src/main/resources/
   fabric.mod.json`，由該樹的 `shared.gradle` 在建置期 `expand` 出版本專屬值（1.21 樹展開 `version`、
   `fabricMinecraftVersion`、`fabricLoaderVersion`；1.0-1.8 與 1.8-1.12 樹展開 `version`、`minecraftVersion`、
   `loaderVersion`）。**不要**在 `platforms/fabric/*/versions/<版本>/src/main/resources/` 再放一份——2026-11-14
@@ -99,7 +99,7 @@
   所以由 `platforms/fabric/{1.20,1.21,26.x}/bundle/build.gradle` 明確依賴。
 - **1.20 以上三個載入器共用同一份原始碼**：畫面、執行環境、HUD 與 mixin 都在 `platforms/shared/client`，
   Fabric、Forge、NeoForge 各自只有入口類別與 metadata。目錄名稱就是掛載規則（`api/1.20-1.21.5`、`api/26.4`，由
-  `platforms/shared/client/layers.gradle` 解讀；Forge 與 NeoForge 的 `shared/entrypoints`、mixin 設定，以及 Fabric `client-1.20-26.x` 的 `keys/`、`mixins/`、`chat-image/` 也用同一條規則），不要另列一張表。
+  `platforms/shared/client/layers.gradle` 解讀；Forge 與 NeoForge 的 `shared/entrypoints`、mixin 設定，以及 Fabric `client-1.16-26.x` 的 `keys/`、`mixins/`、`chat-image/` 也用同一條規則），不要另列一張表。
   共用來源不得引用任何載入器的類別；需要載入器做的事由入口呼叫 `GameClient`，不要在共用層判斷載入器。
   套件名稱仍是 `org.universaltranslator.fabric`，因為舊版 Fabric 也用同名套件共用 `platforms/fabric/shared`。
   同一版本掛載的層之間不得有同名檔案。新增版本時先試既有範圍，只有部分檔案不合時拆開範圍，不要整份複製。

@@ -16,7 +16,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * <p>Both hooks are optional ({@code require = 0}). This is the only guard that stops a player's
  * own typing from being translated and rewritten, and the callback it hangs on is a rendering
- * entry point Mojang has already renamed once ({@code renderWidget} before 26.x). A renamed method
+ * entry point Mojang has already renamed twice ({@code renderButton} up to 1.19.3 and
+ * {@code renderWidget} before 26.x). A renamed method
  * must degrade instead of aborting the launch; the invariant is kept alive on the other side by
  * {@code FabricLocalTextGuard}, which reads the chat box directly.
  */
@@ -28,14 +29,14 @@ abstract class TextFieldWidgetMixin {
             new AtomicBoolean();
     private static final AtomicBoolean universalTranslator$popTextInputSurface = new AtomicBoolean();
 
-    @Inject(method = {"renderWidget", "extractWidgetRenderState"}, at = @At("HEAD"), require = 0)
+    @Inject(method = {"renderButton", "renderWidget", "extractWidgetRenderState"}, at = @At("HEAD"), require = 0)
     private void universalTranslator$pushTextInput(CallbackInfo callback) {
         RenderedTextBridge.surface("text-field-input-push",
                 universalTranslator$pushTextInputSurface);
         TranslationRenderContext.pushTextInput();
     }
 
-    @Inject(method = {"renderWidget", "extractWidgetRenderState"}, at = @At("RETURN"), require = 0)
+    @Inject(method = {"renderButton", "renderWidget", "extractWidgetRenderState"}, at = @At("RETURN"), require = 0)
     private void universalTranslator$popTextInput(CallbackInfo callback) {
         RenderedTextBridge.surface("text-field-input-pop",
                 universalTranslator$popTextInputSurface);

@@ -35,7 +35,7 @@ final class OutgoingPreviewPainter {
     private static Component component(String preview) {
         if (!preview.equals(cachedText)) {
             cachedText = preview;
-            cachedComponent = Component.literal(preview);
+            cachedComponent = Texts.literal(preview);
         }
         return cachedComponent;
     }

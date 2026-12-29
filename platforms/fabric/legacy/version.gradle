@@ -2,11 +2,10 @@ plugins {
     id "net.fabricmc.fabric-loom-remap" version "${loom_version}"
 }
 
-// One build script for every Fabric 1.14.3-1.19.4 module. The files it replaces each repeated the
+// One build script for every Fabric 1.14.3-1.15.2 module. The files it replaces each repeated the
 // same five ext.* lines and differed only in the release they named, so the coordinates are read from
 // the gradle.properties keys that already held them (settings.gradle's fabricVersionCoordinate owns the
 // naming rule and the two irregular releases). Same keys, same values: what changes is who reads them.
-def version = project.name.substring("platform-fabric-".length())
 def coordinate = { String slot, String prefix, String suffix = "" ->
     gradle.ext.fabricVersionCoordinate(project, slot, prefix, suffix)
 }
@@ -15,21 +14,6 @@ ext.legacyMinecraftVersion = coordinate("minecraft", "minecraft", "_version")
 ext.legacyYarnMappings = coordinate("yarnMappings", "yarn", "_mappings")
 ext.legacyLoaderVersion = coordinate("loader", "loader", "_version")
 ext.legacyFabricApiVersion = coordinate("fabricApi", "fabric_api", "_version")
-// The generations in this range compile for 8 (1.14-1.16) and 17 (1.17-1.19). settings.gradle's
-// treeJavaRelease declares exactly those bounds.
-def javaRelease = version.startsWith("1.14") || version.startsWith("1.15") || version.startsWith("1.16") ?
-        8 : 17
-// The value is computed now, so root build.gradle's literal declaration scan cannot see it. Checked
-// against the same table instead: moving treeJavaRelease without this line (or the reverse) fails here,
-// at configuration time, naming both numbers.
-def treePrefix = "platforms/fabric/" +
-        project.projectDir.path.replace('\\', '/').split("/platforms/fabric/")[1].split("/")[0] + "/"
-def bounds = gradle.ext.treeJavaRelease[treePrefix]
-if (bounds == null || javaRelease < bounds[0] || javaRelease > bounds[1]) {
-    throw new GradleException(
-            "${project.path}: ${javaRelease} is outside ${bounds} which settings.gradle's " +
-                    "treeJavaRelease declares for ${treePrefix}")
-}
-ext.legacyJavaRelease = javaRelease
+ext.legacyJavaRelease = gradle.ext.treeJavaTarget("platforms/fabric/1.14-1.15/")
 
 apply from: rootProject.file("platforms/fabric/legacy/shared.gradle")

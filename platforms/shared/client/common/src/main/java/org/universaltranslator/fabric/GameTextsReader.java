@@ -34,13 +34,13 @@ public final class GameTextsReader {
     private static Map<String, String> texts(ResourceManager resources, String code) throws IOException {
         Resource ofTheGame = null;
         for (Resource resource : LanguageFiles.of(resources, code)) {
-            if (ofTheGame == null || "vanilla".equals(resource.sourcePackId())) {
+            if (ofTheGame == null || GameResources.isOfTheGame(resource)) {
                 ofTheGame = resource;
             }
         }
         Map<String, String> texts = new HashMap<String, String>();
         if (ofTheGame != null) {
-            try (InputStream input = ofTheGame.open()) {
+            try (InputStream input = GameResources.open(ofTheGame)) {
                 Language.loadFromJson(input, texts::put);
             }
         }

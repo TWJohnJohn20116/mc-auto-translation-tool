@@ -1,0 +1,38 @@
+package org.universaltranslator.fabric;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.util.FormattedCharSequence;
+
+/**
+ * Makes texts of the game and reads them in the order they are drawn in.
+ *
+ * <p>Up to Minecraft 1.16.1 the game has no type for text in that order; see {@link WrappedText}.
+ */
+final class Texts {
+    private Texts() {
+    }
+
+    static MutableComponent literal(String text) {
+        return new TextComponent(text);
+    }
+
+    static MutableComponent translatable(String key, Object... arguments) {
+        return new TranslatableComponent(key, arguments);
+    }
+
+    static MutableComponent empty() {
+        return new TextComponent("");
+    }
+
+    static FormattedCharSequence ordered(Component text) {
+        return WrappedText.of(text);
+    }
+
+    /** What the formatter of a text box has to answer for unformatted text. */
+    static String plain(String text) {
+        return text;
+    }
+}

@@ -20,7 +20,7 @@ platforms/shared/lang/json/assets/universal_translator/lang/{en_us,zh_cn,zh_tw}.
 | --- | --- |
 | `platforms/forge/shared.gradle` | Forge 全域層 |
 | `platforms/forge/modern/shared.gradle` | Forge 舊樹 |
-| `platforms/fabric/shared/client-1.20-26.x/client.gradle` | Fabric 1.20、1.21 與 26.x |
+| `platforms/fabric/shared/client-1.16-26.x/client.gradle` | Fabric 1.20、1.21 與 26.x |
 | `platforms/neoforge/shared.gradle`、`platforms/neoforge/1.20.1/build.gradle` | NeoForge |
 | `platforms/fabric/legacy/shared.gradle:152` | Fabric 舊版 bundle |
 | `platforms/fabric/1.13/legacy.gradle:44`、`platforms/fabric/1.13/ornithe.gradle:58` | Fabric 1.13 |

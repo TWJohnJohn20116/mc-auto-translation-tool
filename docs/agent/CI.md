@@ -253,7 +253,7 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
     1.21 目標（NeoForge 從那裡取 `pack.mcmeta`）；`platforms/forge/modern/1.20.1` 同時建 legacy
     `forge-1.20.1` 與 `neoforge-1.20.1`；`platforms/forge/shared/` 建所有 Forge／NeoForge 目標。
   - Fabric 依版本樹映射：`1.16` 建 `fabric-1.16.x` 與 legacy `fabric-1.16.5`；`1.19`、`1.20` 同理
-    含 legacy 的 `1.19.2`／`1.20.1`；`platforms/fabric/shared/client-1.20-26.x`
+    含 legacy 的 `1.19.2`／`1.20.1`；`platforms/fabric/shared/client-1.16-26.x`
     同時建 `fabric-1.20.x`、`fabric-1.20.1`、`fabric-1.21.x` 與 `fabric-26.x`；其餘 `platforms/fabric/shared/`、`legacy/`、`modmenu/`、`bundles/` 等共用目錄建所有 Fabric 目標。
     只由 `legacy-targets.yml` 建置的樹（`platforms/forge/legacy/`、Fabric 1.0–1.15、
     `platforms/neoforge/1.20/` 與 `26.x/`）不選任何 build.yml 目標。

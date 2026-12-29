@@ -110,7 +110,7 @@ final class StyledLines {
     private static Component build(
             String text, int[] places, List<Style> styles, TranslationTextColor color) {
         Style clickable = onlyClickable(styles, places);
-        MutableComponent line = Component.empty();
+        MutableComponent line = Texts.empty();
         int start = 0;
         while (start < text.length()) {
             int end = start + 1;
@@ -122,7 +122,7 @@ final class StyledLines {
                 style = style.withClickEvent(clickable.getClickEvent())
                         .withHoverEvent(clickable.getHoverEvent());
             }
-            line.append(Component.literal(text.substring(start, end)).setStyle(style));
+            line.append(Texts.literal(text.substring(start, end)).setStyle(style));
             start = end;
         }
         return line;

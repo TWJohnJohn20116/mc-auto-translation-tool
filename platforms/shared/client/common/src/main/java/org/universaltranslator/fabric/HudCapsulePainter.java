@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.network.chat.Component;
 import org.universaltranslator.core.HomeQuickSettingsState;
 import org.universaltranslator.core.HudIndicatorContent;
 import org.universaltranslator.core.HudIndicatorCorner;
@@ -26,7 +25,7 @@ import org.universaltranslator.core.ui.UiRect;
 public final class HudCapsulePainter {
     private static final HudStatus STATUS = new HudStatus();
     /** Held down to see the status when it is not always on screen; the player can choose another key. */
-    static final KeyMapping SHOW = GameInput.key("key.universal_translator.show_status", InputConstants.KEY_LALT);
+    static final KeyMapping SHOW = GameInput.key("key.universal_translator.show_status", GameInput.KEY_LEFT_ALT);
 
     /** The phrase last shown. Resolving it again would ask the language table on every frame. */
     private static HudStatus.View phraseOf;
@@ -117,13 +116,13 @@ public final class HudCapsulePainter {
         if (view != phraseOf || now - phraseAt >= HudLabelCache.REFRESH_MILLIS) {
             phraseOf = view;
             phraseAt = now;
-            phrase = view.text((key, arguments) -> Component.translatable(key, arguments).getString(),
+            phrase = view.text((key, arguments) -> Texts.translatable(key, arguments).getString(),
                     name(GameClient.settingsKey()),
                     toggleKeyName());
         }
         if (phrase.isEmpty() && settings.getVisibility() == HudIndicatorVisibility.WHILE_HOLDING) {
             // Whoever holds the key is asking, and an icon alone would be a poor answer.
-            return Component.translatable(HudStatus.PREFIX + "on").getString();
+            return Texts.translatable(HudStatus.PREFIX + "on").getString();
         }
         return phrase;
     }

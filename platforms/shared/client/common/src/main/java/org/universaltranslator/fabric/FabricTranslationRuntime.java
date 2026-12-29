@@ -111,7 +111,7 @@ public final class FabricTranslationRuntime {
 
         @Override
         protected boolean keepsOriginalText(Object screen) {
-            return screen instanceof LanguageScreen;
+            return screen instanceof LanguageMenu;
         }
 
         @Override

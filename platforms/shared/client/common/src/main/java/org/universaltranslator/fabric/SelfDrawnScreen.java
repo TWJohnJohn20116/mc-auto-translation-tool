@@ -2,9 +2,7 @@ package org.universaltranslator.fabric;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -35,6 +33,8 @@ abstract class SelfDrawnScreen extends GameScreen {
         private final UiField spec;
         /** Null while an area has not been on screen since the window changed. */
         private AbstractWidget box;
+        /** Where that area is. */
+        private UiRect place;
         /** Colours an area was built with; it cannot change the one of its cursor later. */
         private UiTheme theme;
 
@@ -78,14 +78,14 @@ abstract class SelfDrawnScreen extends GameScreen {
         value = value == null ? "" : value;
         filling = true;
         try {
-            if (field.box instanceof EditBox) {
+            if (field.box != null && field.spec.kind == UiField.Kind.AREA) {
+                TextArea.show(field.box, value);
+            } else if (field.box != null) {
                 EditBox box = (EditBox) field.box;
                 box.setValue(value);
                 // A long address is recognised by its beginning, not by its tail.
                 box.setCursorPosition(0);
                 box.setHighlightPos(0);
-            } else if (field.box instanceof MultiLineEditBox) {
-                ((MultiLineEditBox) field.box).setValue(value);
             }
         } finally {
             filling = false;
@@ -127,7 +127,7 @@ abstract class SelfDrawnScreen extends GameScreen {
                 // Wraps its lines at the width it is created with, which only the panel knows.
                 continue;
             }
-            Component label = Component.literal(field.spec.label);
+            Component label = Texts.literal(field.spec.label);
             EditBox box = field.spec.kind == UiField.Kind.SECRET ? new SecretBox(this.font, label)
                     : new TextBox(this.font, label, false);
             box.setMaxLength(field.spec.maxLength);
@@ -140,19 +140,17 @@ abstract class SelfDrawnScreen extends GameScreen {
     }
 
     /** The box of an area, created again whenever its width or its colours are no longer right. */
-    private MultiLineEditBox area(Field field, UiRect bounds) {
+    private AbstractWidget area(Field field, UiRect bounds) {
         UiTheme theme = SelfDrawnAppearance.current().theme();
         int width = bounds.width() - AREA_SCROLLBAR;
         if (field.box != null && field.box.getWidth() == width && field.theme.text == theme.text) {
-            return (MultiLineEditBox) field.box;
+            return field.box;
         }
         if (field.box != null) {
             removeWidget(field.box);
         }
-        MultiLineEditBox box = TextArea.create(this.font, width, bounds.height(), theme.text,
-                Component.literal(field.spec.label));
-        box.setCharacterLimit(field.spec.maxLength);
-        box.setValueListener(value -> write(field, value));
+        AbstractWidget box = TextArea.create(this.font, width, bounds.height(), theme.text,
+                Texts.literal(field.spec.label), field.spec.maxLength, value -> write(field, value));
         field.theme = theme;
         // Not among the widgets the screen draws; see drawAreas.
         field.box = addWidget(box);
@@ -183,9 +181,9 @@ abstract class SelfDrawnScreen extends GameScreen {
             UiRect bounds = panel.fieldBounds(entry.getKey());
             if (field.spec.kind == UiField.Kind.AREA) {
                 if (bounds != null) {
-                    MultiLineEditBox box = area(field, bounds);
-                    box.setX(bounds.left);
-                    box.setY(bounds.top);
+                    AbstractWidget box = area(field, bounds);
+                    field.place = bounds;
+                    WidgetPlace.move(box, bounds.left, bounds.top);
                     resize(box, bounds.height());
                 } else if (field.box != null) {
                     removeWidget(field.box);
@@ -197,8 +195,7 @@ abstract class SelfDrawnScreen extends GameScreen {
             box.setVisible(bounds != null);
             if (bounds != null) {
                 box.setTextColor(textColor);
-                box.setX(bounds.left);
-                box.setY(bounds.top);
+                WidgetPlace.move(box, bounds.left, bounds.top);
                 box.setWidth(bounds.width());
                 resize(box, bounds.height());
             }
@@ -211,12 +208,13 @@ abstract class SelfDrawnScreen extends GameScreen {
      */
     private void drawAreas(GamePainter painter, UiCanvas canvas) {
         for (Field field : fields.values()) {
-            if (!(field.box instanceof MultiLineEditBox)) {
+            if (field.spec.kind != UiField.Kind.AREA || field.box == null) {
                 continue;
             }
-            MultiLineEditBox box = (MultiLineEditBox) field.box;
-            int right = box.getX() + box.getWidth();
-            painter.clip(box.getX(), box.getY(), right, box.getY() + box.getHeight());
+            AbstractWidget box = field.box;
+            UiRect place = field.place;
+            int right = place.left + box.getWidth();
+            painter.clip(place.left, place.top, right, place.bottom);
             try {
                 drawWidget(painter, box);
             } finally {
@@ -224,9 +222,9 @@ abstract class SelfDrawnScreen extends GameScreen {
             }
             int hidden = TextArea.hidden(box);
             if (hidden > 0) {
-                int track = box.getHeight() - 6;
+                int track = place.height() - 6;
                 int thumb = Math.max(10, track * track / (track + hidden));
-                int top = box.getY() + 3 + (int) Math.round((track - thumb) * TextArea.scrolled(box) / hidden);
+                int top = place.top + 3 + (int) Math.round((track - thumb) * TextArea.scrolled(box) / hidden);
                 canvas.roundFill(right + 1, top, right + 4, top + thumb, 1,
                         SelfDrawnAppearance.current().theme().textDisabled);
             }
@@ -236,7 +234,7 @@ abstract class SelfDrawnScreen extends GameScreen {
     /** The area under the pointer, or null. */
     private AbstractWidget areaAt(double x, double y) {
         for (Field field : fields.values()) {
-            if (field.box instanceof MultiLineEditBox && field.box.isMouseOver(x, y)) {
+            if (field.spec.kind == UiField.Kind.AREA && field.box != null && field.box.isMouseOver(x, y)) {
                 return field.box;
             }
         }
@@ -268,8 +266,7 @@ abstract class SelfDrawnScreen extends GameScreen {
         if (panel.click(x, y)) {
             if (panel.focusedField() == null) {
                 // Asked of a widget: the call that makes the sound changed in 1.21.2 and again in 26.4.
-                Button.builder(Component.empty(), ignored -> { }).build()
-                        .playDownSound(this.minecraft.getSoundManager());
+                new ClickSound().playDownSound(this.minecraft.getSoundManager());
             } else {
                 // Lets the text box put its cursor where the click landed and start a selection.
                 toWidgets.run();
@@ -338,12 +335,29 @@ abstract class SelfDrawnScreen extends GameScreen {
     // ------------------------------------------------------------------ text
 
     protected static String tr(String key, Object... arguments) {
-        return Component.translatable(key, arguments).getString();
+        return Texts.translatable(key, arguments).getString();
     }
 
     protected static String describe(Exception error) {
         String message = error.getMessage();
         return message == null || message.trim().isEmpty() ? error.getClass().getSimpleName() : message;
+    }
+
+    /** Never on screen; only there for the sound every button of the game makes. */
+    private static final class ClickSound extends SpokenButton {
+        private ClickSound() {
+            super(0, 0, Texts.empty());
+        }
+
+        @Override
+        protected void draw(GamePainter painter) {
+            // Nothing to see.
+        }
+
+        @Override
+        protected void pressed() {
+            // Nothing to press.
+        }
     }
 
     /** Runs {@code task} on the render thread, which owns the panel and every text it shows. */

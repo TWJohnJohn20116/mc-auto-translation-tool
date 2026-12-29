@@ -1,4 +1,4 @@
-// The sources Fabric, Forge and NeoForge have in common from Minecraft 1.20 on.
+// The sources Fabric, Forge and NeoForge have in common from Minecraft 1.16 on.
 //
 // Every one of these builds compiles against Mojang's names, so one copy of the screens, the text handling
 // and the mixins serves all three loaders. A loader adds only its entry point and its metadata.
@@ -36,3 +36,5 @@ if (!missingDirs.isEmpty()) {
 
 project.ext.gameSourceDirs = sourceDirs
 project.ext.gameResourceDirs = resourceDirs
+// project.ext.withNamesOf gives both these sources and the ones of the loader the names of this version.
+apply from: rootProject.file("platforms/shared/client/names.gradle")

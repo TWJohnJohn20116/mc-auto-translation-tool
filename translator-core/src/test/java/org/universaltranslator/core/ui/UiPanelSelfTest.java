@@ -106,6 +106,10 @@ public final class UiPanelSelfTest {
         keepsEveryThemeReadable();
         switchesTheAppearance();
         drawsTheEntryButton();
+        editsTextWithSeveralLines();
+        scrollsTheTextWithItsCursor();
+        selectsPartsOfTheText();
+        limitsWhatIsTyped();
     }
 
     private static void fitsTextIntoItsBox() {
@@ -1730,6 +1734,107 @@ public final class UiPanelSelfTest {
     }
 
     // ------------------------------------------------------------------ harness
+
+    /** Ten letters wide and three rows high. */
+    private static UiTextArea area(String text, int rows) {
+        UiTextArea area = new UiTextArea(METRICS, 60 + 2 * UiTextArea.PADDING,
+                rows * UiTextArea.LINE_HEIGHT + 2 * UiTextArea.PADDING, 100, value -> { });
+        area.setValue(text);
+        return area;
+    }
+
+    private static List<String> rows(UiTextArea area) {
+        Recorder canvas = new Recorder();
+        area.draw(canvas, 100, 50, 0xFF000001, 0xFF000002, true, 0L);
+        List<String> rows = new ArrayList<String>();
+        for (Text text : canvas.texts) {
+            rows.add(text.value);
+        }
+        return rows;
+    }
+
+    private static void editsTextWithSeveralLines() {
+        UiTextArea area = area("one two three four five", 3);
+        equal(Arrays.asList("one two ", "three four ", "five"), rows(area));
+        equal(0, area.hidden());
+        area.key(UiTextArea.Key.UP, false, false);
+        area.insert("|");
+        equal("one two thre|e four five", area.value());
+
+        area = area("one two three four five", 3);
+        area.key(UiTextArea.Key.UP, false, false);
+        area.key(UiTextArea.Key.END, false, false);
+        area.insert("!");
+        equal("one two three four! five", area.value());
+        area.key(UiTextArea.Key.HOME, false, false);
+        area.key(UiTextArea.Key.ENTER, false, false);
+        equal("one two three \nfour! five", area.value());
+        area.key(UiTextArea.Key.BACKSPACE, false, false);
+        area.key(UiTextArea.Key.DELETE, false, false);
+        equal("one two three our! five", area.value());
+
+        // A word longer than the box is cut, and an empty line still takes a row.
+        equal(Arrays.asList("abcdefghij", "klm", "n"), rows(area("abcdefghijklm\n\nn", 4)));
+
+        Recorder canvas = new Recorder();
+        area("ab", 1).draw(canvas, 100, 50, 0xFF000001, 0xFF000002, true, 0L);
+        Fill cursor = canvas.findFill(0xFF000001);
+        equal(100 + UiTextArea.PADDING + 12, cursor.left);
+        canvas = new Recorder();
+        area("ab", 1).draw(canvas, 100, 50, 0xFF000001, 0xFF000002, false, 0L);
+        equal(0, canvas.fills.size());
+    }
+
+    private static void scrollsTheTextWithItsCursor() {
+        UiTextArea area = area("a\nb\nc\nd", 2);
+        equal(18, area.hidden());
+        equal(18.0D, area.scrolled());
+        area.key(UiTextArea.Key.HOME, false, true);
+        equal(0.0D, area.scrolled());
+        area.key(UiTextArea.Key.PAGE_DOWN, false, false);
+        equal(9.0D, area.scrolled());
+        area.insert("|");
+        equal("a\nb\n|c\nd", area.value());
+        area.scrollTo(1_000.0D);
+        equal(18.0D, area.scrolled());
+        area.resize(100);
+        equal(0.0D, area.scrolled());
+    }
+
+    private static void selectsPartsOfTheText() {
+        UiTextArea area = area("hello world", 3);
+        area.key(UiTextArea.Key.LEFT, true, true);
+        equal("world", area.selected());
+        Recorder canvas = new Recorder();
+        area.draw(canvas, 100, 50, 0xFF000001, 0xFF000002, true, 0L);
+        equal(30, canvas.findFill(0xFF000002).right - canvas.findFill(0xFF000002).left);
+        area.insert("you");
+        equal("hello you", area.value());
+        area.key(UiTextArea.Key.BACKSPACE, false, true);
+        equal("hello ", area.value());
+        area.selectAll();
+        area.key(UiTextArea.Key.DELETE, false, false);
+        equal("", area.value());
+
+        area = area("one two three four five", 3);
+        area.press(UiTextArea.PADDING + 12, UiTextArea.PADDING + UiTextArea.LINE_HEIGHT + 1, false);
+        equal("", area.selected());
+        area.press(0, 0, true);
+        equal("one two th", area.selected());
+        area.key(UiTextArea.Key.RIGHT, false, false);
+        area.insert("|");
+        equal("one two th|ree four five", area.value());
+    }
+
+    private static void limitsWhatIsTyped() {
+        List<String> seen = new ArrayList<String>();
+        UiTextArea area = new UiTextArea(METRICS, 100, 40, 5, seen::add);
+        area.insert("a\u00a7b\tc\rdefg");
+        equal("ab cd", area.value());
+        equal(Collections.singletonList("ab cd"), seen);
+        area.setValue("abcd\uD83D\uDE00");
+        equal("abcd", area.value());
+    }
 
     private static final class Fixture implements SettingsPages.Host {
         private static final String STORED_KEY = "stored-secret";

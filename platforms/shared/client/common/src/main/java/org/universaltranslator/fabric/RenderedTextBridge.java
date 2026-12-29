@@ -112,6 +112,11 @@ public final class RenderedTextBridge {
         return styled;
     }
 
+    /** Has {@code text} shown as it is until the next tick, wherever it is drawn. */
+    public static void keep(String text) {
+        TranslationRenderContext.rememberUnchanged(text);
+    }
+
     /** Styles one already translated line, reusing the answer when the same line is redrawn. */
     private static String styledText(String original, String translated) {
         TranslationTextColor color = FabricTranslationRuntime.translatedTextColor();
@@ -163,7 +168,7 @@ public final class RenderedTextBridge {
             return text;
         }
         TranslationRenderContext.rememberTranslation(translated);
-        return Component.literal(translated).setStyle(translatedStyle(text.getStyle()));
+        return Texts.literal(translated).setStyle(translatedStyle(text.getStyle()));
     }
 
     public static FormattedCharSequence translate(FormattedCharSequence text) {
@@ -219,10 +224,10 @@ public final class RenderedTextBridge {
             TranslationRenderContext.rememberUnchanged(visible);
             return text;
         }
-        MutableComponent replacement = Component.literal(translated)
+        MutableComponent replacement = Texts.literal(translated)
                 .setStyle(translatedStyle(firstStyle.get()));
         TranslationRenderContext.rememberTranslation(translated);
-        return replacement.getVisualOrderText();
+        return Texts.ordered(replacement);
     }
 
     /**
@@ -272,11 +277,11 @@ public final class RenderedTextBridge {
         }
         Component styled = StyledLines.restyle(text, visible, translated, null);
         if (styled != null) {
-            return styled.getVisualOrderText();
+            return Texts.ordered(styled);
         }
-        MutableComponent rebuilt = Component.literal(translated)
+        MutableComponent rebuilt = Texts.literal(translated)
                 .setStyle(applyColor(styles.get(firstRun), color));
-        return rebuilt.getVisualOrderText();
+        return Texts.ordered(rebuilt);
     }
 
     /** {@code translated} in the style the original starts with, for a line that has only one. */
@@ -286,7 +291,7 @@ public final class RenderedTextBridge {
             first.set(style);
             return false;
         });
-        return Component.literal(translated).setStyle(translatedStyle(first.get()));
+        return Texts.literal(translated).setStyle(translatedStyle(first.get()));
     }
 
     private static void addRun(
@@ -389,7 +394,7 @@ public final class RenderedTextBridge {
                 Component styled = line.getSiblings().isEmpty() ? null
                         : translateStyledSiblings(line, original, translated);
                 replacement.set(index, styled != null ? styled
-                        : Component.literal(translated).setStyle(translatedStyle(line.getStyle())));
+                        : Texts.literal(translated).setStyle(translatedStyle(line.getStyle())));
             }
         }
         if (itemTooltip && replacement != null
@@ -440,11 +445,11 @@ public final class RenderedTextBridge {
         if (visible.equals(translated)) {
             return null;
         }
-        Component restyled = StyledLines.restyle(text.getVisualOrderText(), visible, translated, null);
+        Component restyled = StyledLines.restyle(Texts.ordered(text), visible, translated, null);
         if (restyled != null) {
             return restyled;
         }
-        MutableComponent rebuilt = Component.literal(translated)
+        MutableComponent rebuilt = Texts.literal(translated)
                 .setStyle(applyColor(styles.get(firstRun), color));
         return rebuilt;
     }

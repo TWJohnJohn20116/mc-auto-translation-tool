@@ -1,0 +1,184 @@
+// The build of every Fabric target from 1.16 on: platforms/fabric/1.16 through 26.x.
+//
+// A version script sets its coordinates and applies this one; what is left there is how Minecraft is mapped.
+// The entry point lies in src, and the parts of it that depend on the version in directories whose names say
+// for which ones, the way platforms/shared/client/layers.gradle reads them:
+//   keys/           the Fabric API helper that registers a key
+//   events/         the Fabric API events the client listens to
+//   mixins/         the list of mixins and the Java level they are compiled for
+//   outgoing-chat/  the mixin that holds back sent messages where there is no event for it
+//   chat-image/     support for the ChatImage mod, which exists for 1.20
+//
+//     ext.fabricTree = "platforms/fabric/1.21"
+//     apply from: rootProject.file("platforms/fabric/shared/client-1.16-26.x/client.gradle")
+//
+// A tree that spans two Java releases sets fabricJavaRelease as well.
+def requiredProperties = [
+        "fabricTree",
+        "fabricMinecraftVersion",
+        "fabricLoaderVersion",
+        "fabricApiVersion"
+]
+requiredProperties.each { propertyName ->
+    if (!project.ext.has(propertyName)) {
+        throw new GradleException("Missing ${propertyName} before applying client-1.16-26.x/client.gradle")
+    }
+}
+
+// The loader requirement under the name gradle/bundle-metadata-verify.gradle reads when it derives a
+// bundle's floor from its weakest member. The members up to 1.15 declare legacyLoaderVersion
+// themselves; these trees store the same fact as fabricLoaderVersion, and without the alias the floor
+// check would find an empty member list and pass without comparing anything.
+ext.legacyLoaderVersion = project.ext.fabricLoaderVersion.toString()
+
+// Groovy's String.minus removes the first occurrence of the substring, not a prefix, so deriving the
+// version from the project name this way only happens to work while each name contains
+// "platform-fabric-" exactly once. Strip the prefix explicitly.
+ext.gameVersion = project.name.startsWith("platform-fabric-")
+        ? project.name.substring("platform-fabric-".length())
+        : project.name
+// Everything but the entry point is shared with Forge and NeoForge.
+apply from: rootProject.file("platforms/shared/client/sources.gradle")
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = "mc-auto-translation-tool-fabric-${project.ext.fabricMinecraftVersion}"
+}
+
+repositories {
+    maven {
+        name = "MavenCentralMirror"
+        url = uri("https://repo1.maven.org/maven2/")
+    }
+    maven {
+        name = "Minecraft libraries"
+        url = uri("https://libraries.minecraft.net/")
+    }
+    maven {
+        name = "Fabric"
+        url = uri("https://maven.fabricmc.net/")
+    }
+    mavenCentral()
+}
+
+// Gradle ignores a missing srcDir in silence, and these are the directories
+// platforms/shared/client/sources.gradle does not check.
+def loaderRoot = rootProject.file("platforms/fabric/shared/client-1.16-26.x")
+def rangesIn = project.ext.layersOf
+def layerDirs = { String part, String sources ->
+    def root = new File(loaderRoot, part)
+    rangesIn(root, project.ext.gameVersion).collect { new File(root, "${it}/${sources}") }
+}
+def keyHelpers = layerDirs("keys", "src/client/java")
+def events = layerDirs("events", "src/client/java")
+def mixinConfigs = layerDirs("mixins", "src/main/resources")
+[keys: keyHelpers, events: events, mixins: mixinConfigs].each { part, dirs ->
+    if (dirs.size() != 1) {
+        throw new GradleException("${project.ext.gameVersion} needs exactly one directory of ${part} under " +
+                "${rootProject.relativePath(loaderRoot)}, found ${dirs.size()}")
+    }
+}
+def entryPoints = [new File(loaderRoot, "src/client/java")] + keyHelpers + events +
+        layerDirs("outgoing-chat", "src/client/java") + layerDirs("chat-image", "src/client/java")
+def metadata = [new File(loaderRoot, "src/main/resources")] + mixinConfigs
+def missingDirs = (entryPoints + metadata).findAll { !it.isDirectory() }
+if (!missingDirs.isEmpty()) {
+    throw new GradleException("Missing Fabric client directories: " +
+            missingDirs.collect { rootProject.relativePath(it) }.join(", "))
+}
+
+// Loom can keep the client apart from the server only since Minecraft 1.18; before, everything is one.
+def splitsClient = !(project.ext.gameVersion.startsWith("1.16") || project.ext.gameVersion.startsWith("1.17"))
+def clientSourceSet = splitsClient ? "client" : "main"
+if (splitsClient) {
+    loom {
+        splitEnvironmentSourceSets()
+
+        mods {
+            "universal_translator" {
+                sourceSet sourceSets.main
+                sourceSet sourceSets.client
+            }
+        }
+    }
+}
+
+sourceSets {
+    main {
+        java.srcDir project(":translator-core").file("src/main/java")
+        metadata.each { resources.srcDir it }
+        resources.srcDir rootProject.file("platforms/shared/lang/json")
+    }
+    named(clientSourceSet) {
+        project.ext.withNamesOf("fabric", project.ext.gameSourceDirs + entryPoints).each { java.srcDir it }
+        project.ext.gameResourceDirs.each { resources.srcDir it }
+    }
+}
+
+def javaReleaseTarget = project.ext.has("fabricJavaRelease")
+        ? project.ext.fabricJavaRelease as int
+        : gradle.ext.treeJavaTarget("${project.ext.fabricTree}/")
+// Handed to the class-file gate applied below, so the bytecode is checked against the same number the
+// compiler is given instead of a second copy of it.
+ext.fabricReleaseJava = javaReleaseTarget
+// The same number under the name gradle/bundle-metadata-verify.gradle reads (legacyJavaRelease), so
+// the bundle floor check compares against real members instead of an empty list.
+ext.legacyJavaRelease = javaReleaseTarget.toString()
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    // Read from settings.gradle's treeJavaRelease so the compile target and the Mixin bounds derived
+    // from the same table cannot disagree.
+    options.release = javaReleaseTarget
+}
+
+// Mod Menu has the interface this mod uses since Minecraft 1.16.5.
+ext.modmenuEnabled = !(project.ext.gameVersion in ["1.16", "1.16.1", "1.16.2", "1.16.3", "1.16.4"])
+
+// One fabric.mod.json for every version, expanded here. Every release-dependent value comes from the
+// coordinates, so a version bump never touches the metadata.
+processResources {
+    // Pinned because expand() otherwise decodes the template with the platform default charset, which
+    // made a jar built on Windows differ from the same sources built on CI.
+    filteringCharset = "UTF-8"
+    def metadataValues = [
+            "version"               : project.version,
+            "fabricMinecraftVersion": project.ext.fabricMinecraftVersion,
+            "fabricLoaderVersion"   : project.ext.fabricLoaderVersion,
+            "javaVersion"           : javaReleaseTarget
+    ]
+    def withModMenu = project.ext.modmenuEnabled
+    inputs.properties(metadataValues)
+    inputs.property("withModMenu", withModMenu)
+    filesMatching("fabric.mod.json") {
+        expand(metadataValues + [
+                "modmenuEntrypoint": withModMenu ? ''',
+    "modmenu": [
+      "org.universaltranslator.fabric.ModMenuIntegration"
+    ]''' : "",
+                "modmenuSuggestion": withModMenu ? '''
+  "suggests": {
+    "modmenu": "*"
+  },''' : ""
+        ])
+    }
+}
+
+java {
+    withSourcesJar()
+}
+
+apply from: rootProject.file("gradle/jar-contents.gradle")
+apply from: rootProject.file("gradle/fabric-release-jar-verify.gradle")
+// A mixin class that no shipped mixins.json lists is compiled, shipped and never applied, and
+// required:true never complains about that direction.
+apply from: rootProject.file("gradle/fabric-mixin-config-verify.gradle")
+// Neither the compiler nor Loom looks inside @Inject(method = "...") here, so a target that is gone from
+// this Minecraft version would only show up as a crash in the game.
+ext.mixinTargetClasspath = files({ sourceSets[clientSourceSet].compileClasspath })
+apply from: rootProject.file("gradle/mixin-target-verify.gradle")
+
+ext.modmenuApiFamily = "mojmap"
+ext.modmenuClientSourceSet = clientSourceSet
+apply from: rootProject.file("platforms/fabric/modmenu/modmenu.gradle")

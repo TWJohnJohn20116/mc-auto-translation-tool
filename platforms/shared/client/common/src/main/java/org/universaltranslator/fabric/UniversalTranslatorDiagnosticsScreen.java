@@ -1,7 +1,6 @@
 package org.universaltranslator.fabric;
 
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 import org.universaltranslator.core.DebugLog;
 import org.universaltranslator.core.DiagnosticsBundleExporter;
 import org.universaltranslator.core.TranslationDiagnosticsSnapshot;
@@ -37,7 +36,7 @@ final class UniversalTranslatorDiagnosticsScreen extends SelfDrawnScreen {
     private boolean exporting;
 
     UniversalTranslatorDiagnosticsScreen(Screen parent) {
-        super(parent, Component.translatable("screen.universal_translator.diagnostics.title"));
+        super(parent, Texts.translatable("screen.universal_translator.diagnostics.title"));
     }
 
     @Override

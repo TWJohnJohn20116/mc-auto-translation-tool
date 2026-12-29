@@ -3,7 +3,6 @@ package org.universaltranslator.fabric;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.SettingsDraft;
 import org.universaltranslator.core.SettingsSelectionList;
@@ -51,7 +50,7 @@ final class UniversalTranslatorConfigScreen extends SelfDrawnScreen {
     private boolean choosingHudKey;
 
     UniversalTranslatorConfigScreen(Screen parent, FabricConfig config) {
-        super(parent, Component.translatable("screen.universal_translator.settings.title"));
+        super(parent, Texts.translatable("screen.universal_translator.settings.title"));
         this.original = config;
         this.form = config.toDraft();
     }

@@ -14,40 +14,23 @@ requiredProperties.each { propertyName ->
 }
 
 def gameVersion = project.ext.legacyMinecraftVersion.toString()
-def sourceLayers = [
-        "1.16.5": [],
-        "1.18.2": ["screens/1.18.2-1.19.2", "widgets/1.18.2-1.19.2"],
-        "1.19.2": ["screens/1.18.2-1.19.2", "widgets/1.18.2-1.19.2", "family/1.19.2-plus"],
-        // Shares its sources with Fabric and NeoForge; see clientSources below.
-        "1.20.1": []
-]
-def layers = sourceLayers[gameVersion]
-if (layers == null) {
-    throw new GradleException("No Forge legacy source layers are registered for ${gameVersion}")
-}
-def sharedRoot = rootProject.file("platforms/forge/modern/shared")
 def globalSharedRoot = rootProject.file("platforms/forge/shared")
 
-// From 1.20 on the screens, the text handling and the mixins are the copy in platforms/shared/client, and only
-// the entry point and the metadata are Forge's own. 1.20.1 keeps this build script because it is the last of
-// them that runs on obfuscated names: its mixins need the refmap and its JAR the renaming set up below.
-def sharesClient = !gameVersion.startsWith("1.1")
-def clientSources = []
-def clientResources = []
-if (sharesClient) {
-    ext.gameVersion = gameVersion
-    apply from: rootProject.file("platforms/shared/client/sources.gradle")
-    def entryRoot = new File(globalSharedRoot, "entrypoints")
-    def mixinRoot = new File(globalSharedRoot, "mixins")
-    clientSources = project.ext.gameSourceDirs +
-            layersOf(entryRoot, gameVersion).collect { new File(entryRoot, "${it}/src/main/java") }
-    clientResources = project.ext.gameResourceDirs +
-            layersOf(mixinRoot, gameVersion).collect { new File(mixinRoot, "${it}/src/main/resources") }
-    def missingDirs = (clientSources + clientResources).findAll { !it.isDirectory() }
-    if (!missingDirs.isEmpty()) {
-        throw new GradleException("Missing Forge directories for ${gameVersion}: " +
-                missingDirs.collect { rootProject.relativePath(it) }.join(", "))
-    }
+// The screens, the text handling and the mixins are the copy in platforms/shared/client; only the entry point
+// and the metadata are Forge's own. These versions have this build script to themselves because they run on
+// obfuscated names: their mixins need the refmap and their JAR the renaming set up below.
+ext.gameVersion = gameVersion
+apply from: rootProject.file("platforms/shared/client/sources.gradle")
+def entryRoot = new File(globalSharedRoot, "entrypoints")
+def mixinRoot = new File(globalSharedRoot, "mixins")
+def clientSources = project.ext.gameSourceDirs +
+        layersOf(entryRoot, gameVersion).collect { new File(entryRoot, "${it}/src/main/java") }
+def clientResources = project.ext.gameResourceDirs +
+        layersOf(mixinRoot, gameVersion).collect { new File(mixinRoot, "${it}/src/main/resources") }
+def missingDirs = (clientSources + clientResources).findAll { !it.isDirectory() }
+if (!missingDirs.isEmpty()) {
+    throw new GradleException("Missing Forge directories for ${gameVersion}: " +
+            missingDirs.collect { rootProject.relativePath(it) }.join(", "))
 }
 
 version = project.mod_version
@@ -125,35 +108,13 @@ dependencies {
 sourceSets {
     main {
         java.srcDir project(":translator-core").file("src/main/java")
-        if (sharesClient) {
-            clientSources.each { java.srcDir it }
-            // The Fabric half of the shared bootstrap; it needs Fabric Loader.
-            java.exclude "**/FabricClientBootstrapBase.java"
-            // ForgeGui never calls the method this mixin hooks; HudEvents draws the status instead.
-            java.exclude "**/InGameHudStatusIndicatorMixin.java"
-            clientResources.each { resources.srcDir it }
-        } else {
-            java.srcDir new File(sharedRoot, "common/src/main/java")
-            // ForgeConfig and what goes with it. platforms/forge/shared.gradle cannot be applied here, its
-            // mods.toml would collide, so this takes the Java directory only.
-            java.srcDir new File(globalSharedRoot, "common/src/main/java")
-        }
-        layers.each { layer ->
-            java.srcDir new File(sharedRoot, "${layer}/src/main/java")
-        }
-        // RenderedTextBridge of 1.19.2; 1.16.5 and 1.18.2 keep their own copies because their component APIs
-        // differ.
-        if (layers.contains("family/1.19.2-plus")) {
-            java.srcDir new File(globalSharedRoot, "rendered-1.19.2-plus/src/main/java")
-        }
-        // 1.16.5 keeps its own copies: its ITextComponent and TextFieldWidget predate the shared seams.
-        if (gameVersion in ["1.18.2", "1.19.2"]) {
-            java.srcDir new File(globalSharedRoot, "screens/1.18.2-1.19.2/src/main/java")
-            java.srcDir new File(globalSharedRoot, "local-guard-1.18.2-plus/src/main/java")
-            // Eight small HUD and input mixins that are identical for the two.
-            java.srcDir new File(globalSharedRoot, "modern-1.18-1.19/src/main/java")
-        }
-        resources.srcDir new File(sharedRoot, "common/src/main/resources")
+        project.ext.withNamesOf("forge", clientSources).each { java.srcDir it }
+        // The Fabric half of the shared bootstrap; it needs Fabric Loader.
+        java.exclude "**/FabricClientBootstrapBase.java"
+        // ForgeGui never calls the method this mixin hooks; HudEvents draws the status instead.
+        java.exclude "**/InGameHudStatusIndicatorMixin.java"
+        clientResources.each { resources.srcDir it }
+        resources.srcDir rootProject.file("platforms/forge/modern/shared/common/src/main/resources")
         resources.srcDir rootProject.file("platforms/shared/lang/json")
     }
 }
@@ -284,7 +245,5 @@ apply from: rootProject.file("gradle/fabric-mixin-config-verify.gradle")
 
 // Neither the compiler nor the refmap processor stops at every @Inject(method = "...") that names nothing in
 // this version. The shared mixins require all of their targets, so a missing one is a crash in the game.
-if (sharesClient) {
-    ext.mixinTargetClasspath = files({ sourceSets.main.compileClasspath })
-    apply from: rootProject.file("gradle/mixin-target-verify.gradle")
-}
+ext.mixinTargetClasspath = files({ sourceSets.main.compileClasspath })
+apply from: rootProject.file("gradle/mixin-target-verify.gradle")

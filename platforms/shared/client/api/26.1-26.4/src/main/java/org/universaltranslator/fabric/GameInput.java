@@ -1,5 +1,6 @@
 package org.universaltranslator.fabric;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -9,6 +10,10 @@ import net.minecraft.util.FormattedCharSequence;
 
 /** Keys and typed text. From Minecraft 26.1 on a typed character comes alone. */
 final class GameInput {
+    static final int KEY_U = InputConstants.KEY_U;
+    static final int KEY_F8 = InputConstants.KEY_F8;
+    static final int KEY_LEFT_ALT = InputConstants.KEY_LALT;
+
     private GameInput() {
     }
 

@@ -5,7 +5,7 @@ Mojang mappings, 26.x because the game ships with them), so one copy of the scre
 HUD capsule and the mixins serves all three. `sources.gradle` in this directory mounts it; a loader adds its
 entry point and its metadata:
 
-- Fabric: `platforms/fabric/shared/client-1.20-26.x`.
+- Fabric: `platforms/fabric/shared/client-1.16-26.x`.
 - Forge: `platforms/forge/shared/entrypoints` and `platforms/forge/shared/mixins`, applied by
   `platforms/forge/shared.gradle` and, for 1.20.1, by `platforms/forge/modern/shared.gradle`.
 - NeoForge: `platforms/neoforge/shared/entrypoints` and `platforms/neoforge/shared/metadata`, applied by
