@@ -273,6 +273,7 @@ Every file passed the automated build and release checks, but **a successful bui
 | How it works inside | [Architecture](ARCHITECTURE.md) |
 | Building from source | [Building guide](BUILDING.md) |
 | Changes in each version | [Changelog](../../CHANGELOG.md) |
+| Reporting a bug or suggesting a feature | [Open an issue](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/issues/new/choose) |
 | Reporting a security problem | [Security policy](../../SECURITY.md) |
 | Documentation in another language | [Multilingual documentation index](../README.md) |
 

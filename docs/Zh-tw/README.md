@@ -275,6 +275,7 @@
 | 了解內部怎麼運作 | [架構說明](ARCHITECTURE.md) |
 | 從原始碼建置 | [建置指南](BUILDING.md) |
 | 看每一版改了什麼 | [更新記錄](../../CHANGELOG.md) |
+| 回報問題或建議 | [提交 Issue](https://github.com/TWJohnJohn20116/mc-auto-translation-tool/issues/new/choose) |
 | 回報安全問題 | [安全政策](../../SECURITY.md) |
 | 換一種語言看文件 | [多語言文件目錄](../README.md) |
 
