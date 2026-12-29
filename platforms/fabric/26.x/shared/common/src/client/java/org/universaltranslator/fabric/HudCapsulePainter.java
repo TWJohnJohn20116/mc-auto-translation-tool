@@ -21,8 +21,8 @@ import org.universaltranslator.core.ui.UiMetrics;
 import org.universaltranslator.core.ui.UiRect;
 
 /**
- * Shows in Minecraft 26.4 what the translation is doing: {@link HudStatus} decides, {@link HudCapsule}
- * draws. The other generations still use {@link HudIndicatorPainter}, a square of one colour.
+ * Shows what the translation is doing: {@link HudStatus} decides, {@link HudCapsule} draws. Shared by
+ * every 26.x version; the mixins that call it differ only in the class that owns the HUD.
  *
  * <p>Must stay out of the {@code mixin} package, from which Mixin loads no ordinary class.
  */
@@ -30,7 +30,7 @@ public final class HudCapsulePainter {
     private static final HudStatus STATUS = new HudStatus();
     /** Held down to see the status when it is not always on screen; the player can choose another key. */
     private static final KeyMapping SHOW = new KeyMapping("key.universal_translator.show_status",
-            InputConstants.Type.KEYBOARD, InputConstants.KEY_LALT, KeyMapping.Category.MISC);
+            InputConstants.KEY_LALT, KeyMapping.Category.MISC);
 
     /** The phrase last shown. Resolving it again would ask the language table on every frame. */
     private static HudStatus.View phraseOf;
@@ -70,7 +70,7 @@ public final class HudCapsulePainter {
         if (hudHidden) {
             return;
         }
-        HudIndicatorPainter.paintOutgoingPreview(graphics);
+        OutgoingPreviewPainter.paint(graphics);
         HomeQuickSettingsState home = FabricTranslationRuntime.homeSettings();
         HudIndicatorSettings settings = home.getHudIndicator();
         Font font = Minecraft.getInstance().font;
@@ -107,7 +107,7 @@ public final class HudCapsulePainter {
             case WHILE_TRANSLATING:
             case WHEN_DISABLED:
                 // A download or a problem is why nothing is being translated, so both count. The settings
-                // of 26.4 no longer offer the second of the two, which a file may still contain.
+                // screen no longer offers the second of the two, which a file may still contain.
                 return STATUS.hasNews();
             case WHILE_HOLDING:
                 return SHOW.isDown();

@@ -3,7 +3,6 @@ package org.universaltranslator.fabric;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import org.universaltranslator.core.ui.UiCanvas;
 import org.universaltranslator.core.ui.UiMetrics;
@@ -112,9 +111,9 @@ final class SelfDrawnCanvas implements UiCanvas {
             shownHeight = LANDSCAPE_SIZE;
         }
         int spare = LANDSCAPE_SIZE - shownHeight;
-        graphics.blit(GuiPipeline.TEXTURED, LANDSCAPE, 0, 0, (LANDSCAPE_SIZE - shownWidth) / 2.0F,
+        GameTextures.draw(graphics, LANDSCAPE, 0, 0, (LANDSCAPE_SIZE - shownWidth) / 2.0F,
                 Math.min(spare, spare / 2.0F + LANDSCAPE_SHIFT), width, height, shownWidth, shownHeight,
-                LANDSCAPE_SIZE, LANDSCAPE_SIZE);
+                LANDSCAPE_SIZE);
         layer();
         int center = width / 2;
         sprite("crosshair", center - 7, height / 2 - 7, 15, 15);
@@ -133,15 +132,15 @@ final class SelfDrawnCanvas implements UiCanvas {
     }
 
     private void sprite(String name, int left, int top, int width, int height) {
-        graphics.blitSprite(GuiPipeline.TEXTURED, Identifier.withDefaultNamespace("hud/" + name),
+        GameTextures.sprite(graphics, Identifier.withDefaultNamespace("hud/" + name),
                 left, top, width, height);
     }
 
     @Override
     public void logo(String name, int left, int top, int size) {
-        graphics.blit(GuiPipeline.TEXTURED,
+        GameTextures.draw(graphics,
                 Identifier.fromNamespaceAndPath("universal_translator", "textures/gui/services/" + name + ".png"),
-                left, top, 0.0F, 0.0F, size, size, LOGO_SIZE, LOGO_SIZE, LOGO_SIZE, LOGO_SIZE);
+                left, top, 0.0F, 0.0F, size, size, LOGO_SIZE, LOGO_SIZE, LOGO_SIZE);
     }
 
     @Override

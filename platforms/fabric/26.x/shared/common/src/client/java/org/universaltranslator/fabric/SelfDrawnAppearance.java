@@ -2,7 +2,7 @@ package org.universaltranslator.fabric;
 
 import org.universaltranslator.core.ui.UiAppearance;
 
-/** The look shared by the title-screen button and every self-drawn screen. */
+/** The look shared by the button of the language screen and every self-drawn screen. */
 final class SelfDrawnAppearance {
     private SelfDrawnAppearance() {
     }

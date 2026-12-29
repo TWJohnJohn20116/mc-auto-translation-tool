@@ -61,7 +61,7 @@ public final class ChatMessages {
     /**
      * Has messages that are still being translated, or could not be, end in a small mark.
      *
-     * <p>Off unless a generation asks for it, because only 26.4 has the switch for it so far.
+     * <p>Off until the client has started and can read the switch in the settings.
      */
     static void markWhen(BooleanSupplier condition) {
         marked = condition;

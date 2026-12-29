@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.universaltranslator.fabric.LanguageScreenButton;
 
-/** Settings entry of Minecraft 26.4, beside the search box of the language screen. */
+/** Settings entry beside the search box of the language screen. */
 @Mixin(LanguageSelectScreen.class)
 abstract class SettingsEntryMixin extends Screen {
     @Shadow

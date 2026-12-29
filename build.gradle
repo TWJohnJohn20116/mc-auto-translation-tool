@@ -654,10 +654,7 @@ tasks.register("validateDualLayerApiParity") {
         // field for F1, so that field and its one handler legitimately differ from the 26.3 mirror.
         def mirrorExemptMembers = [
                 ("${fabricApi}/26.3/${fabricHudMixin}".toString()):
-                        ['<fields>', 'universalTranslator$renderStatusIndicator'] as Set,
-                // 26.4 also registers the key of its HUD capsule there.
-                ("${fabricApi}/26.3/${fabricClient}".toString()):
-                        ['onInitializeClient'] as Set
+                        ['<fields>', 'universalTranslator$renderStatusIndicator'] as Set
         ]
         mirrorFilePairs.each { pair ->
             def left = project.file(pair[0])
@@ -1080,8 +1077,7 @@ tasks.register("validateSharedPlatformLayouts") {
                 "org.universaltranslator.fabric.ScreenWorkerPool"         : [
                         "platforms/fabric/1.19/shared/screens/1.19-1.19.4/src/client/java/org/universaltranslator/fabric/ScreenWorkerPool.java",
                         "platforms/fabric/1.21/shared/screens/1.20.1-1.21.11/src/client/java/org/universaltranslator/fabric/ScreenWorkerPool.java",
-                        "platforms/fabric/26.x/shared/api/26.1-26.3/src/client/java/org/universaltranslator/fabric/ScreenWorkerPool.java",
-                        "platforms/fabric/26.x/shared/api/26.4/src/client/java/org/universaltranslator/fabric/ScreenWorkerPool.java"],
+                        "platforms/fabric/26.x/shared/common/src/client/java/org/universaltranslator/fabric/ScreenWorkerPool.java"],
                 "org.universaltranslator.forge.ScreenWorkers"             : [
                         "platforms/forge/26.x/shared/common/src/main/java/org/universaltranslator/forge/ScreenWorkers.java",
                         "platforms/forge/modern/1.16.5/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java"],
@@ -1304,15 +1300,14 @@ def anchorSubjectFiles = { String guardName, Collection anchors, Collection decl
     return carrying.collect { project.file(it) }
 }
 
-// Every screen that renders a selection list label belongs to this set, and these ten files are the
+// Every screen that renders a selection list label belongs to this set, and these nine files are the
 // ones that carry SettingsSelectionList.displayName. LegacyConfigScreen carries the same anchor but
 // was outside the filename glob the colour rule used, so the one file whose colours that rule exists
 // for was the file it never inspected.
 def selectionColorSubjects = [
         "platforms/fabric/1.0-1.12/shared/screens/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
         "platforms/fabric/1.13/shared/screens/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
-        "platforms/fabric/26.x/shared/api/26.1-26.3/src/client/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
-        "platforms/fabric/26.x/shared/api/26.4/src/client/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
+        "platforms/fabric/26.x/shared/common/src/client/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
         "platforms/fabric/shared/screens-shared/src/client/java/org/universaltranslator/fabric/UniversalTranslatorSettingsScreen.java",
         "platforms/forge/26.x/shared/common/src/main/java/org/universaltranslator/forge/UniversalTranslatorConfigScreenBase.java",
         "platforms/forge/26.x/shared/api/26.4/src/main/java/org/universaltranslator/forge/UniversalTranslatorConfigScreenBase.java",
@@ -1321,13 +1316,12 @@ def selectionColorSubjects = [
         "platforms/forge/shared/screens/1.18.2-1.21.11/src/main/java/org/universaltranslator/forge/UniversalTranslatorScreens.java"
 ]
 
-// The layout rule has the same ten subjects for the wider anchor: every screen that draws the
+// The layout rule has the same nine subjects for the wider anchor: every screen that draws the
 // settings animation, including the 1.8.9/1.12.2 one whose label offsets nobody compared.
 def settingsLabelSubjects = [
         "platforms/fabric/1.0-1.12/shared/screens/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
         "platforms/fabric/1.13/shared/screens/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
-        "platforms/fabric/26.x/shared/api/26.1-26.3/src/client/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
-        "platforms/fabric/26.x/shared/api/26.4/src/client/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
+        "platforms/fabric/26.x/shared/common/src/client/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
         "platforms/fabric/shared/screens-shared/src/client/java/org/universaltranslator/fabric/UniversalTranslatorSettingsScreen.java",
         "platforms/forge/26.x/shared/common/src/main/java/org/universaltranslator/forge/UniversalTranslatorConfigScreenBase.java",
         "platforms/forge/26.x/shared/api/26.4/src/main/java/org/universaltranslator/forge/UniversalTranslatorConfigScreenBase.java",

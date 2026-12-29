@@ -1,10 +1,5 @@
 package org.universaltranslator.fabric;
 
-// The 26.4 generation of the settings screen draws itself through translator-core's UiPanel instead
-// of vanilla buttons; api/26.1-26.3 still carries the button version. Fabric's shared.gradle
-// excludes that copy when building 26.4 and 26.4.1.
-
-import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -101,8 +96,8 @@ final class UniversalTranslatorConfigScreen extends SelfDrawnScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        super.extractRenderState(graphics);
+    protected void drawFrame(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        super.drawFrame(graphics, mouseX, mouseY);
         if (form.animatedUi()) {
             int alpha = SettingsUiAnimation.openingOverlayAlpha(
                     SettingsUiAnimation.openProgress(openedAtNanos, System.nanoTime()));
@@ -329,7 +324,7 @@ final class UniversalTranslatorConfigScreen extends SelfDrawnScreen {
 
         @Override
         public void openFolder(Path directory) {
-            Blaze3D.openPath(directory);
+            FolderOpener.open(directory);
         }
 
         @Override

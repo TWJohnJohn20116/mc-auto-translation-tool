@@ -24,13 +24,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Hosts a {@link UiPanel} in Minecraft 26.4: drawing, input and the text boxes.
+ * Hosts a {@link UiPanel} in Minecraft: drawing, input and the text boxes.
  *
  * <p>The panel replaces every vanilla widget except the text boxes. Those stay because they carry
  * input-method composition, selection and the clipboard; they are drawn without their own border
  * inside the frame the panel paints.
  */
-abstract class SelfDrawnScreen extends Screen {
+abstract class SelfDrawnScreen extends GameScreen {
     /** Room for the scroll bar, which the game keeps outside the width of the box. */
     private static final int AREA_SCROLLBAR = 6;
 
@@ -165,17 +165,17 @@ abstract class SelfDrawnScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
+    protected void drawFrame(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         beforeFrame();
         UiCanvas canvas = new SelfDrawnCanvas(graphics, this.font);
-        panel.draw(canvas, this.width, this.height, graphics.mouseX(), graphics.mouseY(), System.nanoTime());
+        panel.draw(canvas, this.width, this.height, mouseX, mouseY, System.nanoTime());
         placeFields();
-        super.extractRenderState(graphics);
+        drawWidgets(graphics);
         drawAreas(graphics, canvas);
         if (panel.listOpen()) {
             // A new stratum puts the list above the text boxes that were just drawn.
             graphics.nextStratum();
-            panel.drawOverlay(canvas, graphics.mouseX(), graphics.mouseY());
+            panel.drawOverlay(canvas, mouseX, mouseY);
         }
     }
 
@@ -222,7 +222,7 @@ abstract class SelfDrawnScreen extends Screen {
             int right = box.getX() + box.getWidth();
             graphics.enableScissor(box.getX(), box.getY(), right, box.getY() + box.getHeight());
             try {
-                box.extractRenderState(graphics);
+                drawWidget(graphics, box);
             } finally {
                 graphics.disableScissor();
             }

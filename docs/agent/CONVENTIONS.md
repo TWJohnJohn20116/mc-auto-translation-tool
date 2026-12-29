@@ -42,8 +42,10 @@
 - **自繪設定介面的共用核心是 `translator-core` 的 `core.ui`**：`UiPanel` 負責版面、點擊、捲動、下拉選單與
   鍵盤焦點，`SettingsPages` 定義每個分頁有哪些列並對應到 `SettingsDraft`，配色只寫在 `UiTheme`／`UiAccent`
   （狀態文字傳 `UiTone`，不要傳色碼）。平台只提供
-  `UiCanvas`（填矩形、畫文字、畫服務標誌）、`UiMetrics`（量字寬）、文字框與執行環境動作；目前只有 Fabric 26.4／26.4.1
+  `UiCanvas`（填矩形、畫文字、畫服務標誌）、`UiMetrics`（量字寬）、文字框與執行環境動作；目前只有 Fabric 26.x
   （`SelfDrawnScreen`）接上，其餘平台仍用按鈕畫面。新增或調整設定項時，兩邊都要改，直到按鈕畫面移除為止。
+  Fabric 26.x 的畫面、HUD 膠囊與入口都在 `shared/common`，各世代只留 `GameScreen`、`DrawnButton`、`ClippedTextBox`、
+  `GameTextures`、`FolderOpener` 與 `FabricScreenOpener` 這幾個薄接口；畫面本體不得直接呼叫只存在於某一版的方法。
   滑鼠左鍵要跟 `InputConstants.MOUSE_BUTTON_LEFT` 比對：26.3 起它是 `1`，寫死 `0` 會讓所有點擊失效，而
   自測只測共用層，抓不到這種錯。
   分頁可用 `UiPageLayout` 自訂排版（`GeneralPageLayout`、`ScopesPageLayout`、`HudPageLayout`），但設定仍要是 `UiRow`，鍵盤、朗讀與
@@ -53,22 +55,22 @@
   範圍分頁的八張圖卡只是 `translate-chat`／`translate-other`／`translate-vanilla` 與 `disabled-kinds` 的另一種
   呈現，對應規則集中在 `ScopeCards`：不要新增設定鍵，個別內容面只有在玩家點該圖卡時才能移除。
   `GeneralPageLayout` 的預覽排法要跟 `RenderTranslationSession.formatOutput` 一致。
-  HUD 狀態膠囊（目前只有 Fabric 26.4／26.4.1）分三層：`HudStatus` 決定說什麼與停留多久，`HudCapsule` 負責畫，
-  遊戲與設定頁預覽（全畫面與原尺寸近看，都以玩家視窗的座標繪製）共用同一份，`HudCapsulePainter` 只接 Minecraft。其他版本仍是 `HudIndicatorPainter` 的方塊。
+  HUD 狀態膠囊（目前只有 Fabric 26.x）分三層：`HudStatus` 決定說什麼與停留多久，`HudCapsule` 負責畫，
+  遊戲與設定頁預覽（全畫面與原尺寸近看，都以玩家視窗的座標繪製）共用同一份，`HudCapsulePainter` 只接 Minecraft。其他版本仍是方塊。
   `HudIndicatorVisibility.WHILE_HOLDING` 需要平台註冊按鍵，還沒有按鍵的平台不得提供這個選項。半透明底色用
   `UiCanvas.softFill`，不要用會重疊的 `roundFill`。在 `UiCanvas.view` 內縮小繪製時，圖形會細於一個介面像素，
   疊在其他圖形上之前要先呼叫 `UiCanvas.layer()`，否則 26.x 會把它排到底層。
   快取分頁（`CachePage`）的資料來自 `StoredTranslations`：`TranslationNotebook` 只在記憶體記住原文，任何原文都不得寫進
   快取檔案。玩家改過的譯文存成 `TranslationStore.records()`，以目標語言加原文的摘要為名，查詢時先於快取，也不受
   筆數上限淘汰；新增會查快取的路徑時，要一併查 `TranslationNotebook.edited`。
-  26.4 的設定頁不再提供 `HudIndicatorContent` 的語言與提供者、`HudIndicatorVisibility.WHEN_DISABLED`，但設定檔與
+  自繪設定頁不再提供 `HudIndicatorContent` 的語言與提供者、`HudIndicatorVisibility.WHEN_DISABLED`，但設定檔與
   其他版本仍會用到：依最接近的選項顯示，玩家沒有改動時不得改寫原值。
   引擎分頁由 `EnginePage` 負責，各服務的欄位只宣告在 `ServiceField`：新增服務或設定鍵時改這張表，不要在畫面
   另外列欄位；`ProviderSelfTest` 會比對它與 `OnlineProviderConfig.create` 是否一致。金鑰欄位一律用
   `Kind.SECRET`，已儲存的內容不得傳給畫面。
   玩家自己新增的服務由 `CustomService` 定義鍵名（`custom-service-<編號>-*`），所有值清空就等於刪除；它們不在
   `TranslationProviderCatalog` 的清單裡，判斷時用 `CustomService.isId`。服務標誌必須是該公司的真實圖檔
-  （64×64 PNG，檔名是服務 id 或介面名稱），放在 26.4 層的 `textures/gui/services/`，來源寫進 `notice.txt`；
+  （64×64 PNG，檔名是服務 id 或介面名稱），放在 Fabric 26.x `shared/common` 的 `textures/gui/services/`，來源寫進 `notice.txt`；
   不要自己畫替代圖。離線模型的狀態、下載與刪除只走 `OfflineModelFiles`，模型路徑一律用
   `OfflineModel.file(...)`，不要自行拼接。
 - **檔案鎖不要蓋到檔案內容**：Windows 的鎖是強制的，連同一個程式用另一個 channel 寫入也會被擋；CI 只跑 Linux，

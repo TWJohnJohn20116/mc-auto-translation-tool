@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.universaltranslator.fabric.HudIndicatorPainter;
+import org.universaltranslator.fabric.HudCapsulePainter;
 
 /**
  * Injects the translation status indicator into the HUD.
@@ -18,10 +18,9 @@ import org.universaltranslator.fabric.HudIndicatorPainter;
  * {@code @Mixin} target below is the authority, not the file name.
  *
  * <p>Everything it draws comes from {@code HudIndicatorSettings}: the corner, size, margin, colour,
- * what appears inside the square, and when it is drawn at all. Only the optional label needs a lang
- * entry; the rest is rectangles and literal text.
+ * what it says and when it is drawn at all.
  *
- * <p>The painting itself lives in {@code HudIndicatorPainter} (shared/common), because this class
+ * <p>The painting itself lives in {@code HudCapsulePainter} (shared/common), because this class
  * is instantiated once per 26.x API layer with nothing but a different {@code @Mixin} target: 26.2
  * and 26.3 rename the HUD class {@code Hud}, and their copies used to differ by a javadoc line. All
  * state stays in the painter and in locals on purpose: the one member declared here is the
@@ -40,8 +39,8 @@ abstract class InGameHudStatusIndicatorMixin {
             GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo callback) {
         // 26.2 and 26.3 render the HUD through Hud, and F1 sets Hud.isHidden (private, hence the
         // @Shadow above) instead of the Options.hideGui the 26.1.x copy reads. The render still runs
-        // while the HUD is hidden, so the flag has to reach the painter or the square, its label and
+        // while the HUD is hidden, so the flag has to reach the painter or the capsule and
         // the outgoing preview stay on an otherwise empty screen.
-        HudIndicatorPainter.paint(graphics, this.isHidden);
+        HudCapsulePainter.paint(graphics, this.isHidden);
     }
 }

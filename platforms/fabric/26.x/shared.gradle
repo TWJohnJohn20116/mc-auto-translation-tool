@@ -16,17 +16,18 @@ requiredProperties.each { propertyName ->
 ext.legacyLoaderVersion = project.ext.fabricLoaderVersion.toString()
 
 // Each version lists its source layers in override order: later layers win.
-// api/26.1-26.3 holds the three settings screens (api/26.4 has its own copies); they reach the screen stack through
-// FabricScreenOpener, which is the only part that 26.2 changed.
+// The screens live in common; the layers only hold the few classes through which those screens reach
+// the game: GameScreen, DrawnButton, ClippedTextBox and GameTextures up to 26.3 and from 26.4,
+// FolderOpener up to 26.2 and from 26.3, FabricScreenOpener up to 26.1.2 and from 26.2.
 def sourceLayers = [
-        "26.1"  : ["api/26.1-26.3", "api/26.1-26.1.2"],
-        "26.1.1": ["api/26.1-26.3", "api/26.1-26.1.2"],
-        "26.1.2": ["api/26.1-26.3", "api/26.1-26.1.2"],
-        "26.2"  : ["api/26.1-26.3", "api/26.2-26.3", "api/26.2"],
-        "26.3"  : ["api/26.1-26.3", "api/26.2-26.3", "api/26.3"],
-        "26.4"  : ["api/26.2-26.3", "api/26.4"],
+        "26.1"  : ["api/26.1-26.3", "api/26.1-26.2", "api/26.1-26.1.2"],
+        "26.1.1": ["api/26.1-26.3", "api/26.1-26.2", "api/26.1-26.1.2"],
+        "26.1.2": ["api/26.1-26.3", "api/26.1-26.2", "api/26.1-26.1.2"],
+        "26.2"  : ["api/26.1-26.3", "api/26.1-26.2", "api/26.2-26.3", "api/26.2"],
+        "26.3"  : ["api/26.1-26.3", "api/26.2-26.3", "api/26.3-26.4", "api/26.3"],
+        "26.4"  : ["api/26.2-26.3", "api/26.3-26.4", "api/26.4"],
         // 26.4.1 is a hotfix of 26.4 and reuses its adapted api/26.4 layer unchanged.
-        "26.4.1": ["api/26.2-26.3", "api/26.4"]
+        "26.4.1": ["api/26.2-26.3", "api/26.3-26.4", "api/26.4"]
 ]
 
 // Groovy's String.minus removes the first occurrence of the substring, not a prefix, so deriving the
@@ -116,11 +117,12 @@ sourceSets {
 
 // The client source directories below are hard-coded instead of coming from sourceLayers, so none of
 // them is covered by the layer check inside sourceSets. Gradle ignores a missing srcDir in silence, so
-// renaming or moving one of these four directories let all five 26.x targets build without their
+// renaming or moving one of these directories let all five 26.x targets build without their
 // settings screen while every task stayed green — the same failure the 1.21 tree records next to its
 // own copy of this list.
 def requiredSharedDirs = [
         new File(sharedRoot, "common/src/client/java"),
+        new File(sharedRoot, "common/src/client/resources"),
         rootProject.file("platforms/fabric/shared/settings/modern/src/main/java"),
         rootProject.file("platforms/fabric/shared/common/src/client/java"),
         rootProject.file("platforms/fabric/shared/base/src/main/java")
@@ -149,8 +151,7 @@ sourceSets {
         if (gameVersion in ["26.4", "26.4.1"]) {
             // api/26.4 carries adapted copies of the sign-edit mixin and RenderedTextBridge
             // (26.4 rebuilt the sign screen from EditBox lines and dropped
-            // FormattedText.getString()); leave the common originals out. The three screens
-            // likewise live in api/26.4 instead of api/26.1-26.3 for this version.
+            // FormattedText.getString()); leave the common originals out.
             filteredClientSources.add(fileTree(dir: new File(sharedRoot, "common/src/client/java"),
                     excludes: ["**/mixin/SignEditScreenMixin.java",
                                "**/mixin/TextFieldWidgetMixin.java",
@@ -158,6 +159,8 @@ sourceSets {
         } else {
             java.srcDir new File(sharedRoot, "common/src/client/java")
         }
+        // Logos of the translation services.
+        resources.srcDir new File(sharedRoot, "common/src/client/resources")
         java.srcDir rootProject.file("platforms/fabric/shared/settings/modern/src/main/java")
         // Byte-identical in every Fabric tree from 1.14 up; see platforms/fabric/shared/common.
         java.srcDir rootProject.file("platforms/fabric/shared/common/src/client/java")
@@ -175,11 +178,6 @@ sourceSets {
                                        "**/mixin/PlayerListHudContextMixin.java"]))
                 } else {
                     java.srcDir layerDir
-                }
-                // Logos of the translation services; only the layer with the self-drawn screens has any.
-                def layerResources = new File(sharedRoot, "${layer}/src/client/resources")
-                if (layerResources.directory) {
-                    resources.srcDir layerResources
                 }
             } else if (!sharedFlagLayers.contains(layer)) {
                 throw new GradleException(
