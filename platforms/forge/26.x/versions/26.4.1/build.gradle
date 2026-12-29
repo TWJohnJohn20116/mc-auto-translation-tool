@@ -4,7 +4,9 @@ plugins {
 }
 
 ext.forgeMinecraftVersion = "26.4.1"
-ext.forgeVersion = "68.0.2"
+// The first 26.4.1 build, and the only one the Modrinth App installs. mods.toml requires at least this
+// version, so a newer one here keeps the mod from starting there; 68.0.1 and 68.0.2 change no API.
+ext.forgeVersion = "68.0.0"
 ext.forgeLoaderMajor = "68"
 ext.forgeMinecraftNextVersion = "26.5"
 ext.forgeUseEventBusValidator = true

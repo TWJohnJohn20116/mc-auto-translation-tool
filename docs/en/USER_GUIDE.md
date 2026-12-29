@@ -22,7 +22,7 @@ set of 25 directly installable 1.4.1.1 JARs: one row per file or shared family J
 | 26.1–26.1.2 | Forge family JAR (26.1＝62.0.9, 26.1.1＝63.0.2, 26.1.2＝64.1.0) | 25 | No additional mod |
 | 26.2 | Forge 65.1.1 | 25 | No additional mod |
 | 26.3 | Forge 66.1.0 | 25 | No additional mod |
-| 26.4–26.4.1 | Forge family JAR (26.4＝67.0.0, 26.4.1＝68.0.2) | 25 | No additional mod |
+| 26.4–26.4.1 | Forge family JAR (26.4＝67.0.0, 26.4.1＝68.0.0) | 25 | No additional mod |
 | 1.20.1 | NeoForge 47.1.106 | 17 | No additional mod |
 | 1.20.4 | NeoForge 20.4.251 | 17 | No additional mod |
 | 1.20.6 | NeoForge 20.6.139 | 21 | No additional mod |
@@ -33,7 +33,7 @@ set of 25 directly installable 1.4.1.1 JARs: one row per file or shared family J
 | 26.1–26.1.2 | NeoForge family JAR (26.1＝26.1.0.19-beta, 26.1.1＝26.1.1.15-beta, 26.1.2＝26.1.2.95) | 25 | No additional mod |
 | 26.2 | NeoForge 26.2.0.59 | 25 | No additional mod |
 | 26.3 | NeoForge 26.3.0.115 | 25 | No additional mod |
-| 26.4–26.4.1 | NeoForge family JAR (26.4＝26.4.0.2-beta, 26.4.1＝26.4.1.5-beta) | 25 | No additional mod |
+| 26.4–26.4.1 | NeoForge family JAR (26.4＝26.4.0.2-beta, 26.4.1＝26.4.1.0-beta) | 25 | No additional mod |
 
 Place the correct JAR in the game instance's `mods` folder. The server does not need this mod.
 The single Fabric JAR accepts only the versions listed one by one above and requires Fabric Loader
@@ -479,7 +479,7 @@ This guide covers the `1.4.1.1` release. Fifty-four release build targets are pa
 installable JARs. Every target must pass clean builds, shared-core tests, and release-structure checks;
 the Fabric bundles also run real Loader selection checks, while Forge and NeoForge family JARs verify
 that member payloads are identical entry by entry and that metadata declares only member versions. Minecraft 26.4 for Fabric, Forge 67.0.0, and
-NeoForge 26.4.0.2-beta passed the existing CI build and prepare-release validation. The new Minecraft 26.4.1 targets (Fabric, Forge 68.0.2, and NeoForge 26.4.1.5-beta) are included in this release, with build and release validation subject to this release CI result.
+NeoForge 26.4.0.2-beta passed the existing CI build and prepare-release validation. The new Minecraft 26.4.1 targets (Fabric, Forge 68.0.0, and NeoForge 26.4.1.0-beta) are included in this release, with build and release validation subject to this release CI result.
 Back up the configuration before updating.
 When reporting untranslated
 interface text, include the Minecraft version, loader version, interface location, and `latest.log`,

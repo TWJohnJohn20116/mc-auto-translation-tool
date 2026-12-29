@@ -62,11 +62,11 @@ fix notes for 1.3.6 / 1.3.5 / 1.3.4 are in the sections above.
 | 26.1–26.1.2 | NeoForge family JAR (26.1.0.19-beta / 26.1.1.15-beta / 26.1.2.95) | 25 | All three members built with 1.4.1.1; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
 | 26.2 | NeoForge 26.2.0.59 | 25 | Separate JAR; built and published with 1.4.1.1; payload differs from other versions | Pending | Pending |
 | 26.3 | NeoForge 26.3.0.115 | 25 | Separate JAR; built and published with 1.4.1.1; payload differs from other versions | Pending | Pending |
-| 26.4–26.4.1 | NeoForge family JAR (26.4.0.2-beta / 26.4.1.5-beta) | 25 | Both members built with 1.4.1.1; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
+| 26.4–26.4.1 | NeoForge family JAR (26.4.0.2-beta / 26.4.1.0-beta) | 25 | Both members built with 1.4.1.1; payload byte-identical entry by entry after excluding metadata; metadata declares the exact union; merged artifact validated by the release workflow | Pending | Pending |
 | 1.21.11 | Fabric Loader 0.18.1 + Fabric API 0.141.4 | 21 | Passed | Historical baseline passed | Pending confirmation |
 | All 1.21 releases (1.21–1.21.11), single JAR | Fabric Loader 0.19.3 | 21 | Passed; Loader selection passed for all twelve versions | Pending | Pending |
 | 1.21, 1.21.1, 1.21.3–1.21.11 | Forge 51.0.33–61.2.0 | 21 | Compile passed for every published game target; exact metadata ranges | 1.21.11 client initialized and reloaded resources, audio, and atlases | Pending |
-| 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1 | Forge 62.0.9–68.0.2 | 25 | All targets built and published with 1.4.1.1; 26.1–26.1.2 and 26.4–26.4.1 are family JARs with byte-identical payloads and exact union metadata | Pending | Pending |
+| 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1 | Forge 62.0.9–68.0.0 | 25 | All targets built and published with 1.4.1.1; 26.1–26.1.2 and 26.4–26.4.1 are family JARs with byte-identical payloads and exact union metadata | Pending | Pending |
 | 26.1, 26.1.1, 26.1.2, 26.2, 26.3, single JAR | Fabric Loader 0.19.3+ | 25 | Passed; Loader selection passed for all five versions | 26.1 baseline passed | Pending |
 | 26.4 single-JAR member | Fabric Loader 0.20.1 + Fabric API 0.169.3+26.4 | 25 | Passed CI build and prepare-release validation | Pending | Pending |
 | 26.4.1 single-JAR member | Fabric Loader 0.20.1 + Fabric API 0.170.1+26.4.1 | 25 | Included in 1.4.1.1; build and prepare-release validation subject to this release CI result | Pending | Pending |

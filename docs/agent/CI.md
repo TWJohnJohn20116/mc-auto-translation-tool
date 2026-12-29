@@ -217,6 +217,9 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
   對得上 Forge 樹自己的版本表。新增 NeoForge 版本時只要在 `build.gradle` 填座標（除了
   `neoforgeVersion` 還要填 `neoforgeLoaderVersion`、`neoforgeDependencyRange`、
   `neoforgeMinecraftRange`）；只有當 NeoForge 的載入器 API 真的改變時，才新增一個 entrypoint 層。
+  載入器版本同時是玩家的最低需求（Forge 的 `forgeVersion` 也是），所以選能編譯的較早版本，並確認 Modrinth
+  的清單（`https://launcher-meta.modrinth.com/{forge,neo}/v0/manifest.json`）有這一版：26.4.1 曾要求
+  Forge 68.0.2 與 NeoForge 26.4.1.5-beta，但 Modrinth App 只能裝到 68.0.0 與 26.4.1.3-beta，遊戲因此開不起來。
   目前的分層（內容相同的版本共用一層）：
 
   | 層 | 版本 | 差異 |
