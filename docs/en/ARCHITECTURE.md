@@ -39,20 +39,22 @@ loader module is responsible only for:
 This lets legacy Forge and modern Fabric versions share the same algorithms while producing
 separate compatible JARs.
 
-From Minecraft 1.20 on, all three loaders compile against Mojang's names, so the settings screens, the runtime,
+From Minecraft 1.16 on, all three loaders compile against Mojang's names, so the settings screens, the runtime,
 the HUD and the mixins exist once, in `platforms/shared/client/`; Fabric, Forge and NeoForge keep only their entry point and
 metadata. `common/` is the same for every version, and `api/<version-range>/` holds the few thin classes that
-touch the game's API. The directory name is the rule for which versions mount it, read by `layers.gradle`. For a new
+touch the game's API. The directory name is the rule for which versions mount it, read by `layers.gradle`. Classes and
+methods that older versions only call by another name are listed in `names/<version-range>/`, and `names.gradle`
+exchanges them before compiling. For a new
 version, try the existing ranges before copying a layer; `validateDualLayerApiParity` rejects duplicated,
 missing and out-of-step files.
 
 ## Capture strategy
 
-- Fabric 1.16.5, 1.19.2, 1.20.1, 1.21.4, 1.21.5, 1.21.11, 26.1, 26.1.2, 26.2, 26.3, and 26.4 replace display
+- Fabric 1.16 through 26.4 replace display
   copies at the corresponding final `MatrixStack`/`DrawContext`/`GuiGraphicsExtractor` and
   `TextRenderer`/`Font` render entry points, while recording
   the content type during chat, scoreboard, Tab list, title, Action Bar, and Boss Bar rendering.
-- Forge 1.16.5/1.19.2/1.20.1/1.21.11/26.x use version-specific Mixins at the same final text entry points. Forge
+- Forge from 1.16.5 on and NeoForge use the same Mixins at the same final text entry points. Forge
   1.8.9/1.12.2 use one LaunchWrapper ASM core plugin to replace strings at the
   `FontRenderer` draw and width-calculation entry points. The chat HUD adds a lightweight context
   used to enforce the chat privacy toggle.

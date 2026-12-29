@@ -162,7 +162,7 @@ JDK 17 or later is required:
 ./gradlew :platform-fabric-1.20.1:build
 ```
 
-Output is written to `platforms/fabric/1.20/versions/1.20.1/build/libs/`. `platforms/fabric/legacy/` holds only cross-version shared layers; the 1.16.5 / 1.19.2 / 1.20.1 projects live in `platforms/fabric/1.16/versions/1.16.5`, `platforms/fabric/1.19/versions/1.19.2`, and `platforms/fabric/1.20/versions/1.20.1` (see `projectDir` in `settings.gradle`).
+Output is written to `platforms/fabric/1.20/versions/1.20.1/build/libs/`. `platforms/fabric/legacy/` holds only the build scripts of 1.14–1.15; the 1.16.5 / 1.19.2 / 1.20.1 projects live in `platforms/fabric/1.16/versions/1.16.5`, `platforms/fabric/1.19/versions/1.19.2`, and `platforms/fabric/1.20/versions/1.20.1` (see `projectDir` in `settings.gradle`).
 
 ## Forge 1.20.1
 
@@ -185,8 +185,8 @@ JDK 17 or later is required:
 ```
 
 Forge 40.2.21 is resolved from the official Forge Maven. Publish the normalized JAR from
-`platforms/forge/modern/1.18.2/build/release/`. 1.18.2 still uses `TextComponent` /
-`TranslatableComponent` and unsigned `LocalPlayer.chat`, so it does not share the 1.19.2+ family.
+`platforms/forge/modern/1.18.2/build/release/`. Its screens and
+translation come from `platforms/shared/client`, like those of every version from 1.16 on.
 
 ## Forge 1.19.2
 
@@ -303,10 +303,9 @@ The current Gradle/Loom build requires JDK 17 or later, while the output targets
 ./gradlew :platform-fabric-1.16.5:build
 ```
 
-The Fabric and Forge 1.16.5, 1.19.2, and 1.20.1 modules compose stable code from
-`platforms/fabric/legacy/shared/` and `platforms/forge/modern/shared/`. Keep API-specific UI and
-Mixin adapters in their exact-version directories instead of adding compatibility branches to the
-shared runtime.
+From 1.16 on, Fabric, Forge, and NeoForge compile one copy of the screens, text handling, and mixins from
+`platforms/shared/client/`. A difference between versions goes into the smallest class under its `api/<range>/`,
+and a mere rename into `names/<range>/`; the shared screens themselves have no version branches.
 
 ## Forge 1.12.2
 

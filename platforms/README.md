@@ -57,7 +57,7 @@ platforms/
 │  ├─ 1.21/versions/      # NeoForge 1.21 through 1.21.11
 │  └─ 26.x/versions/      # NeoForge 26.1 through 26.4.1
 └─ shared/
-   ├─ client/             # Screens, runtime and mixins of Fabric, Forge and NeoForge from 1.20 on
+   ├─ client/             # Screens, runtime and mixins of Fabric, Forge and NeoForge from 1.16 on
    └─ lang/               # Language files of every loader
 ```
 

@@ -203,7 +203,7 @@
 | <kbd>F8</kbd> | 開啟或關閉翻譯 |
 | <kbd>U</kbd> | 開啟翻譯設定 |
 
-兩個按鍵都能在遊戲的按鍵設定裡更改（Fabric 1.13–1.13.2 要改 `config/universal-translator.properties` 裡的 `settings-key` 與 `toggle-key`）。主畫面右上角的「翻譯設定」也能開啟同一頁；Minecraft 1.20 以上 則改成語言畫面搜尋框右邊的對話圖示；裝了 Mod Menu 的話，從模組清單也能進去。
+兩個按鍵都能在遊戲的按鍵設定裡更改（Fabric 1.13–1.13.2 要改 `config/universal-translator.properties` 裡的 `settings-key` 與 `toggle-key`）。主畫面右上角的「翻譯設定」也能開啟同一頁；Minecraft 1.16 以上 則改成語言畫面搜尋框右邊的對話圖示；裝了 Mod Menu 的話，從模組清單也能進去。
 
 ## 隱私
 

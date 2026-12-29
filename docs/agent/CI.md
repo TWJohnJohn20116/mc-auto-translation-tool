@@ -231,7 +231,7 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
   | `1.20.2-1.20.4` | 另有 `HudEvents` 與 `LoaderHudMixin`：這些版本的 HUD 由 NeoForge 自己的 `ExtendedGui` 繪製，不呼叫 `Gui.render` |
 
   mixin 設定有兩份（`1.20.2-1.20.4`、`1.20.6-26.4`），差別在 `compatibilityLevel`，以及前者以 `LoaderHudMixin`
-  取代 `InGameHudStatusIndicatorMixin`。Forge 1.20.1 與 NeoForge 1.20.1 同樣如此，`ForgeGui` 也不呼叫 `Gui.render`；
+  取代 `InGameHudStatusIndicatorMixin`。Forge 1.16.5–1.20.1 與 NeoForge 1.20.1 同樣如此，`ForgeIngameGui`／`ForgeGui` 也不呼叫 `Gui.render`；
   其餘 mixin 三個載入器必須相同（Fabric 1.20.x 另有 `ChatImageMixin`）。
 - 慢的目標不要放進 PR 必經的 `build.yml`：需要 ForgeGradle decompile 或大量舊版 remap 的目標放
   `legacy-targets.yml`。PR 的牆鐘時間由最慢的 job 決定——曾經有一個 job 序列跑 7 個舊版目標，
@@ -248,13 +248,13 @@ git -c 'credential.helper=' -c 'credential.helper=!gh auth git-credential' push 
     `docs/en/THIRD_PARTY_OFFLINE.md` 會被打包進每顆 JAR，仍全量建置。
   - 共用層（`translator-core/`、`build.gradle`、`settings.gradle`、`gradle.properties`、`gradle/`、
     wrapper、`.github/`、`scripts/`）與任何無法辨識的路徑一律全量。`platforms/forge/26.x` 只建
-    Forge 26.x；`platforms/shared/client/` 建三個載入器的 1.20、1.21 與 26.x 目標（NeoForge 1.20.4、1.20.6 與 26.x 不在
+    Forge 26.x；`platforms/shared/client/` 建所有目標（NeoForge 1.20.4、1.20.6 與 26.x 不在
     build.yml，改到這裡要另外手動觸發 `legacy-targets.yml`）；`platforms/forge/1.21` 同時建 Forge 與 NeoForge 的
     1.21 目標（NeoForge 從那裡取 `pack.mcmeta`）；`platforms/forge/modern/1.20.1` 同時建 legacy
     `forge-1.20.1` 與 `neoforge-1.20.1`；`platforms/forge/shared/` 建所有 Forge／NeoForge 目標。
   - Fabric 依版本樹映射：`1.16` 建 `fabric-1.16.x` 與 legacy `fabric-1.16.5`；`1.19`、`1.20` 同理
     含 legacy 的 `1.19.2`／`1.20.1`；`platforms/fabric/shared/client-1.16-26.x`
-    同時建 `fabric-1.20.x`、`fabric-1.20.1`、`fabric-1.21.x` 與 `fabric-26.x`；其餘 `platforms/fabric/shared/`、`legacy/`、`modmenu/`、`bundles/` 等共用目錄建所有 Fabric 目標。
+    與其餘 `platforms/fabric/shared/`、`legacy/`、`modmenu/`、`bundles/` 等共用目錄建所有 Fabric 目標。
     只由 `legacy-targets.yml` 建置的樹（`platforms/forge/legacy/`、Fabric 1.0–1.15、
     `platforms/neoforge/1.20/` 與 `26.x/`）不選任何 build.yml 目標。
   - 空矩陣不能傳給 GitHub，所以腳本輸出只有 `none` 的哨兵；`platform-build`／`legacy-build` 的
