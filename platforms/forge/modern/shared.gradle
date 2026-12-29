@@ -103,6 +103,13 @@ dependencies {
     implementation minecraft.dependency(
             "net.minecraftforge:forge:${gameVersion}-${project.ext.legacyForgeVersion}")
     annotationProcessor "org.spongepowered:mixin:0.8.7:processor"
+    // Minecraft lists LWJGL 3.2 once for each system, and ForgeGradle then leaves it out of the compile classpath.
+    // The game brings it at run time.
+    if (gameVersion in ["1.16.5", "1.18.2"]) {
+        compileOnly "org.lwjgl:lwjgl:3.2.2"
+        compileOnly "org.lwjgl:lwjgl-glfw:3.2.2"
+        compileOnly "org.lwjgl:lwjgl-opengl:3.2.2"
+    }
 }
 
 sourceSets {

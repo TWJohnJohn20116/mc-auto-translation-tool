@@ -1,13 +1,13 @@
 package org.universaltranslator.fabric;
 
 import com.mojang.blaze3d.platform.Window;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Matrix4f;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.opengl.GL11;
 import org.universaltranslator.core.ui.UiRect;
 
 import java.util.ArrayDeque;
@@ -119,16 +119,18 @@ public final class GamePainter {
         applyClip();
     }
 
+    /** Asks OpenGL itself: the game wraps these calls only from Minecraft 1.16.5 on. */
     private static void applyClip() {
         UiRect clip = CLIPS.peek();
         if (clip == null) {
-            RenderSystem.disableScissor();
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
             return;
         }
         Window window = Minecraft.getInstance().getWindow();
         double scale = window.getGuiScale();
         // Counted from the lower edge of the window, in its own pixels.
-        RenderSystem.enableScissor((int) (clip.left * scale), (int) (window.getHeight() - clip.bottom * scale),
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor((int) (clip.left * scale), (int) (window.getHeight() - clip.bottom * scale),
                 (int) (Math.max(0, clip.width()) * scale), (int) (Math.max(0, clip.height()) * scale));
     }
 

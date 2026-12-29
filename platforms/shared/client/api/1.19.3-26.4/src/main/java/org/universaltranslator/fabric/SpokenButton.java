@@ -13,7 +13,7 @@ abstract class SpokenButton extends DrawnButton {
 
     /** Whether the button is under the pointer or has the keyboard. */
     protected final boolean lit() {
-        return isHovered() || isFocused();
+        return isHoveredOrFocused();
     }
 
     @Override

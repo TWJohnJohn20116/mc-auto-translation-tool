@@ -19,7 +19,8 @@ final class GameInput {
 
     /** A key the player can change in the controls, among the other keys without a group. */
     static KeyMapping key(String name, int code) {
-        return new KeyMapping(name, code, KeyMapping.CATEGORY_MISC);
+        // Minecraft 1.16.1 has no constant for this group yet.
+        return new KeyMapping(name, code, "key.categories.misc");
     }
 
     /** Types one character into a widget, which only takes it while it has the keyboard. */
