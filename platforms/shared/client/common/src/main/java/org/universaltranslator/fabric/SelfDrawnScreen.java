@@ -2,13 +2,12 @@ package org.universaltranslator.fabric;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import org.universaltranslator.core.ui.UiCanvas;
 import org.universaltranslator.core.ui.UiField;
 import org.universaltranslator.core.ui.UiKey;
@@ -267,8 +266,9 @@ abstract class SelfDrawnScreen extends GameScreen {
         }
         if (panel.click(x, y)) {
             if (panel.focusedField() == null) {
-                this.minecraft.getSoundManager().play(
-                        SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                // Asked of a widget: the call that makes the sound changed in 1.21.2 and again in 26.4.
+                Button.builder(Component.empty(), ignored -> { }).build()
+                        .playDownSound(this.minecraft.getSoundManager());
             } else {
                 // Lets the text box put its cursor where the click landed and start a selection.
                 toWidgets.run();

@@ -458,16 +458,16 @@ class PrepareReleaseAssetsTest(unittest.TestCase):
             for member in family.members:
                 self.assertIn(f"[{member},{member}]", declared)
                 grouped.add(member)
-        # 22 個 NeoForge 版本中，17 個有相同 payload 可合併；其餘 5 個保持獨立一顆。
+        # 22 個 NeoForge 版本中，15 個有相同 payload 可合併；其餘 7 個保持獨立一顆。
         self.assertEqual(
             {
-                "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4", "1.21.5",
-                "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11",
+                "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4",
+                "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10",
                 "26.1", "26.1.1", "26.1.2", "26.4", "26.4.1",
             },
             grouped,
         )
-        for standalone in ("1.20.1", "1.20.4", "1.20.6", "26.2", "26.3"):
+        for standalone in ("1.20.1", "1.20.4", "1.20.6", "1.21.5", "1.21.11", "26.2", "26.3"):
             self.assertNotIn(standalone, grouped)
 
     def test_reports_identical_neoforge_payloads_outside_declared_families(self) -> None:
