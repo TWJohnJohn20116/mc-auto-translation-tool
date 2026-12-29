@@ -88,7 +88,8 @@ final class SentenceFrame {
                 continue;
             }
             request.append(part);
-            if (LanguageHeuristics.shouldTranslateToTarget(part, chineseTarget, traditionalTarget)) {
+            if (LanguageHeuristics.needsProvider(part, chineseTarget)
+                    && LanguageHeuristics.shouldTranslateToTarget(part, chineseTarget, traditionalTarget)) {
                 translatable++;
             } else {
                 loosePart |= belongsToSentence(part);

@@ -52,7 +52,8 @@ public final class CoreSelfTest {
         separatesRequestsWithDifferentProtectedLiterals();
         completesQueuedRequestsWhenClosed();
         fallsBackToOriginalOnFailure();
-        translatesHanTextForATraditionalTarget();
+        convertsHanTextWithoutAProvider();
+        keepsTheTextsOfTheGame();
         writesTraditionalCharactersOnly();
         keepsTheSenderOfAChatLine();
         translatesALineAsAWhole();
@@ -377,9 +378,9 @@ public final class CoreSelfTest {
         assertEquals("zh", TargetLanguage.libreTranslateCode("zh-CN"));
         assertTrue(TargetLanguage.translationInstruction("zh-TW")
                 .contains("Traditional Chinese characters"));
-        // A Traditional Chinese target must still translate Simplified input: the Han shortcut only
-        // applies when the target itself is Simplified, otherwise Simplified-to-Traditional never happens.
-        assertTrue(LanguageHeuristics.shouldTranslate("金幣：123", "zh-TW"));
+        // A Traditional Chinese target still converts Simplified input, and only that.
+        assertTrue(LanguageHeuristics.shouldTranslate("金币：123", "zh-TW"));
+        assertFalse(LanguageHeuristics.shouldTranslate("金幣：123", "zh-TW"));
         assertFalse(LanguageHeuristics.shouldTranslate("金幣：123", "zh-CN"));
         assertTrue(LanguageHeuristics.shouldTranslate("Coins: 123", "zh-TW"));
     }
@@ -2262,6 +2263,8 @@ public final class CoreSelfTest {
         assertFalse(LanguageHeuristics.shouldTranslate("O", "zh-TW"));
         assertFalse(LanguageHeuristics.shouldTranslate("[X]", "zh-CN"));
         assertFalse(LanguageHeuristics.shouldTranslate("64 x", "zh-TW"));
+        assertFalse(LanguageHeuristics.shouldTranslate("XIV", "zh-TW"));
+        assertTrue(LanguageHeuristics.shouldTranslate("I'm", "zh-TW"));
         assertTrue(LanguageHeuristics.shouldTranslate("OK", "zh-TW"));
         assertTrue(LanguageHeuristics.shouldTranslate("\u0438", "zh-TW"));
     }
@@ -2685,31 +2688,65 @@ public final class CoreSelfTest {
     }
 
     /**
-     * A Traditional Chinese target has to convert Simplified input, so with Han protection on the Han
-     * text is the content to translate there and not a value to carry over. Protecting it as well left
-     * the template without a single letter, so the line was answered "nothing to translate" and the
-     * preset never converted anything on a default installation.
+     * Simplified text is converted for a Traditional Chinese target without asking a provider. Models
+     * reworded every text of a game that was Traditional to begin with.
      */
-    private static void translatesHanTextForATraditionalTarget() throws Exception {
-        KindRecordingProvider converter = new KindRecordingProvider();
+    private static void convertsHanTextWithoutAProvider() throws Exception {
+        java.util.List<String> nobody = Collections.<String>emptyList();
+        KindRecordingProvider provider = new KindRecordingProvider();
         try (TranslationCoordinator coordinator = new TranslationCoordinator(
-                converter, new TranslationCache(100), 1)) {
-            TranslationResult converted = coordinator.translate(
-                    "\u91d1\u5e63\uff1a123", "auto", "zh-TW", TextKind.SCOREBOARD_LINE,
-                    Collections.<String>emptyList(), true).get(2, TimeUnit.SECONDS);
-            assertTrue(converted.isTranslated());
-            assertEquals(1, converter.calls.get());
+                provider, new TranslationCache(100), 1)) {
+            for (boolean onlyEnglish : new boolean[] {true, false}) {
+                assertEquals("金幣：123", coordinator.translate("金币：123", "auto", "zh-TW",
+                        TextKind.SCOREBOARD_LINE, nobody, onlyEnglish).get(2, TimeUnit.SECONDS)
+                        .getTranslatedText());
+                for (String own : new String[] {"控制台指令", "\u00a7a\u00a7l物品欄", "鋒利 II", "金幣：123"}) {
+                    assertFalse(coordinator.translate(own, "auto", "zh-TW", TextKind.OTHER, nobody,
+                            onlyEnglish).get(2, TimeUnit.SECONDS).isTranslated());
+                }
+            }
+            assertFalse(coordinator.translate("金币：123", "auto", "zh-CN", TextKind.SCOREBOARD_LINE,
+                    nobody, true).get(2, TimeUnit.SECONDS).isTranslated());
+            // The name of a player stays the way it is written.
+            assertFalse(coordinator.translate("张三", "auto", "zh-TW", TextKind.OTHER,
+                    Arrays.asList("张三"), true).get(2, TimeUnit.SECONDS).isTranslated());
+            assertEquals(0, provider.calls.get());
+
+            assertEquals("點擊 譯文 開始", coordinator.translate("点击 Play 开始", "auto", "zh-TW",
+                    TextKind.OTHER, nobody, true).get(2, TimeUnit.SECONDS).getTranslatedText());
+            assertEquals(1, provider.calls.get());
+            // Japanese is one sentence, not Chinese words with something in between.
+            assertEquals("譯文", coordinator.translate("今日は良い天気", "auto", "zh-TW",
+                    TextKind.OTHER, nobody, true).get(2, TimeUnit.SECONDS).getTranslatedText());
+            assertEquals(2, provider.calls.get());
         }
-        // The same line towards the Simplified preset already holds the script it asks for, so it must
-        // still cost no request at all.
-        KindRecordingProvider skipped = new KindRecordingProvider();
-        try (TranslationCoordinator coordinator = new TranslationCoordinator(
-                skipped, new TranslationCache(100), 1)) {
-            TranslationResult unchanged = coordinator.translate(
-                    "\u91d1\u5e63\uff1a123", "auto", "zh-CN", TextKind.SCOREBOARD_LINE,
-                    Collections.<String>emptyList(), true).get(2, TimeUnit.SECONDS);
-            assertFalse(unchanged.isTranslated());
-            assertEquals(0, skipped.calls.get());
+    }
+
+    /** "TNT" and the titles of music discs are the same in the Chinese versions of the game. */
+    private static void keepsTheTextsOfTheGame() throws Exception {
+        java.util.Map<String, String> english = new java.util.HashMap<String, String>();
+        english.put("tnt", "TNT");
+        english.put("disc", "C418 - cat");
+        english.put("painting", "Skeleton");
+        english.put("cart", "Minecart with TNT");
+        java.util.Map<String, String> own = new java.util.HashMap<String, String>(english);
+        own.put("cart", "TNT 礦車");
+        GameTexts.publish("zh_tw", english, own);
+        KindRecordingProvider provider = new KindRecordingProvider();
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                provider, "auto", "zh-TW", 20, 1)) {
+            for (String text : new String[] {"TNT", "C418 - cat", "TNT 礦車"}) {
+                assertTrue(GameTexts.contains(text, "zh-TW"));
+                assertFalse(GameTexts.contains(text, "zh-CN"));
+                assertEquals(text, session.lookup(text, TextKind.OTHER));
+            }
+            // A server has skeletons as well, and there the word is not the title of a painting.
+            assertFalse(GameTexts.contains("Skeleton", "zh-TW"));
+            assertEquals(Arrays.asList("譯文", "C418 - cat", "譯文"), lookupUntilTranslated(session,
+                    Arrays.asList("Rare find", "C418 - cat", "Sold by the smith")));
+        } finally {
+            GameTexts.publish("", Collections.<String, String>emptyMap(),
+                    Collections.<String, String>emptyMap());
         }
     }
 

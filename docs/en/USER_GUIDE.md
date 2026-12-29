@@ -432,7 +432,7 @@ back or sent to the server.
 - Source text is not written to cache files in plaintext; cache keys are SHA-256 hashes.
 - Player names do not enter model requests by default; they participate only after “Player names” is enabled.
 - Text matching a blocked keyword never enters a model request.
-- Server addresses, numbers, and existing Chinese do not enter model requests and are reassembled locally.
+- Server addresses, numbers, and existing Chinese do not enter model requests and are reassembled locally. With Traditional Chinese as the target, Simplified characters are converted locally as well.
 - Translations are stored locally to reduce repeated requests and scoreboard refresh latency.
 - The disk cache can be disabled in settings; a runtime-only memory cache still exists until restart.
 - Disabling “Chat content” prevents chat HUD text from reaching the service; disabling “Other interfaces” blocks server interfaces, mod menus, and modpack content.

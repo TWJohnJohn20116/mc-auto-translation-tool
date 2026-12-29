@@ -259,7 +259,7 @@ public final class TranslationCoordinator implements AutoCloseable {
         if (closed.get()) {
             return null;
         }
-        boolean effectivePreserveHanText = preserveHanText && !(chineseTarget && traditionalTarget);
+        boolean effectivePreserveHanText = preserveHanText && !LanguageHeuristics.hasKana(text);
         Iterable<String> literals = protectedLiterals;
         if (ProtectedText.isPrepared(literals, effectivePreserveHanText)) {
             preparedLiterals = literals;
@@ -272,7 +272,7 @@ public final class TranslationCoordinator implements AutoCloseable {
         ProtectedText protectedText = ProtectedText.parse(text, literals, effectivePreserveHanText);
         if (!LanguageHeuristics.shouldTranslateToTarget(
                 protectedText.getUnprotectedTemplateText(), chineseTarget, traditionalTarget)) {
-            return TranslationResult.unchanged(text);
+            return withoutProvider(protectedText, literals, traditionalTarget);
         }
         String keyPrefix = cacheKeyPrefix(provider.id(),
                 sourceLanguage == null ? TargetLanguage.AUTO : sourceLanguage.trim(), targetLanguage,
@@ -298,9 +298,16 @@ public final class TranslationCoordinator implements AutoCloseable {
             int start = contentStart(segment);
             int end = contentEnd(segment, start);
             String core = segment.substring(start, end);
-            if (part.isProtectedValue() || !LanguageHeuristics.shouldTranslateToTarget(
-                    core, chineseTarget, traditionalTarget)) {
+            if (part.isProtectedValue()) {
+                output.append(protectedValue(segment, literals, traditionalTarget));
+                continue;
+            }
+            if (!LanguageHeuristics.shouldTranslateToTarget(core, chineseTarget, traditionalTarget)) {
                 output.append(segment);
+                continue;
+            }
+            if (!LanguageHeuristics.needsProvider(core, chineseTarget)) {
+                output.append(TraditionalChinese.convert(segment));
                 continue;
             }
             String cacheKey = keyPrefix + core;
@@ -334,6 +341,40 @@ public final class TranslationCoordinator implements AutoCloseable {
         }
         TranslationStats.global().recordCacheHits(hits);
         return TranslationResult.success(text, restored);
+    }
+
+    /** The answer for a text that has nothing for a provider, though it may be in the other script. */
+    private static TranslationResult withoutProvider(
+            ProtectedText protectedText, Iterable<String> literals, boolean traditionalTarget) {
+        String text = protectedText.getOriginal();
+        if (!traditionalTarget) {
+            return TranslationResult.unchanged(text);
+        }
+        StringBuilder output = new StringBuilder(text.length());
+        for (ProtectedText.Segment part : protectedText.getSegments()) {
+            output.append(protectedValue(part.text(), literals, true));
+        }
+        String converted = output.toString();
+        return converted.equals(text)
+                ? TranslationResult.unchanged(text) : TranslationResult.success(text, converted);
+    }
+
+    /** A value that was not sent: Han text in the script of the target, everything else as it was. */
+    private static String protectedValue(
+            String value, Iterable<String> literals, boolean traditionalTarget) {
+        if (!traditionalTarget || !LanguageHeuristics.isOnlyHan(value)) {
+            return value;
+        }
+        String converted = TraditionalChinese.convert(value);
+        if (!converted.equals(value) && literals != null) {
+            for (String literal : literals) {
+                if (value.equals(literal)) {
+                    // The name of a player is not text.
+                    return value;
+                }
+            }
+        }
+        return converted;
     }
 
     /** Index of the first character of {@code segment} that is not whitespace, or its length. */
@@ -461,12 +502,9 @@ public final class TranslationCoordinator implements AutoCloseable {
 
         final String effectiveSource = sourceLanguage == null ? TargetLanguage.AUTO : sourceLanguage.trim();
         final TextKind effectiveKind = kind == null ? TextKind.OTHER : kind;
-        // A target that has to change the script makes the Han text the content to translate, not a
-        // value to carry over. Protecting it anyway left the template with no letter at all, so both
-        // the check below and the worker's own one judged the line untranslatable and a zh-TW target
-        // never converted anything -- which is the only reason that preset exists.
-        final boolean effectivePreserveHanText = preserveHanText
-                && !(chineseTarget && traditionalTarget);
+        // The Han characters of a Japanese sentence are not Chinese text to carry over, and without
+        // them a provider gets the particles in between.
+        final boolean effectivePreserveHanText = preserveHanText && !LanguageHeuristics.hasKana(text);
 
         // Keep all regex construction, cache I/O and provider work off the render thread.
         // The protected-literal snapshot is identified by its contents so that requests with
@@ -650,7 +688,8 @@ public final class TranslationCoordinator implements AutoCloseable {
             if (!LanguageHeuristics.shouldTranslateToTarget(
                     protectedText.getUnprotectedTemplateText(), submission.chineseTarget,
                     submission.traditionalTarget)) {
-                created.complete(TranslationResult.unchanged(text));
+                created.complete(withoutProvider(
+                        protectedText, submission.protectedLiterals, submission.traditionalTarget));
                 return;
             }
             PendingCommit pendingCommit = new PendingCommit();
@@ -930,7 +969,8 @@ public final class TranslationCoordinator implements AutoCloseable {
         StringBuilder output = new StringBuilder(protectedText.getOriginal().length() + 16);
         for (ProtectedText.Segment segment : protectedText.getSegments()) {
             if (segment.isProtectedValue()) {
-                output.append(segment.text());
+                output.append(protectedValue(
+                        segment.text(), submission.protectedLiterals, submission.traditionalTarget));
             } else {
                 // The text built so far is handed over as the builder itself; the snapshot is only
                 // materialized inside translateSegment, and only when the segment really streams.
@@ -955,6 +995,9 @@ public final class TranslationCoordinator implements AutoCloseable {
         if (!LanguageHeuristics.shouldTranslateToTarget(core, submission.chineseTarget,
                 submission.traditionalTarget)) {
             return segment;
+        }
+        if (!LanguageHeuristics.needsProvider(core, submission.chineseTarget)) {
+            return TraditionalChinese.convert(segment);
         }
         String providerId = submission.providerId;
         String cacheKey = submission.cacheKeyPrefix + core;
