@@ -2258,6 +2258,12 @@ public final class CoreSelfTest {
         assertFalse(LanguageHeuristics.shouldTranslate("123 / 456", "zh-CN"));
         assertTrue(LanguageHeuristics.shouldTranslate("Coins: 123", "zh-CN"));
         assertTrue(LanguageHeuristics.shouldTranslate("欢迎 VIP", "zh-CN"));
+        // The O and X on a command block's output button came back as an exclamation.
+        assertFalse(LanguageHeuristics.shouldTranslate("O", "zh-TW"));
+        assertFalse(LanguageHeuristics.shouldTranslate("[X]", "zh-CN"));
+        assertFalse(LanguageHeuristics.shouldTranslate("64 x", "zh-TW"));
+        assertTrue(LanguageHeuristics.shouldTranslate("OK", "zh-TW"));
+        assertTrue(LanguageHeuristics.shouldTranslate("\u0438", "zh-TW"));
     }
 
     private static void skipsModOwnMessagesInEveryLocale() {
