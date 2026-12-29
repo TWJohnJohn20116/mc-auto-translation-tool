@@ -1274,7 +1274,7 @@ public final class UiPanelSelfTest {
             check(wait.y < village.y && village.y < gate.y, "the newest first");
             fixture.canvas.find("Wait {0} seconds now");
             equal(Cache.WAIT, fixture.typed("cache-edit"));
-            fixture.canvas.find("cache.sentences:");
+            fixture.canvas.find("sentences:");
             fixture.canvas.exactly("3");
             fixture.canvas.find("area.chat");
 
@@ -1291,14 +1291,14 @@ public final class UiPanelSelfTest {
             fixture.type("cache-search", Cache.GATE);
             check(fixture.shows(Cache.GATE), "found by its translation");
             fixture.type("cache-search", "nowhere");
-            check(fixture.shows("cache.none_found"), "says that nothing matches");
-            check(!fixture.canvas.has("cache.again"), "nothing to act on");
+            check(fixture.shows("none_found"), "says that nothing matches");
+            check(!fixture.canvas.has("again"), "nothing to act on");
             fixture.type("cache-search", "");
             fixture.cacheTab(2);
-            check(fixture.shows("cache.none_edited"), "nothing was changed yet");
+            check(fixture.shows("none_edited"), "nothing was changed yet");
 
             boolean stored = fixture.draft.diskCache();
-            fixture.click("cache.save_to_disk");
+            fixture.click("save_to_disk");
             check(stored != fixture.draft.diskCache(), "the switch for the file");
             equal(1, fixture.pages.changes());
         }
@@ -1318,15 +1318,15 @@ public final class UiPanelSelfTest {
         }
         Fixture fixture = new Fixture("offline", false);
         fixture.click("tab.cache");
-        check(fixture.shows("cache.none_recent"), "an empty page says why");
+        check(fixture.shows("none_recent"), "an empty page says why");
         if (fixture.draft.diskCache()) {
             fixture.draft.toggleDiskCache();
         }
         fixture.draw(640, 360, 0, 0);
-        fixture.canvas.find("cache.memory_only");
+        fixture.canvas.find("memory_only");
         fixture.draft.toggleDiskCache();
         fixture.draw(640, 360, 0, 0);
-        check(!fixture.canvas.has("cache.memory_only"), "nothing to warn about");
+        check(!fixture.canvas.has("memory_only"), "nothing to warn about");
     }
 
     private static void changesAStoredTranslation() {
@@ -1334,32 +1334,32 @@ public final class UiPanelSelfTest {
             Fixture fixture = cache.fixture(false);
             fixture.click(Cache.GATE);
             fixture.type("cache-edit", "\u958B\u9580");
-            check(fixture.shows("cache.unsaved"), "says that it is not stored yet");
+            check(fixture.shows("unsaved"), "says that it is not stored yet");
             equal(Cache.GATE, cache.session.lookup("Open the gate", TextKind.CHAT));
             // It is still there after a look at another one.
             fixture.click(Cache.VILLAGE);
             fixture.click(Cache.GATE);
             equal("\u958B\u9580", fixture.typed("cache-edit"));
             int asked = cache.asked;
-            fixture.click("cache.save");
+            fixture.click("save");
             equal("\u958B\u9580", cache.translated("Open the gate", TextKind.CHAT));
             equal("\u958B\u9580", cache.translated("Open the gate", TextKind.TOOLTIP));
             equal(asked, cache.asked);
-            check(!fixture.shows("cache.unsaved"), "stored");
-            fixture.canvas.find("cache.edited");
+            check(!fixture.shows("unsaved"), "stored");
+            fixture.canvas.exactly("edited");
             equal(0, fixture.pages.changes());
 
             fixture.click(Cache.WAIT);
             fixture.type("cache-edit", "\u7B49\u5F85\u7247\u523B");
-            check(fixture.shows("cache.keep_values: {0}"), "the number would be lost");
-            fixture.click("cache.save");
+            check(fixture.shows("keep_values: {0}"), "the number would be lost");
+            fixture.click("save");
             equal("\u7B49\u5F85 5 \u79D2", cache.translated("Wait 5 seconds now", TextKind.CHAT));
             fixture.type("cache-edit", "  ");
-            check(fixture.shows("cache.not_empty"), "nothing to show");
+            check(fixture.shows("not_empty"), "nothing to show");
             fixture.type("cache-edit", "\u7B49\u5F85\n{0}");
-            check(fixture.shows("cache.keep_lines: 1"), "one line only");
+            check(fixture.shows("keep_lines: 1"), "one line only");
             fixture.type("cache-edit", "\u518D\u7B49 {0} \u79D2");
-            fixture.click("cache.save");
+            fixture.click("save");
             equal("\u518D\u7B49 6 \u79D2", cache.translated("Wait 6 seconds now", TextKind.CHAT));
 
             fixture.cacheTab(2);
@@ -1378,15 +1378,15 @@ public final class UiPanelSelfTest {
             Fixture fixture = cache.fixture(false);
             fixture.click(Cache.VILLAGE);
             cache.village = "\u5C0F\u93AE";
-            fixture.click("cache.again");
+            fixture.click("again");
             fixture.waitFor("\u5C0F\u93AE");
             check(!fixture.canvas.has(Cache.VILLAGE), "the new one takes the place of the old one");
             equal("\u5C0F\u93AE", cache.translated("Small village", TextKind.TITLE));
 
             fixture.click("\u5C0F\u93AE");
             cache.fails = true;
-            fixture.click("cache.again");
-            fixture.waitFor("cache.again_failed");
+            fixture.click("again");
+            fixture.waitFor("again_failed");
             fixture.canvas.exactly("\u5C0F\u93AE");
             equal("\u5C0F\u93AE", cache.translated("Small village", TextKind.TITLE));
         }
@@ -1397,31 +1397,31 @@ public final class UiPanelSelfTest {
             Fixture fixture = cache.fixture(false);
             fixture.click(Cache.GATE);
             fixture.type("cache-edit", "\u958B\u9580");
-            fixture.click("cache.save");
-            fixture.click("cache.clear");
+            fixture.click("save");
+            fixture.click("clear");
             fixture.answer("gui.cancel");
             check(!fixture.panel.listOpen(), "cancelled");
             equal(3, fixture.stored.notes().size());
 
-            fixture.click("cache.clear");
+            fixture.click("clear");
             fixture.draw();
             fixture.canvas.checkInside(WIDTH, HEIGHT, "question");
-            fixture.focus("cache.clear_confirm: 2");
-            fixture.focus("cache.keep_edited: 1");
+            fixture.focus("clear_confirm: 2");
+            fixture.focus("keep_edited: 1");
             fixture.panel.key(UiKey.ACTIVATE);
-            fixture.focus("cache.clear_confirm: 3");
+            fixture.focus("clear_confirm: 3");
             // By mouse as well.
-            fixture.click("cache.keep_edited: 1");
-            fixture.focus("cache.clear_confirm: 2");
-            fixture.answer("cache.clear_confirm");
+            fixture.click("keep_edited: 1");
+            fixture.focus("clear_confirm: 2");
+            fixture.answer("clear_confirm");
             equal(1, fixture.stored.notes().size());
             equal("\u958B\u9580", cache.translated("Open the gate", TextKind.CHAT));
 
-            fixture.click("cache.clear");
-            fixture.click("cache.keep_edited: 1");
-            fixture.answer("cache.clear_confirm");
+            fixture.click("clear");
+            fixture.click("keep_edited: 1");
+            fixture.answer("clear_confirm");
             equal(0, fixture.stored.notes().size());
-            check(fixture.shows("cache.none_recent"), "nothing left");
+            check(fixture.shows("none_recent"), "nothing left");
         }
     }
 
@@ -1433,12 +1433,12 @@ public final class UiPanelSelfTest {
         Fixture fixture = new Fixture("offline", false);
         fixture.stored = new StoredTranslations(store, null, new TranslationNotebook());
         fixture.click("tab.cache");
-        check(fixture.shows("cache.none_recent"), "none of them was shown in this session");
+        check(fixture.shows("none_recent"), "none of them was shown in this session");
         fixture.cacheTab(1);
         fixture.draw();
         fixture.canvas.exactly("\u8B6F\u658769");
-        fixture.canvas.find("cache.unknown");
-        fixture.canvas.find("cache.unknown_hint");
+        fixture.canvas.exactly("unknown");
+        fixture.canvas.find("unknown_hint");
         fixture.panel.wheel(-1.0D);
         check(!fixture.shows("\u8B6F\u658769"), "the wheel moves the list");
         fixture.canvas.exactly("\u8B6F\u658767");
@@ -1450,10 +1450,10 @@ public final class UiPanelSelfTest {
         equal("\u8B6F\u658710", fixture.typed("cache-edit"));
 
         // Without its original it can be changed, but not asked for again.
-        fixture.click("cache.again");
+        fixture.click("again");
         equal(60, fixture.stored.notes().size());
         fixture.type("cache-edit", "\u6539\u904E");
-        fixture.click("cache.save");
+        fixture.click("save");
         fixture.cacheTab(2);
         check(fixture.shows("\u6539\u904E"), "changed");
         equal(60, fixture.stored.notes().size());
@@ -1843,7 +1843,7 @@ public final class UiPanelSelfTest {
 
         private void cacheTab(int number) {
             draw();
-            Text tab = canvas.texts.stream().filter(text -> text.value.startsWith("cache.tab"))
+            Text tab = canvas.texts.stream().filter(text -> text.value.startsWith("tab_"))
                     .skip(number).findFirst().get();
             panel.click(tab.x + 1, tab.y + 1);
         }
@@ -1940,6 +1940,10 @@ public final class UiPanelSelfTest {
             // Keeps the last two segments, which are unique, and pads them in the verbose variant.
             int cut = key.lastIndexOf('.', key.lastIndexOf('.') - 1);
             String name = key.substring(cut + 1).replace("universal_translator.", "");
+            if (name.startsWith("cache.")) {
+                // Cut to the start they share, the names of this page would all look the same.
+                name = name.substring(6);
+            }
             if (verbose && !name.startsWith("tab.")) {
                 name = name + " with a much longer translation than usual";
             }
