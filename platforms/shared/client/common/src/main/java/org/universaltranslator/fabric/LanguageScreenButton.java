@@ -35,7 +35,8 @@ public final class LanguageScreenButton extends DrawnButton {
     public void placeBeside(AbstractWidget search) {
         setX(search.getX() + search.getWidth() + GAP);
         setY(search.getY());
-        setHeight(search.getHeight());
+        // Minecraft 1.20.1 has no method for this.
+        this.height = search.getHeight();
     }
 
     /** Puts the button where it is beside a search box, in a version whose language screen has none. */

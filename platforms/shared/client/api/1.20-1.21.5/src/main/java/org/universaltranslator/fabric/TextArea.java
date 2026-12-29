@@ -32,6 +32,11 @@ final class TextArea extends MultiLineEditBox {
         return ((TextArea) area).scrollAmount();
     }
 
+    /** For Minecraft 1.20.1, where nothing else can. */
+    void resize(int height) {
+        this.height = height;
+    }
+
     @Override
     public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         BoxInk.draw(ink, () -> super.renderWidget(graphics, mouseX, mouseY, delta));

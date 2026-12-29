@@ -14,4 +14,9 @@ abstract class ScreenBase extends Screen {
     static boolean scroll(AbstractWidget widget, double x, double y, double scrollX, double scrollY) {
         return widget.mouseScrolled(x, y, scrollX, scrollY);
     }
+
+    /** Changes the height of one of the text boxes of the mod. */
+    static void resize(AbstractWidget box, int height) {
+        box.setHeight(height);
+    }
 }

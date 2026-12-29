@@ -20,6 +20,11 @@ class TextBox extends EditBox {
         this.clipped = clipped;
     }
 
+    /** For Minecraft 1.20.1, where nothing else can. */
+    void resize(int height) {
+        this.height = height;
+    }
+
     @Override
     public final void setTextColor(int argb) {
         super.setTextColor(argb);

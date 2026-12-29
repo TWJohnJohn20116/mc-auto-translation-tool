@@ -186,7 +186,7 @@ abstract class SelfDrawnScreen extends GameScreen {
                     MultiLineEditBox box = area(field, bounds);
                     box.setX(bounds.left);
                     box.setY(bounds.top);
-                    box.setHeight(bounds.height());
+                    resize(box, bounds.height());
                 } else if (field.box != null) {
                     removeWidget(field.box);
                     field.box = null;
@@ -200,7 +200,7 @@ abstract class SelfDrawnScreen extends GameScreen {
                 box.setX(bounds.left);
                 box.setY(bounds.top);
                 box.setWidth(bounds.width());
-                box.setHeight(bounds.height());
+                resize(box, bounds.height());
             }
         }
         syncFocus();
