@@ -162,6 +162,10 @@ public final class TranslationNotebook {
      */
     void attach(TranslationStore store) {
         Map<String, String> stored = store.records();
+        if (!store.isLoaded()) {
+            // Too slow a disk; attached now, the edits in the file would be missing for good.
+            return;
+        }
         synchronized (this) {
             Map<String, String> missing = new LinkedHashMap<String, String>(edits);
             for (Map.Entry<String, String> record : stored.entrySet()) {

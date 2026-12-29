@@ -747,6 +747,8 @@ public final class PersistentTranslationCache implements TranslationStore {
     public Map<String, String> records() {
         ensureLoaded();
         synchronized (this) {
+            // Another thread may be the one that reads the file, and then this one got here first.
+            waitForLoadToFinish();
             return new LinkedHashMap<String, String>(storeState);
         }
     }
@@ -877,32 +879,40 @@ public final class PersistentTranslationCache implements TranslationStore {
             // life of the instance. Every later flush() then sat out its whole deadline and dropped the
             // session's burst, so the flag is released here whatever the read did; the throwable still
             // reaches the caller.
+            //
+            // The entries are published in the same step. Between two steps the file counted as read
+            // while memory did not have its entries yet, and whoever looked then took the store for
+            // an empty one.
             synchronized (this) {
                 loading = false;
+                if (fromFile != null && clearGeneration == readingGeneration) {
+                    publish(fromFile);
+                }
                 // A flush() that arrived while this read was in flight waits on this monitor; without
                 // the wake-up it would sit out its whole deadline and then drop the session's burst
                 // anyway.
                 notifyAll();
             }
         }
-        synchronized (this) {
-            if (fromFile == null || clearGeneration != readingGeneration) {
-                // The read failed, or the entries were cleared while it was in flight. Publishing
-                // now would put back everything the user deleted, which is the one thing the flag
-                // behind "a cleared cache cannot read the deleted entries back" has to prevent.
-                return;
+    }
+
+    /**
+     * Adds what the file held. Called with the monitor held, and neither after a failed read nor when
+     * the entries were cleared while it was in flight: that would put back everything the user
+     * deleted, which is the one thing the flag behind "a cleared cache cannot read the deleted
+     * entries back" has to prevent.
+     */
+    private void publish(Map<String, String> fromFile) {
+        for (Map.Entry<String, String> entry : fromFile.entrySet()) {
+            if (isStoreStateKey(entry.getKey())) {
+                if (!storeState.containsKey(entry.getKey())) {
+                    storeState.put(entry.getKey(), entry.getValue());
+                }
+                continue;
             }
-            for (Map.Entry<String, String> entry : fromFile.entrySet()) {
-                if (isStoreStateKey(entry.getKey())) {
-                    if (!storeState.containsKey(entry.getKey())) {
-                        storeState.put(entry.getKey(), entry.getValue());
-                    }
-                    continue;
-                }
-                // A value translated while the file was being read is newer than the stored one.
-                if (!entries.containsKey(entry.getKey())) {
-                    entries.put(entry.getKey(), entry.getValue());
-                }
+            // A value translated while the file was being read is newer than the stored one.
+            if (!entries.containsKey(entry.getKey())) {
+                entries.put(entry.getKey(), entry.getValue());
             }
         }
     }
