@@ -113,7 +113,7 @@ abstract class SelfDrawnScreen extends GameScreen {
     }
 
     @Override
-    protected void init() {
+    public void init() {
         boolean first = panel == null;
         if (first) {
             panel = createPanel().themedBy(SelfDrawnAppearance::current);

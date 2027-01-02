@@ -472,8 +472,10 @@ async function fabricVersionMap() {
   );
   for (const [, path] of settings.matchAll(/"platform-fabric-[^"]+"\s*:\s*"([^"]+)"/g)) {
     const versioned = path.match(/^platforms\/fabric\/([^/]+)\/versions\/([^/]+)$/);
-    if (versioned && map.has(versioned[1])) {
-      map.get(versioned[1]).push(versioned[2]);
+    // 1.12.2 的來源另有目錄，但仍是 1.8.9–1.12.2 合併 JAR 裡的一個版本。
+    const bundle = versioned?.[1] === "1.12" ? "1.8-1.12" : versioned?.[1];
+    if (versioned && map.has(bundle)) {
+      map.get(bundle).push(versioned[2]);
       continue;
     }
     const modern = path.match(/^platforms\/fabric\/26\.x\/(\d[^/]*)$/);

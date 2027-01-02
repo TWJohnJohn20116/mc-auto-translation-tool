@@ -1010,18 +1010,22 @@ tasks.register("validateSharedPlatformLayouts") {
         // trees generate the lowercase alias while they build; nothing else notices the rule being
         // dropped, because the JAR still builds and the newer half of the range silently shows raw
         // keys while the older half keeps working.
-        def lowerCaseLangAliasScripts = [
-                "platforms/fabric/1.8-1.12/shared.gradle",
-                "platforms/forge/legacy/1.12.2/build.gradle"
+        // 1.12.2 reads nothing but the lowercase name, and gets its files written from the JSON ones.
+        def lowerCaseLangScripts = [
+                "platforms/fabric/1.8-1.12/shared.gradle"   : "name.toLowerCase(Locale.ROOT)",
+                "platforms/fabric/shared/client/client.gradle": "lang/lang-files.gradle",
+                "platforms/forge/legacy/1.12.2/build.gradle": "lang/lang-files.gradle"
         ]
-        def aliasProblems = lowerCaseLangAliasScripts.findAll { script ->
-            !file(script).getText("UTF-8").contains("name.toLowerCase(Locale.ROOT)")
-        }
-        if (!aliasProblems.isEmpty()) {
+        def langProblems = lowerCaseLangScripts.findAll { script, step ->
+            !file(script).getText("UTF-8").contains(step)
+        }.keySet()
+        def upperCaseJson = fileTree("platforms/shared/lang/json") { include "**/lang/*.json" }.files.findAll {
+            it.name != it.name.toLowerCase(Locale.ROOT)
+        }*.name
+        if (!langProblems.isEmpty() || !upperCaseJson.isEmpty()) {
             throw new GradleException(
-                    "These scripts serve Minecraft 1.11+, which reads lang/en_us.lang, but no longer " +
-                            "generate the lowercase alias of the uppercase source files:\n" +
-                            aliasProblems.join("\n")
+                    "Minecraft 1.11+ reads lang/en_us.lang, and would show raw keys because of these files:\n" +
+                            (langProblems + upperCaseJson).join("\n")
             )
         }
 

@@ -18,6 +18,8 @@ c	bib	net/minecraft/client/Minecraft	net/minecraft/client/Minecraft
 	m	()Lcho;	U	func_147118_V	getSoundManager
 	m	()V	W	func_152348_aa	handleGlobalKeys
 	m	(Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;	a	func_152344_a	execute
+c	tr	net/minecraft/util/IThreadListener	net/minecraft/util/BlockableEventLoop
+	m	(Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;	a	func_152344_a	execute
 c	bid	net/minecraft/client/settings/GameSettings	net/minecraft/client/Options
 	f	Z	av	field_74319_N	hideGui
 	f	[Lbhy;	as	field_74324_K	keyMappings
@@ -128,6 +130,8 @@ c	blr	net/minecraft/client/gui/GuiMainMenu	net/minecraft/client/gui/screens/Titl
 	m	(IIF)V	a	func_73863_a	render
 c	bnb	net/minecraft/client/gui/inventory/GuiEditSign	net/minecraft/client/gui/screens/inventory/SignEditScreen
 	m	(IIF)V	a	func_73863_a	render
+c	biu	net/minecraft/client/gui/chat/IChatListener	net/minecraft/client/gui/chat/ChatListener
+	m	(Lhf;Lhh;)V	a	func_192576_a	handle
 c	biv	net/minecraft/client/gui/chat/NarratorChatListener	net/minecraft/client/gui/chat/NarratorChatListener
 	f	Lbiv;	a	field_193643_a	INSTANCE
 	m	()V	b	func_193642_b	clear

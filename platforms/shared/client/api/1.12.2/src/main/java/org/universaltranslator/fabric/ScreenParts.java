@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -91,7 +90,7 @@ abstract class ScreenParts extends Screen {
     // ------------------------------------------------------------------ mouse
 
     @Override
-    public final void handleMouse() throws IOException {
+    public final void handleMouse() {
         // Counted from the lower edge of the window, in its own pixels.
         double x = Mouse.getEventX() * (double) this.width / this.minecraft.displayWidth;
         double y = this.height - Mouse.getEventY() * (double) this.height / this.minecraft.displayHeight - 1.0D;
@@ -139,7 +138,7 @@ abstract class ScreenParts extends Screen {
     // ------------------------------------------------------------------ keyboard
 
     @Override
-    public final void handleKeyboard() throws IOException {
+    public final void handleKeyboard() {
         int key = Keyboard.getEventKey();
         char character = Keyboard.getEventCharacter();
         boolean down = Keyboard.getEventKeyState();

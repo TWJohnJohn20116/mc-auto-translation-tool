@@ -40,7 +40,7 @@ final class UniversalTranslatorDiagnosticsScreen extends SelfDrawnScreen {
     }
 
     @Override
-    protected void init() {
+    public void init() {
         FabricConfig config = FabricTranslationRuntime.diagnosticsConfig();
         if (config != null) {
             // Re-read here rather than in the constructor so a rebuild after a resize, or a change
