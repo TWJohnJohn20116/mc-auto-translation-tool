@@ -435,9 +435,11 @@ tasks.register("validateDualLayerApiParity") {
                         "1.14-1.19 -> 1.19.1-1.21.5": ["say"],
                         "1.19.1-1.21.5 -> 1.21.6-26.4": ["say"]
                 ],
-                // 1.16 draws with a pose. 1.17 gave the textures to shaders, 1.20 to its own drawing class.
+                // 1.14 reordered the arguments and 1.16 draws with a pose. 1.17 gave the textures to shaders, 1.20 to its own
+                // drawing class.
                 "Pictures.java": [
-                        "1.13-1.15.2 -> 1.16-1.16.5": ["draw"],
+                        "1.13-1.13.2 -> 1.14-1.15.2": ["draw"],
+                        "1.14-1.15.2 -> 1.16-1.16.5": ["draw"],
                         "1.16-1.16.5 -> 1.17-1.19.4": ["draw"],
                         "1.17-1.19.4 -> 1.20-1.20.1": ["draw"]
                 ],

@@ -26,8 +26,15 @@ public final class ColoredText implements FormattedCharSequence {
     static FormattedCharSequence of(Component component) {
         ColoredText result = new ColoredText();
         // Visits the component and everything in it, each with the style of those around it.
-        component.stream().forEach(part -> result.append(part.getContents(), part.getStyle().flatCopy()));
+        for (Component part : component) {
+            result.append(part.getContents(), part.getStyle().flatCopy());
+        }
         return result;
+    }
+
+    /** The string with formatting codes that draws {@code component}. */
+    static String codes(Component component) {
+        return formatted(of(component));
     }
 
     private static ColoredText of(String formatted) {

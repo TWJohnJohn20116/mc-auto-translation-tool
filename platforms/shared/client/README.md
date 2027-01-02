@@ -29,7 +29,7 @@ reads the names against its list of versions, and an unreadable name fails the b
 
 | Where the game changed | Classes with a copy on each side |
 | --- | --- |
-| 1.14 | `Narration`, `ScreenParts`, `SettingsEntryMixin`, `SpokenBox`; `AbstractWidget` and `AbstractButton` stand in for the game's own in 1.13.x |
+| 1.14 | `Narration`, `Pictures`, `ScreenParts`, `SettingsEntryMixin`, `SpokenBox`; `AbstractWidget` and `AbstractButton` stand in for the game's own in 1.13.x |
 | 1.15 | `BoxTextMixin`, `CommandSuggestionsMixin`, `GameWindow`, `TextRendererMixin` |
 | 1.16 | everything that draws or styles a text (`GamePainter`, `GameScreen`, `Styles`, `Texts`, `TextBox`, the text mixins …); `ColoredText` and `ChatRow` write styles as formatting codes up to 1.15.2 |
 | 1.16.2 | `ChatLinesMixin`, `TextRendererMixin`, `TextWidthMixin`, `Texts`; `FormattedCharSequence` and `WrappedText` stand in for the game's own up to 1.16.1 |

@@ -151,6 +151,7 @@ c	net/minecraft/class_371	net/minecraft/client/gui/Gui
 	m	(Lnet/minecraft/class_1467;)V	method_18361	displayScoreboardSidebar
 	m	(Lnet/minecraft/class_1982;Z)V	method_9427	setOverlayMessage
 c	net/minecraft/class_372	net/minecraft/client/gui/GuiComponent
+	m	(IIFFIIIIFF)V	method_6675	blit
 	m	(IIIII)V	method_988	fill
 	m	(IIIIII)V	method_992	blit
 c	net/minecraft/class_3252	net/minecraft/client/gui/chat/ChatListener
@@ -318,7 +319,6 @@ c	net/minecraft/class_3324	net/minecraft/network/chat/ChatType
 c	net/minecraft/class_1980	net/minecraft/network/chat/ClickEvent
 	m	()Ljava/lang/String;	method_7462	getValue
 c	net/minecraft/class_1982	net/minecraft/network/chat/Component
-	m	()Ljava/lang/String;	method_7472	getColoredString
 	m	()Ljava/lang/String;	method_7473	getContents
 	m	()Ljava/util/List;	method_7466	getSiblings
 	m	()Ljava/util/stream/Stream;	method_20175	stream

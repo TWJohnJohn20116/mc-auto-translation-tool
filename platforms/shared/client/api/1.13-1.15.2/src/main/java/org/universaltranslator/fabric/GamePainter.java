@@ -88,7 +88,7 @@ public final class GamePainter {
     }
 
     void centeredText(Font font, Component value, int center, int top, int argb) {
-        String line = value.getColoredString();
+        String line = ColoredText.codes(value);
         game(() -> font.drawShadow(line, center - font.width(line) / 2, top, argb));
     }
 

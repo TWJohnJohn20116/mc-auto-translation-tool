@@ -151,6 +151,7 @@ c	net/minecraft/unmapped/C_8651652	net/minecraft/client/gui/Gui
 	m	(Lnet/minecraft/unmapped/C_3945557;)V	m_5107938	displayScoreboardSidebar
 	m	(Lnet/minecraft/unmapped/C_9550253;Z)V	m_1603411	setOverlayMessage
 c	net/minecraft/unmapped/C_2691939	net/minecraft/client/gui/GuiComponent
+	m	(IIFFIIIIFF)V	m_4673442	blit
 	m	(IIIII)V	m_7865719	fill
 	m	(IIIIII)V	m_4354119	blit
 c	net/minecraft/unmapped/C_0284819	net/minecraft/client/gui/chat/ChatListener
