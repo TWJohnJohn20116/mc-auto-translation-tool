@@ -148,7 +148,7 @@ Fabric Loader 会选择匹配实现，构建会验证全部六个选择。
 ./gradlew :platform-fabric-1.20.1:build
 ```
 
-输出位于 `platforms/fabric/1.20/versions/1.20.1/build/libs/`。`platforms/fabric/legacy/` 只放 1.14–1.15 的建置脚本；1.16.5／1.19.2／1.20.1 的专案分别在 `platforms/fabric/1.16/versions/1.16.5`、`platforms/fabric/1.19/versions/1.19.2`、`platforms/fabric/1.20/versions/1.20.1`（见 `settings.gradle` 的 `projectDir`）。
+输出位于 `platforms/fabric/1.20/versions/1.20.1/build/libs/`。1.16.5／1.19.2／1.20.1 的专案分别在 `platforms/fabric/1.16/versions/1.16.5`、`platforms/fabric/1.19/versions/1.19.2`、`platforms/fabric/1.20/versions/1.20.1`（见 `settings.gradle` 的 `projectDir`）。
 
 ## 1.20.1 Forge
 
@@ -171,7 +171,7 @@ Forge 47.4.10 从官方 Maven 解析。1.20.1 仍需将 Mojmap 开发产物转�
 
 Forge 40.2.21 从 Forge 官方 Maven 解析。发布时应使用
 `platforms/forge/modern/1.18.2/build/release/` 中包含运行时映射与 Mixin refmap 的标准命名 JAR。
-画面与翻译来自 `platforms/shared/client`，与 1.16 以上的其他版本相同。
+画面与翻译来自 `platforms/shared/client`，与 1.13 以上的其他版本相同。
 
 ## 1.19.2 Forge
 

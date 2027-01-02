@@ -186,7 +186,7 @@ export function startSite() {
     $("#file").textContent = file ? file.name : t.none(loader, version);
     $("#need").replaceChildren(
       ...(file ? requirements(t, loader, version) : []).map((need) =>
-        element("li", need.warn ? "w" : "", need.text),
+        element("li", "", need.text),
       ),
     );
     $("#get").hidden = !file;

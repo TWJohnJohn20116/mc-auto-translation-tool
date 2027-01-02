@@ -39,7 +39,8 @@ loader module is responsible only for:
 This lets legacy Forge and modern Fabric versions share the same algorithms while producing
 separate compatible JARs.
 
-From Minecraft 1.16 on, all three loaders compile against Mojang's names, so the settings screens, the runtime,
+From Minecraft 1.13 on, all three loaders compile against Mojang's names (Mojang published none before 1.14.4;
+`platforms/fabric/shared/client-1.13-26.x/mappings/` lists the ones the shared sources use), so the settings screens, the runtime,
 the HUD and the mixins exist once, in `platforms/shared/client/`; Fabric, Forge and NeoForge keep only their entry point and
 metadata. `common/` is the same for every version, and `api/<version-range>/` holds the few thin classes that
 touch the game's API. The directory name is the rule for which versions mount it, read by `layers.gradle`. Classes and
@@ -50,7 +51,7 @@ missing and out-of-step files.
 
 ## Capture strategy
 
-- Fabric 1.16 through 26.4 replace display
+- Fabric 1.13 through 26.4 replace display
   copies at the corresponding final `MatrixStack`/`DrawContext`/`GuiGraphicsExtractor` and
   `TextRenderer`/`Font` render entry points, while recording
   the content type during chat, scoreboard, Tab list, title, Action Bar, and Boss Bar rendering.

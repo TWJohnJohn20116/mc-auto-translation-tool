@@ -20,14 +20,14 @@ flowchart TD
     end
 
     subgraph Layer2 [第 2 層：跨版本共用層 Shared Layers]
-        SharedFabLegacy["platforms/fabric/legacy/shared<br/>(1.14 ~ 1.15.2 的建置腳本與 metadata)"]
-        SharedClient["platforms/shared/client<br/>(Fabric / Forge / NeoForge 1.16 以上共用畫面、HUD 與 mixin)"]
+        SharedFab["platforms/fabric/shared/client-1.13-26.x<br/>(Fabric 1.13 以上的入口類別、事件與建置腳本)"]
+        SharedClient["platforms/shared/client<br/>(Fabric / Forge / NeoForge 1.13 以上共用畫面、HUD 與 mixin)"]
         SharedForge["platforms/forge/shared<br/>(Forge 入口類別、事件與 mixin 設定)"]
     end
 
     subgraph Layer3 [第 3 層：版本轉接層 Version Adapters]
-        V_FabOrnithe["Fabric 1.3.1 ~ 1.13.2<br/>(Ornithe Calamus / Feather / LegacyFabric)"]
-        V_FabModern["Fabric 1.14 ~ 26.4.1<br/>(官方 Loom；1.16 起用 Mojang 名稱)"]
+        V_FabOrnithe["Fabric 1.3.1 ~ 1.12.2<br/>(Ornithe Calamus / Feather)"]
+        V_FabModern["Fabric 1.13 ~ 26.4.1<br/>(官方 Loom；以 Mojang 名稱編譯)"]
         V_ForgeLegacy["Legacy Forge 1.8.9 / 1.12.2<br/>(ForgeGradle 2, 專屬專案)"]
         V_ForgeModern["Modern Forge 1.16.5 ~ 26.4.1<br/>(ForgeGradle 5 / NeoDev)"]
         V_NeoForge["NeoForge 1.20.1 ~ 26.4.1<br/>(ModDev Gradle)"]
@@ -62,7 +62,7 @@ flowchart TD
 | `platforms/forge/legacy/1.12.2/` | 舊版 Forge | 1.12.2 | Forge | **Java 8** | Gradle 4.9 (FG 2.3) |
 | `platforms/fabric/1.0-1.8/` | 古早 Fabric | 1.3.1 ~ 1.8.8 (26 個版本) | Ornithe Fabric | **Java 8** | Loom Ornithe |
 | `platforms/fabric/1.8-1.12/` | 中期 Fabric | 1.8.9 ~ 1.12.2 (15 個版本) | Ornithe Fabric | **Java 8** | Loom Ornithe |
-| `platforms/fabric/1.13/` | 扁平化轉折 | 1.13, 1.13.1, 1.13.2 | Ornithe / LegacyFabric | **Java 8** | Loom Ornithe |
+| `platforms/fabric/1.13/` | 扁平化轉折 | 1.13, 1.13.1, 1.13.2 | Ornithe / LegacyFabric | **Java 8** | Fabric Loom 1.17 |
 | `platforms/fabric/1.14-1.15/` | 官方早期 Loom | 1.14.0 ~ 1.15.2 (8 個版本) | Fabric Loom | **Java 8** | Fabric Loom 1.17 |
 | `platforms/fabric/1.16/versions/`（1.16–1.16.5 共 6 個）| 1.16 家族 | 1.16 ~ 1.16.5 (6 個版本) | Fabric Loom | **Java 8** | Fabric Loom 1.17 |
 | `platforms/fabric/1.17-1.18/`| 現代轉折版 | 1.17.0 ~ 1.18.2 (5 個版本) | Fabric Loom | **Java 17**| Fabric Loom 1.17 |
@@ -77,18 +77,16 @@ flowchart TD
 
 > 本文件只做速查：每個 bundle 的版本數以 `docs/Zh-cn/BUILDING.md` 對應章節為權威（該檔逐 bundle 說明，
 > 新增版本時只改那裡），目錄路徑與目錄內容以 `settings.gradle` 的 `projectDir` 及實際目錄為權威；
-> 共用層的掛載關係以各層的 `*.gradle`（例如 `platforms/fabric/legacy/shared.gradle`）為權威。
+> 共用層的掛載關係以各層的 `*.gradle`（例如 `platforms/fabric/shared/client-1.13-26.x/client.gradle`）為權威。
 > 本文件只在整批增減時跟著動。
 
 ---
 
 ## 3. 常見架構疑問解答 (FAQ)
 
-### Q1: 為什麼 `platforms/forge/legacy/` 與 `platforms/fabric/legacy/` 都要各自獨立成層？
+### Q1: 為什麼 `platforms/forge/legacy/` 要獨立成層？
 * **`platforms/forge/legacy/`（Forge 1.8.9 與 1.12.2）**：
   Minecraft 1.8.9 與 1.12.2 的 Forge 官方外掛（ForgeGradle 2.x）是 2016 年前後的古老產物，**強制依賴 Gradle 4.x 且與 Gradle 8.x 完全不相容**。因此它們不能作為根專案的 subproject，而是分別放在 `platforms/forge/legacy/1.8.9/` 與 `platforms/forge/legacy/1.12.2/`，各自自立一個 Gradle 專案（擁有自己的 `gradlew` 與 `build.gradle`，不在根專案的 `settings.gradle` 裡）。根目錄本身**沒有** `legacy/` 這個目錄。
-* **`platforms/fabric/legacy/`**：
-  這裡只放 1.14–1.15 的建置腳本與 metadata，本身沒有任何版本專案。1.16.5、1.19.2、1.20.1 的專案目錄分別在 `platforms/fabric/1.16/versions/1.16.5`、`platforms/fabric/1.19/versions/1.19.2`、`platforms/fabric/1.20/versions/1.20.1`（見 `settings.gradle` 的 `projectDir`），它們依然受根專案的 Gradle 8.14 統一管理。
 
 ---
 
@@ -96,12 +94,12 @@ flowchart TD
 **完全不需要！** 專案採用了 **Gradle sourceSets 階層疊加** 機制：
 1. **純邏輯層**：全部寫在 `translator-core/`。翻譯演算法、字串過濾、正則匹配改動時，**全平台 60+ 版本自動同步生效**。
 2. **UI 與渲染層**：
-   - 1.14–1.15 的來源在 `platforms/fabric/1.14-1.15/shared/` 與 `platforms/fabric/shared/`，掛載關係以 `platforms/fabric/legacy/shared.gradle` 為權威；1.16 以上使用下面第 4 項的共用層。
+   - 1.13 以上使用下面第 4 項的共用層；1.12.2 以前的來源在各自版本樹的 `shared/`。
    - 子專案（例如 `platforms/fabric/1.19/versions/1.19.4`）內部只有 `fabric.mod.json` 與版本相依性宣告，其 Java 代碼是在編譯時直接掛載共用目錄的 sourceSet。
 3. **Forge 共用層**：
    - `platforms/forge/shared/` 只放 Forge 的入口類別、載入器事件與 mixin 設定；1.16.5 以上的畫面與翻譯都在下一項的共用層。
-4. **1.16 以上三載入器共用層**：
-   - 從 Minecraft 1.16 起，三個載入器都以 Mojang 名稱編譯，所以畫面、執行環境、HUD 與 mixin 只有 `platforms/shared/client/` 一份；Fabric、Forge、NeoForge 各自只留入口類別與 metadata。
+4. **1.13 以上三載入器共用層**：
+   - 從 Minecraft 1.13 起，三個載入器都以 Mojang 名稱編譯（1.14.4 之前官方沒有公布名稱，共用程式用到的名稱列在 `platforms/fabric/shared/client-1.13-26.x/mappings/`），所以畫面、執行環境、HUD 與 mixin 只有 `platforms/shared/client/` 一份；Fabric、Forge、NeoForge 各自只留入口類別與 metadata。
    - `common/` 是所有版本相同的部分；`api/<版本範圍>/` 只放少數直接接觸遊戲 API 的薄類別，目錄名稱就是掛載規則，由 `platforms/shared/client/layers.gradle` 解讀。舊版只是名稱不同的類別與方法記在 `names/<版本範圍>/`，編譯前由 `names.gradle` 換名。`validateDualLayerApiParity` 會擋下重複、缺少與內容不同步的檔案。
 5. **NeoForge 座標層**：
    - `platforms/neoforge/<版本>/build.gradle` 只有座標（Minecraft 版本、NeoForge 版本、Java release 與載入器相依範圍）；

@@ -37,7 +37,7 @@ platforms/
 │  ├─ 26.x/               # Fabric 26.1 through 26.4.1
 │  │  ├─ versions/
 │  │  └─ bundle/          # Aggregates 26.x
-│  ├─ legacy/shared/      # Shared rendering, HUD, and network layers for 1.14~1.19.4
+│  ├─ shared/client-1.13-26.x/  # Entry point, loader glue and build scripts of Fabric 1.13 and later
 │  └─ modmenu/            # Shared ModMenu API compatibility layer
 ├─ forge/
 │  ├─ legacy/             # Forge 1.8.9 & 1.12.2 (ForgeGradle 2.x, Gradle 4.9 wrapper)
@@ -57,7 +57,7 @@ platforms/
 │  ├─ 1.21/versions/      # NeoForge 1.21 through 1.21.11
 │  └─ 26.x/versions/      # NeoForge 26.1 through 26.4.1
 └─ shared/
-   ├─ client/             # Screens, runtime and mixins of Fabric, Forge and NeoForge from 1.16 on
+   ├─ client/             # Screens, runtime and mixins of Fabric, Forge and NeoForge from 1.13 on
    └─ lang/               # Language files of every loader
 ```
 
