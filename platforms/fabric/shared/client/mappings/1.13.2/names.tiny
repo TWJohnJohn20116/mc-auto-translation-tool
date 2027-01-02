@@ -269,6 +269,11 @@ c	net/minecraft/class_624	net/minecraft/client/gui/screens/TitleScreen
 c	net/minecraft/class_4162	net/minecraft/client/gui/screens/inventory/AbstractCommandBlockEditScreen
 	m	()V	method_18669	showSuggestions
 	m	()V	method_18670	updateUsageInfo
+c	net/minecraft/class_410	net/minecraft/client/gui/screens/inventory/BookEditScreen
+	f	I	field_10475	cachedPage
+	f	Ljava/util/List;	field_10474	cachedPageComponents
+	f	Z	field_1354	unsigned
+	m	(DD)Lnet/minecraft/class_1982;	method_18705	getClickedComponentAt
 c	net/minecraft/class_425	net/minecraft/client/gui/screens/inventory/SignEditScreen
 	f	I	field_1414	line
 c	net/minecraft/class_1845	net/minecraft/client/multiplayer/ClientPacketListener
@@ -319,6 +324,7 @@ c	net/minecraft/class_3324	net/minecraft/network/chat/ChatType
 c	net/minecraft/class_1980	net/minecraft/network/chat/ClickEvent
 	m	()Ljava/lang/String;	method_7462	getValue
 c	net/minecraft/class_1982	net/minecraft/network/chat/Component
+	m	()Ljava/lang/String;	method_7472	getColoredString
 	m	()Ljava/lang/String;	method_7473	getContents
 	m	()Ljava/util/List;	method_7466	getSiblings
 	m	()Ljava/util/stream/Stream;	method_20175	stream

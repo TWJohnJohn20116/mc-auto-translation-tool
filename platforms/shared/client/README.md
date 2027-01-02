@@ -34,15 +34,15 @@ reads the names against its list of versions, and an unreadable name fails the b
 | 1.6.1 | `ResourceLocation` and `OverlayLine` stand in for the game's own up to 1.5.2; `GameTextsReader`, `PlayerName`, `GameGui` |
 | 1.7.2 | `Component`, `Style` and `ChatFormatting` stand in for the texts of the game up to 1.6.4; `Styles`, `Texts`, `ServerAddress`, `NewKey`, `GameLog` |
 | 1.7.4 | `GlobalKeys`, `WindowScale` |
-| 1.8 | `GameThread`, `BufferBuilder`, `ChatRows` and `KeyCombos` do what the game does not up to 1.7.10; `GameBox`, `Pictures`, `Corner`, `Quads`, `PlayerNames` |
+| 1.8 | `GameThread`, `BufferBuilder`, `ChatRows` and `KeyCombos` do what the game does not up to 1.7.10; `GameBox`, `Pictures`, `Corner`, `Quads`, `PlayerNames`, `BookViewScreenMixin` |
 | 1.8.2 | `Corner`, `Quads`, `HoverText`, `WindowScale` |
 | 1.9 | `ButtonSound`, `FolderOpener`, `BossBarHudContextMixin` |
 | 1.11, 1.12 | `LanguageCode`; `GameTooltip`, `Narration`, `ScreenMixin` |
 | 1.13 | `InputConstants`, `KeyCodes`, `Window`, `GuiEventListener` and `ScreenParts` stand in for what LWJGL 3 and the widgets brought; `GameBox`, `Clipboard`, `ChosenKey`, `LanguageFormat`, `FolderOpener`, `SettingsEntryButton` |
-| 1.14 | `Narration`, `Pictures`, `ScreenParts`, `SettingsEntryMixin`, `SpokenBox`; `AbstractWidget` and `AbstractButton` stand in for the game's own in 1.13.x |
+| 1.14 | `BookEditScreenMixin`, `Narration`, `Pictures`, `ScreenParts`, `SettingsEntryMixin`, `SpokenBox`; `AbstractWidget` and `AbstractButton` stand in for the game's own in 1.13.x |
 | 1.15 | `BoxTextMixin`, `CommandSuggestionsMixin`, `GameWindow`, `TextRendererMixin` |
-| 1.16 | everything that draws or styles a text (`GamePainter`, `GameScreen`, `Styles`, `Texts`, `TextBox`, the text mixins …); `ColoredText` and `ChatRow` write styles as formatting codes up to 1.15.2 |
-| 1.16.2 | `ChatLinesMixin`, `TextRendererMixin`, `TextWidthMixin`, `Texts`; `FormattedCharSequence` and `WrappedText` stand in for the game's own up to 1.16.1 |
+| 1.16 | everything that draws or styles a text (`GamePainter`, `GameScreen`, `Styles`, `Texts`, `TextBox`, `BookViewScreenMixin`, the text mixins …); `ColoredText` and `ChatRow` write styles as formatting codes up to 1.15.2 |
+| 1.16.2 | `BookViewScreenMixin`, `ChatLinesMixin`, `TextRendererMixin`, `TextWidthMixin`, `Texts`; `FormattedCharSequence` and `WrappedText` stand in for the game's own up to 1.16.1 |
 | 1.17 | `Pictures`, `Quads`, `ScreenParts`, `SettingsEntryMixin`, `SpokenBox`, `SpokenButton` |
 | 1.18.2 | `GameLog` |
 | 1.19 | `GameResources`, `LanguageFiles`, `LiteralText`, `Texts` |

@@ -173,6 +173,11 @@ c	net/minecraft/unmapped/C_85740840	net/minecraft/client/gui/screens/Screen
 	m	()V	m_53520780	tick
 c	net/minecraft/unmapped/C_95462098	net/minecraft/client/gui/screens/TitleScreen
 	f	Ljava/lang/String;	f_14051426	splash
+c	net/minecraft/unmapped/C_88380901	net/minecraft/client/gui/screens/inventory/BookEditScreen
+	f	I	f_03976790	cachedPage
+	f	Ljava/util/List;	f_41023038	cachedPageComponents
+	f	Z	f_72969639	unsigned
+	m	(II)Lnet/minecraft/unmapped/C_95231345;	m_86712637	getClickedComponentAt
 c	net/minecraft/unmapped/C_72410450	net/minecraft/client/gui/screens/inventory/SignEditScreen
 c	net/minecraft/unmapped/C_88014908	net/minecraft/client/multiplayer/ClientPacketListener
 	m	()Ljava/util/Collection;	m_14477822	getOnlinePlayers
@@ -199,6 +204,7 @@ c	net/minecraft/unmapped/C_16188028	net/minecraft/network/chat/ChatType
 c	net/minecraft/unmapped/C_63482794	net/minecraft/network/chat/ClickEvent
 	m	()Ljava/lang/String;	m_59751245	getValue
 c	net/minecraft/unmapped/C_95231345	net/minecraft/network/chat/Component
+	m	()Ljava/lang/String;	m_42269114	getColoredString
 	m	(Lnet/minecraft/unmapped/C_95231345;)Lnet/minecraft/unmapped/C_95231345;	m_17670681	append
 	m	()Ljava/lang/String;	m_88189027	getContents
 	m	()Ljava/util/List;	m_45452323	getSiblings

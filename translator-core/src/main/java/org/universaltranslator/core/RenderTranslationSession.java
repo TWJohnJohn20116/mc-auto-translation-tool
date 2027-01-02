@@ -1253,7 +1253,7 @@ public final class RenderTranslationSession implements AutoCloseable {
                 || original.equals(translatedText)) {
             return translatedText;
         }
-        return original + " \u00a78| \u00a7f" + translatedText;
+        return TranslationDisplayMode.bilingual(original, translatedText);
     }
 
     public void setProtectedLiteralsSupplier(Supplier<? extends Iterable<String>> supplier) {

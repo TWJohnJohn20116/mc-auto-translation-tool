@@ -8,6 +8,8 @@
     "DrawContextMixin",
     "ScreenMixin",
     "SignEditScreenMixin",
+    "BookEditScreenMixin",
+    "BookViewScreenMixin",
     "TextFieldWidgetMixin",
     "CommandSuggestionsMixin",
     "SplashRendererMixin",

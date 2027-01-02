@@ -128,6 +128,7 @@ c	blc	net/minecraft/client/gui/GuiLanguage	net/minecraft/client/gui/screens/Lang
 c	blr	net/minecraft/client/gui/GuiMainMenu	net/minecraft/client/gui/screens/TitleScreen
 	f	Ljava/lang/String;	i	field_73975_c	splash
 	m	(IIF)V	a	func_73863_a	render
+c	bmj	net/minecraft/client/gui/GuiScreenBook	net/minecraft/client/gui/screens/inventory/BookEditScreen
 c	bnb	net/minecraft/client/gui/inventory/GuiEditSign	net/minecraft/client/gui/screens/inventory/SignEditScreen
 	m	(IIF)V	a	func_73863_a	render
 c	biu	net/minecraft/client/gui/chat/IChatListener	net/minecraft/client/gui/chat/ChatListener
@@ -213,12 +214,14 @@ c	a	net/minecraft/util/text/TextFormatting	net/minecraft/ChatFormatting
 c	hh	net/minecraft/util/text/ITextComponent	net/minecraft/network/chat/Component
 	m	()Ljava/lang/String;	e	func_150261_e	getContents
 	m	()Ljava/lang/String;	c	func_150260_c	getString
+	m	()Ljava/lang/String;	d	func_150254_d	getColoredString
 	m	()Ljava/util/List;	a	func_150253_a	getSiblings
 	m	()Lhn;	b	func_150256_b	getStyle
 	m	(Lhn;)Lhh;	a	func_150255_a	setStyle
 	m	(Lhh;)Lhh;	a	func_150257_a	append
 c	he	net/minecraft/util/text/TextComponentBase	net/minecraft/network/chat/BaseComponent
 	m	()Ljava/lang/String;	c	func_150260_c	getString
+	m	()Ljava/lang/String;	d	func_150254_d	getColoredString
 	m	()Ljava/util/List;	a	func_150253_a	getSiblings
 	m	()Lhn;	b	func_150256_b	getStyle
 	m	(Lhn;)Lhh;	a	func_150255_a	setStyle

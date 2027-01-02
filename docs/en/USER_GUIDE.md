@@ -406,6 +406,10 @@ URLs, numbers, percentages, time values, and Minecraft `§` formatting codes are
 Player names are protected by default; enabling “Player names” allows them to be translated, while
 addresses, numbers, and formatting values remain protected from the translation model or API.
 
+A book is translated page by page and then wrapped to the width of the page. There is no room on it for
+both languages, so only the translation is shown even where the original is displayed as well. A Book
+and Quill that has not been signed is not translated, and what you write into it is never sent.
+
 “Blocked keywords” accepts comma-, semicolon-, or line-separated entries and matches without regard
 to case. If the source contains any entry, the entire text stays unchanged and is never sent to the
 translation service. For example, `hello,advertisement` skips chat, UI text, and outgoing translation

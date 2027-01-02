@@ -5,13 +5,10 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.FormattedCharSink;
 import org.universaltranslator.core.HudStatus;
-import org.universaltranslator.core.StyledTranslation;
 import org.universaltranslator.core.TextKind;
 import org.universaltranslator.core.TextProgress;
-import org.universaltranslator.core.TranslationTextColor;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,8 +28,6 @@ import java.util.function.BooleanSupplier;
 public final class ChatMessages {
     /** The chat keeps 100 messages; the rest is for the ones a filter hides. */
     private static final int REMEMBERED_MESSAGES = 256;
-    /** A line is drawn and measured several times per frame, and one look per frame is enough. */
-    private static final long LOOK_INTERVAL_NANOS = 15_000_000L;
     /** Translations arrive in bursts, and laying out wraps every message of the chat. */
     private static final long LAYOUT_INTERVAL_NANOS = 50_000_000L;
     /** Most translations arrive sooner than this, and a mark for those would only flicker. */
@@ -65,7 +60,7 @@ public final class ChatMessages {
 
     /** What the chat has to wrap for {@code content}: its translation once there is one. */
     public static FormattedText shown(Component content) {
-        return message(content).shown;
+        return message(content).shown();
     }
 
     /** Marks the wrapped lines of {@code content}, so that they are not translated again. */
@@ -142,9 +137,7 @@ public final class ChatMessages {
             MESSAGES.put(key, message);
             // A new message is on screen right away, and an answer that is known already saves it
             // from showing the original first. The others are looked up when they are drawn.
-            boolean waiting = layoutNeeded;
             message.look();
-            layoutNeeded = waiting;
         }
         return message;
     }
@@ -175,47 +168,23 @@ public final class ChatMessages {
         }
     }
 
-    private static final class Message {
-        private final Component original;
-        private final String text;
-        private Component shown;
-        private String shownText;
-        private TranslationTextColor shownColor;
-        /** Highlighted phrases of the original that have no translation yet. */
-        private List<String> missing = Collections.emptyList();
-        private long lookedAt;
-        private boolean looked;
+    private static final class Message extends WholeText {
         private TextProgress mark = TextProgress.NONE;
         private boolean waiting;
         private long waitingSince;
 
         private Message(Component original) {
-            this.original = original;
-            this.text = original.getString();
-            this.shown = original;
-            this.shownText = text;
+            super(original, TextKind.CHAT);
         }
 
-        private void look() {
-            long now = System.nanoTime();
-            if (looked && now - lookedAt < LOOK_INTERVAL_NANOS) {
-                return;
+        @Override
+        boolean markChanges(boolean missing, long now) {
+            TextProgress progress = missing ? progress(now) : TextProgress.NONE;
+            if (progress == mark) {
+                return false;
             }
-            looked = true;
-            lookedAt = now;
-            String translated = FabricTranslationRuntime.translateForRender(text, TextKind.CHAT);
-            boolean unchanged = translated.equals(text);
-            TranslationTextColor color = unchanged ? null : FabricTranslationRuntime.translatedTextColor();
-            TextProgress progress = unchanged ? progress(now) : TextProgress.NONE;
-            if (translated.equals(shownText) && color == shownColor && progress == mark && !phraseArrived()) {
-                return;
-            }
-            shownText = translated;
-            shownColor = color;
             mark = progress;
-            missing = Collections.emptyList();
-            shown = unchanged ? withMark() : style(translated);
-            layoutNeeded = true;
+            return true;
         }
 
         /** What to mark; a wait counts only once it is long enough to be noticed. */
@@ -236,7 +205,8 @@ public final class ChatMessages {
         }
 
         /** Part of what the chat wraps, so a mark never sticks out of a full line. */
-        private Component withMark() {
+        @Override
+        Component untranslated(Component original) {
             if (mark == TextProgress.NONE) {
                 return original;
             }
@@ -244,33 +214,6 @@ public final class ChatMessages {
             return Texts.empty().append(original)
                     .append(Texts.styled(failed ? " !" : " \u2026", Styles.mark(failed, Texts.translatable(
                             HudStatus.PREFIX + (failed ? "mark_failed" : "mark_working")))));
-        }
-
-        private boolean phraseArrived() {
-            for (String phrase : missing) {
-                if (!phrase.equals(FabricTranslationRuntime.translateForRender(phrase, TextKind.CHAT))) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private Component style(String translated) {
-            final List<String> unknown = new ArrayList<String>();
-            // With both languages in one line the highlighted words are there in the original.
-            StyledTranslation.Phrases phrases = translated.startsWith(text) ? null : phrase -> {
-                String known = FabricTranslationRuntime.translateForRender(phrase, TextKind.CHAT);
-                if (known.equals(phrase)) {
-                    unknown.add(phrase);
-                } else if (known.startsWith(phrase)) {
-                    return phrase;
-                }
-                return known;
-            };
-            FormattedCharSequence characters = Texts.ordered(original);
-            Component styled = StyledLines.restyle(characters, text, translated, phrases);
-            missing = unknown;
-            return styled != null ? styled : RenderedTextBridge.singleStyle(characters, translated);
         }
     }
 
@@ -292,7 +235,9 @@ public final class ChatMessages {
 
         @Override
         public void look() {
-            message.look();
+            if (message.look()) {
+                layoutNeeded = true;
+            }
         }
 
         @Override

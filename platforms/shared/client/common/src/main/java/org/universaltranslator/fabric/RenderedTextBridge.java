@@ -174,9 +174,9 @@ public final class RenderedTextBridge {
         if (text == null) {
             return null;
         }
-        // Lines of the chat belong to a message that is translated as a whole. Ahead of the switch
-        // below, because they also have to notice that translation was turned off.
-        if (ChatMessages.isLine(text)) {
+        // Lines of the chat or a book belong to a text that is translated as a whole. Ahead of the
+        // switch below, because those of the chat also have to notice that translation was turned off.
+        if (ChatMessages.isLine(text) || text instanceof WrappedLine) {
             return text;
         }
         // This is the measurement path: Font.width(...) reaches it hundreds to thousands of times

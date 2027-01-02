@@ -37,11 +37,20 @@ public final class WrappedText implements FormattedCharSequence {
 
     /** Marks the wrapped lines of a chat message; see {@link ChatMessages#lines}. */
     public static List<FormattedText> chatLines(Component message, List<FormattedText> wrapped) {
+        return new ArrayList<FormattedText>(ChatMessages.lines(message, characters(wrapped)));
+    }
+
+    /** Marks the wrapped lines of a page; see {@link BookPages#lines}. */
+    public static List<FormattedText> bookLines(List<FormattedText> wrapped) {
+        return new ArrayList<FormattedText>(BookPages.lines(characters(wrapped)));
+    }
+
+    private static List<FormattedCharSequence> characters(List<FormattedText> wrapped) {
         List<FormattedCharSequence> lines = new ArrayList<FormattedCharSequence>(wrapped.size());
         for (FormattedText line : wrapped) {
             lines.add(of(line));
         }
-        return new ArrayList<FormattedText>(ChatMessages.lines(message, lines));
+        return lines;
     }
 
     @Override

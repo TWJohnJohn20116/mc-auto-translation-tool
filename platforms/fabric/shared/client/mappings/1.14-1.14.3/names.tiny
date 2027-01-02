@@ -215,6 +215,11 @@ c	net/minecraft/class_442	net/minecraft/client/gui/screens/TitleScreen
 c	net/minecraft/class_463	net/minecraft/client/gui/screens/inventory/AbstractCommandBlockEditScreen
 	m	()V	method_2354	updateUsageInfo
 	m	()V	method_2357	showSuggestions
+c	net/minecraft/class_473	net/minecraft/client/gui/screens/inventory/BookEditScreen
+c	net/minecraft/class_3872	net/minecraft/client/gui/screens/inventory/BookViewScreen
+	f	I	field_17121	cachedPage
+	f	Ljava/util/List;	field_17120	cachedPageComponents
+	m	(DD)Lnet/minecraft/class_2561;	method_17048	getClickedComponentAt
 c	net/minecraft/class_498	net/minecraft/client/gui/screens/inventory/SignEditScreen
 	f	I	field_3029	line
 c	net/minecraft/class_634	net/minecraft/client/multiplayer/ClientPacketListener

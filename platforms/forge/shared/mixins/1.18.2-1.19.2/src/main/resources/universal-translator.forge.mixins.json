@@ -8,6 +8,8 @@
     "SettingsEntryMixin",
     "ScreenMixin",
     "SignEditScreenMixin",
+    "BookEditScreenMixin",
+    "BookViewScreenMixin",
     "TextFieldWidgetMixin",
     "CommandSuggestionsMixin",
     "SplashRendererMixin",

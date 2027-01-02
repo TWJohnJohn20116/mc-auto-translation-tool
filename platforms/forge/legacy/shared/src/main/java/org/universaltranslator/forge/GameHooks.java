@@ -4,16 +4,19 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.components.ComponentRenderUtils;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.BookEditScreen;
 import net.minecraft.client.GuiMessage;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.universaltranslator.core.TextKind;
+import org.universaltranslator.fabric.BookPages;
 import org.universaltranslator.fabric.BoxInk;
 import org.universaltranslator.fabric.ChatMessages;
 import org.universaltranslator.fabric.ChatRow;
 import org.universaltranslator.fabric.ColoredText;
 import org.universaltranslator.fabric.GameClient;
 import org.universaltranslator.fabric.GameTextsReader;
+import org.universaltranslator.fabric.PageLines;
 import org.universaltranslator.fabric.RenderedTextBridge;
 import org.universaltranslator.fabric.TranslationRenderContext;
 
@@ -165,6 +168,49 @@ public final class GameHooks {
                 set(SCROLLED, chat, ChatMessages.rowAt(rows, anchor, chat.getLinesPerPage()));
             }
             set(NEWS, chat, news && (Integer) get(SCROLLED, chat) > 0);
+        }
+    }
+
+    // ------------------------------------------------------------------ books
+
+    /** {@code BookEditScreenMixin} and {@code BookViewScreenMixin}: one screen is for writing a book and for reading it. */
+    public static void enterBook(BookEditScreen screen) {
+        if (Book.isWritten(screen)) {
+            TranslationRenderContext.pushTextInput();
+            return;
+        }
+        if (BookPages.changed()) {
+            set(Book.CACHED_PAGE, screen, -1);
+        }
+        List<?> lines = (List<?>) get(Book.LINES, screen);
+        if (lines != null) {
+            PageLines.keep(lines);
+        }
+    }
+
+    public static void leaveBook(BookEditScreen screen) {
+        if (Book.isWritten(screen)) {
+            TranslationRenderContext.popTextInput();
+        }
+    }
+
+    /** {@code BookViewScreenMixin}: wraps the translation of {@code page} in place of the page itself. */
+    public static List<Component> wrapPage(
+            Component page, int width, Font font, boolean keepSpaces, boolean allowCodes) {
+        List<Component> lines = ComponentRenderUtils.wrapComponents(
+                BookPages.shown(page), width, font, keepSpaces, allowCodes);
+        PageLines.keep(lines);
+        return lines;
+    }
+
+    private static final class Book {
+        private static final Field UNSIGNED = field(BookEditScreen.class, "field_146475_i");
+        private static final Field CACHED_PAGE = field(BookEditScreen.class, "field_175387_B");
+        private static final Field LINES = field(BookEditScreen.class, "field_175386_A");
+
+        /** Whether the player is writing the book, and not reading it. */
+        static boolean isWritten(BookEditScreen screen) {
+            return (Boolean) get(UNSIGNED, screen);
         }
     }
 

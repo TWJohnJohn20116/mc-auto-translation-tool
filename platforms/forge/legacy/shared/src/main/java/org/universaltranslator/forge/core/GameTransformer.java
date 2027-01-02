@@ -69,6 +69,14 @@ public final class GameTransformer implements IClassTransformer {
         on("net.minecraft.client.gui.screens.inventory.SignEditScreen",
                 Hook.start("func_73863_a", "render", DRAW_SCREEN, "enterInput"),
                 Hook.end("func_73863_a", "render", DRAW_SCREEN, "leaveInput"));
+        on("net.minecraft.client.gui.screens.inventory.BookEditScreen",
+                Hook.start("func_73863_a", "render", DRAW_SCREEN, "enterBook", 0),
+                Hook.end("func_73863_a", "render", DRAW_SCREEN, "leaveBook", 0),
+                Hook.call("func_73863_a", "render", DRAW_SCREEN,
+                        "func_178908_a", "wrapComponents", "wrapPage"),
+                // Looks for the word under the pointer by measuring one after the other.
+                Hook.start("func_175385_b", "getClickedComponentAt", null, "enterInput"),
+                Hook.end("func_175385_b", "getClickedComponentAt", null, "leaveInput"));
         on("net.minecraft.client.gui.screens.TitleScreen",
                 Hook.start("func_73863_a", "render", DRAW_SCREEN, "keepSplash", 0));
         on("net.minecraft.client.resources.language.Locale",

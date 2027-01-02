@@ -532,6 +532,9 @@ public final class CoreSelfTest {
                 translated = session.lookup("Coins: 42", TextKind.SCOREBOARD_LINE);
             } while ("Coins: 42".equals(translated) && System.currentTimeMillis() < deadline);
             assertEquals("Coins: 42 \u00a78| \u00a7f\u91d1\u5e01: 42", translated);
+            // The page of a book has room for one language only.
+            assertEquals("\u91d1\u5e01: 42", TranslationDisplayMode.withoutOriginal("Coins: 42", translated));
+            assertEquals("\u91d1\u5e01", TranslationDisplayMode.withoutOriginal("Coins", "\u91d1\u5e01"));
         }
     }
 

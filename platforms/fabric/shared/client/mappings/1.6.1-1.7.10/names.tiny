@@ -61,6 +61,7 @@ c	net/minecraft/unmapped/C_87604186	net/minecraft/client/User
 	f	Ljava/lang/String;	f_18340302	name
 	m	()Ljava/lang/String;	m_46001946	getName
 c	net/minecraft/unmapped/C_23014920	net/minecraft/client/gui/Font
+	m	(Ljava/lang/String;IIII)V	m_09678249	drawWordWrap
 	m	(Ljava/lang/String;III)I	m_72964882	draw
 	m	(Ljava/lang/String;IIIIZ)I	m_81783033	drawAligned
 	m	(Ljava/lang/String;IIIZ)I	m_11445413	drawInternal
@@ -154,6 +155,8 @@ c	net/minecraft/unmapped/C_95462098	net/minecraft/client/gui/screens/TitleScreen
 	f	Ljava/lang/String;	f_14051426	splash
 c	net/minecraft/unmapped/C_87711245	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen
 	m	(Lnet/minecraft/unmapped/C_88708284;II)V	m_71793591	renderTooltip
+c	net/minecraft/unmapped/C_88380901	net/minecraft/client/gui/screens/inventory/BookEditScreen
+	f	Z	f_72969639	unsigned
 c	net/minecraft/unmapped/C_72410450	net/minecraft/client/gui/screens/inventory/SignEditScreen
 c	net/minecraft/unmapped/C_88014908	net/minecraft/client/multiplayer/ClientPacketListener
 	f	Ljava/util/List;	f_24920504	onlinePlayers

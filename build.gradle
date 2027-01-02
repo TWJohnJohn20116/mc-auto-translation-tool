@@ -644,6 +644,21 @@ tasks.register("validateDualLayerApiParity") {
                 "mixin/BoxCursorMixin.java": [
                         "1.3.1-1.15.2 -> 1.16-1.19.4": handlers("inkCursor")
                 ],
+                // 1.14 has a screen of its own for reading a book.
+                "mixin/BookEditScreenMixin.java": [
+                        "1.3.1-1.13.2 -> 1.14-26.4": ["<fields>"] + handlers("pushBookInput", "popBookInput")
+                ],
+                // Up to 1.7.10 a page is a string the font wraps whenever it is drawn, and up to 1.15.2 its lines become strings. 1.16
+                // and 1.16.2 each wrap it with another method; 1.21.11 moved that out of the drawing method.
+                "mixin/BookViewScreenMixin.java": [
+                        "1.3.1-1.7.10 -> 1.8-1.15.2":
+                                ["<fields>"] + handlers("wrapTranslation", "beginPage", "endPage", "wrapAgain",
+                                "keepLines", "beginSearch", "endSearch"),
+                        "1.8-1.15.2 -> 1.16-1.16.1":
+                                ["<fields>"] + handlers("wrapTranslation", "keepLines", "beginSearch", "endSearch"),
+                        "1.16-1.16.1 -> 1.16.2-26.4":
+                                ["<fields>"] + handlers("wrapAgain", "wrapTranslation", "keepLines")
+                ],
                 // 1.8, 1.15 and 1.16 each changed the arguments of the drawing methods.
                 "mixin/BoxTextMixin.java": [
                         "1.3.1-1.7.10 -> 1.8-1.14.4": handlers("dropShadow", "inkText"),
@@ -891,6 +906,8 @@ tasks.register("validateDualLayerApiParity") {
                 // Before 1.16 a text is drawn as a string with formatting codes.
                 "ChatRow.java"              : ["1.8", "1.15.2"],
                 "ColoredText.java"          : ["1.3.1", "1.15.2"],
+                "PageText.java"             : ["1.3.1", "1.7.10"],
+                "PageLines.java"            : ["1.8", "1.15.2"],
                 "mixin/WrappedMeasureMixin.java": ["1.8", "1.15.2"],
                 // What a game without one class for all of its drawing needs instead of DrawContextMixin.
                 "Quads.java"                : ["1.3.1", "1.19.4"],
