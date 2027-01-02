@@ -225,7 +225,15 @@ c	net/minecraft/unmapped/C_51151929	net/minecraft/client/gui/components/events/A
 	m	()Ljava/util/List;	m_71332503	children
 	m	(Lnet/minecraft/unmapped/C_04864323;)V	m_98486766	setFocused
 c	net/minecraft/unmapped/C_66640318	net/minecraft/client/gui/components/events/ContainerEventHandler
+	m	()Lnet/minecraft/unmapped/C_04864323;	m_47978329	getFocused
 c	net/minecraft/unmapped/C_04864323	net/minecraft/client/gui/components/events/GuiEventListener
+	m	(CI)Z	m_98491981	charTyped
+	m	(III)Z	m_40016007	keyPressed
+	m	(III)Z	m_60848006	keyReleased
+	m	(DDI)Z	m_29843171	mouseClicked
+	m	(DDIDD)Z	m_52921597	mouseDragged
+	m	(DDI)Z	m_37728393	mouseReleased
+	m	(D)Z	m_12950098	mouseScrolled
 c	net/minecraft/unmapped/C_63704535	net/minecraft/client/gui/screens/ChatScreen
 	f	Lnet/minecraft/unmapped/C_16178213;	f_48091600	input
 	m	()V	m_39274488	showSuggestions
@@ -349,6 +357,7 @@ c	net/minecraft/unmapped/C_69136080	net/minecraft/network/chat/TextComponent
 c	net/minecraft/unmapped/C_52592795	net/minecraft/network/chat/TranslatableComponent
 	m	()Ljava/lang/String;	m_75053466	getKey
 c	net/minecraft/unmapped/C_03142757	net/minecraft/realms/RealmsConfirmResultListener
+	m	(ZI)V	m_05721067	confirmResult
 c	net/minecraft/unmapped/C_22168528	net/minecraft/resources/ResourceLocation
 	f	Ljava/lang/String;	f_47860744	namespace
 	f	Ljava/lang/String;	f_49544811	path
