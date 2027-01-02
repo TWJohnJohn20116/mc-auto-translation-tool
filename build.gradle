@@ -902,7 +902,6 @@ tasks.register("validateDualLayerApiParity") {
                 "FormattedCharSink.java"    : ["1.3.1", "1.16.1"],
                 "WrappedText.java"          : ["1.16", "1.16.1"],
                 "MeasuredText.java"         : ["1.16.2", "26.4"],
-                "PlainText.java"            : ["1.16.2", "26.4"],
                 // Before 1.16 a text is drawn as a string with formatting codes.
                 "ChatRow.java"              : ["1.8", "1.15.2"],
                 "ColoredText.java"          : ["1.3.1", "1.15.2"],
