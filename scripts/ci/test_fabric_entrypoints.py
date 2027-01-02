@@ -55,6 +55,8 @@ def _declared_entrypoints():
                 raise AssertionError("client.gradle 沒有宣告 modmenu entrypoint")
             text = text.replace("${modmenuEntrypoint}", f', "modmenu": ["{MODMENU_ENTRYPOINT}"]')
             text = text.replace("${modmenuSuggestion}", "")
+            # 1.16 以上才有這一段，片段同樣寫在 client.gradle。
+            text = text.replace("${fabricApiDependency}", "")
         metadata = json.loads(text)
         for kind, values in metadata.get("entrypoints", {}).items():
             if not isinstance(values, list):

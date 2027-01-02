@@ -265,7 +265,6 @@ c	net/minecraft/unmapped/C_8938952	net/minecraft/client/gui/screens/TitleScreen
 	f	Ljava/lang/String;	f_4536664	splash
 c	net/minecraft/unmapped/C_4972050	net/minecraft/client/gui/screens/inventory/AbstractCommandBlockEditScreen
 	m	()V	m_0222231	updateUsageInfo
-	m	()V	m_2295116	onClose
 	m	()V	m_2908966	showSuggestions
 c	net/minecraft/unmapped/C_2133983	net/minecraft/client/gui/screens/inventory/SignEditScreen
 	f	I	f_4169511	line

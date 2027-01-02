@@ -266,7 +266,6 @@ c	net/minecraft/class_388	net/minecraft/client/gui/screens/Screen
 c	net/minecraft/class_624	net/minecraft/client/gui/screens/TitleScreen
 	f	Ljava/lang/String;	field_2275	splash
 c	net/minecraft/class_4162	net/minecraft/client/gui/screens/inventory/AbstractCommandBlockEditScreen
-	m	()V	method_18667	onClose
 	m	()V	method_18669	showSuggestions
 	m	()V	method_18670	updateUsageInfo
 c	net/minecraft/class_425	net/minecraft/client/gui/screens/inventory/SignEditScreen
