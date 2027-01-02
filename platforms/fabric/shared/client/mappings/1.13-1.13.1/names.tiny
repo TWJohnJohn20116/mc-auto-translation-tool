@@ -1,395 +1,395 @@
 tiny	2	0	intermediary	named
-c	net/minecraft/unmapped/C_3754158	com/mojang/blaze3d/platform/GlStateManager
-	m	()V	m_2090124	disableTexture
-	m	()V	m_2754767	enableAlphaTest
-	m	()V	m_5313301	disableBlend
-	m	()V	m_6191982	disableAlphaTest
-	m	()V	m_7547086	enableTexture
-	m	()V	m_9078814	enableDepthTest
-	m	()V	m_9671730	enableBlend
-	m	(DDD)V	m_5322104	translated
-	m	(FFFF)V	m_3323122	color4f
-	m	(I)Ljava/lang/String;	m_6231352	getString
-	m	(I)V	m_2245197	clear
-	m	(IIII)V	m_0833259	blendFuncSeparate
-	m	(Lnet/minecraft/unmapped/C_3754158$C_0114419;Lnet/minecraft/unmapped/C_3754158$C_0226345;Lnet/minecraft/unmapped/C_3754158$C_0114419;Lnet/minecraft/unmapped/C_3754158$C_0226345;)V	m_2693884	blendFuncSeparate
-c	net/minecraft/unmapped/C_8881785	com/mojang/blaze3d/platform/InputConstants
-	m	(I)Z	m_3545877	getKey
-	m	(II)Lnet/minecraft/unmapped/C_8881785$C_5424057;	m_1688202	getKey
-	m	(Ljava/lang/String;)Lnet/minecraft/unmapped/C_8881785$C_5424057;	m_9663205	getKey
-c	net/minecraft/unmapped/C_8881785$C_5424057	com/mojang/blaze3d/platform/InputConstants$Key
-	m	()I	m_1991448	getValue
-	m	()Ljava/lang/String;	m_0326556	getName
-	m	()Lnet/minecraft/unmapped/C_8881785$C_0726783;	m_0981106	getType
-c	net/minecraft/unmapped/C_8881785$C_0726783	com/mojang/blaze3d/platform/InputConstants$Type
-c	net/minecraft/unmapped/C_3734170	com/mojang/blaze3d/platform/Window
-	m	()D	m_0367721	getGuiScale
-	m	()I	m_1433216	getScreenWidth
-	m	()I	m_7304058	getHeight
-	m	()I	m_8018657	getGuiScaledHeight
-	m	()I	m_8325443	getGuiScaledWidth
-	m	()I	m_9044275	getWidth
-	m	()I	m_9985550	getScreenHeight
-c	net/minecraft/unmapped/C_8373595	com/mojang/blaze3d/vertex/BufferBuilder
-	m	()V	m_2412616	clear
-	m	()V	m_4365807	endVertex
-	m	()V	m_4394613	end
-	m	(DDD)Lnet/minecraft/unmapped/C_8373595;	m_3299851	vertex
-	m	(DDD)V	m_6290379	offset
-	m	(FFFF)Lnet/minecraft/unmapped/C_8373595;	m_3978312	color
-	m	(IIII)Lnet/minecraft/unmapped/C_8373595;	m_9724942	color
-	m	(ILnet/minecraft/unmapped/C_2713005;)V	m_0421390	begin
-c	net/minecraft/unmapped/C_8373595$C_8223245	com/mojang/blaze3d/vertex/BufferBuilder$State
-c	net/minecraft/unmapped/C_4461663	com/mojang/blaze3d/vertex/DefaultVertexFormat
-	f	Lnet/minecraft/unmapped/C_2713005;	f_8459667	POSITION_COLOR
-c	net/minecraft/unmapped/C_5786166	com/mojang/blaze3d/vertex/Tesselator
-	m	()Lnet/minecraft/unmapped/C_5786166;	m_2065116	getInstance
-	m	()Lnet/minecraft/unmapped/C_8373595;	m_1454391	getBuilder
-	m	()V	m_8222644	end
-c	net/minecraft/unmapped/C_2713005	com/mojang/blaze3d/vertex/VertexFormat
-	m	()V	m_5206868	clear
-c	net/minecraft/unmapped/C_1945050	net/minecraft/ChatFormatting
-	f	Lnet/minecraft/unmapped/C_1945050;	f_0313642	GOLD
-	f	Lnet/minecraft/unmapped/C_1945050;	f_0440484	AQUA
-	f	Lnet/minecraft/unmapped/C_1945050;	f_0689059	UNDERLINE
-	f	Lnet/minecraft/unmapped/C_1945050;	f_1149207	RESET
-	f	Lnet/minecraft/unmapped/C_1945050;	f_2867603	OBFUSCATED
-	f	Lnet/minecraft/unmapped/C_1945050;	f_3018816	STRIKETHROUGH
-	f	Lnet/minecraft/unmapped/C_1945050;	f_3614776	LIGHT_PURPLE
-	f	Lnet/minecraft/unmapped/C_1945050;	f_5887713	WHITE
-	f	Lnet/minecraft/unmapped/C_1945050;	f_6222183	YELLOW
-	f	Lnet/minecraft/unmapped/C_1945050;	f_7735202	GREEN
-	f	Lnet/minecraft/unmapped/C_1945050;	f_7940829	BOLD
-	f	Lnet/minecraft/unmapped/C_1945050;	f_8012292	ITALIC
-	f	Lnet/minecraft/unmapped/C_1945050;	f_9213701	RED
-	m	()Ljava/lang/Integer;	m_0127490	getColor
-	m	()Ljava/lang/String;	m_4604693	getName
-	m	(C)Lnet/minecraft/unmapped/C_1945050;	m_6673206	getByCode
-c	net/minecraft/unmapped/C_0614482	net/minecraft/Util
-	m	()Lnet/minecraft/unmapped/C_0614482$C_7723875;	m_0461844	getPlatform
-	m	(Ljava/util/concurrent/FutureTask;Lorg/apache/logging/log4j/Logger;)Ljava/lang/Object;	m_0940288	run
-c	net/minecraft/unmapped/C_0614482$C_7723875	net/minecraft/Util$OS
-	m	(Ljava/io/File;)V	m_7639523	openFile
-c	net/minecraft/unmapped/C_7225666	net/minecraft/client/GuiMessage
-	f	I	f_1717562	id
-	f	Lnet/minecraft/unmapped/C_9550253;	f_9980487	message
-	m	()Lnet/minecraft/unmapped/C_9550253;	m_7102466	getMessage
-c	net/minecraft/unmapped/C_7778778	net/minecraft/client/KeyMapping
-	f	Ljava/lang/String;	f_1883559	name
-	f	Lnet/minecraft/unmapped/C_8881785$C_5424057;	f_5799335	key
-	f	Z	f_3010246	isDown
-	m	()Ljava/lang/String;	m_4400998	getName
-	m	()Ljava/lang/String;	m_6463487	getTranslatedKeyMessage
-	m	()V	m_5558099	release
-	m	()V	m_8884824	resetMapping
-	m	()Z	m_4823804	consumeClick
-	m	()Z	m_6677583	isUnbound
-	m	()Z	m_7042641	isDown
-	m	(II)Z	m_9018232	matches
-	m	(Lnet/minecraft/unmapped/C_8881785$C_5424057;)V	m_7017226	click
-	m	(Lnet/minecraft/unmapped/C_8881785$C_5424057;)V	m_8120131	setKey
-	m	(Lnet/minecraft/unmapped/C_8881785$C_5424057;Z)V	m_8260416	set
-c	net/minecraft/unmapped/C_2635968	net/minecraft/client/KeyboardHandler
-	m	()Ljava/lang/String;	m_9686574	getClipboard
-	m	()V	m_2147802	tick
-	m	(Ljava/lang/String;)V	m_3813091	setClipboard
-c	net/minecraft/unmapped/C_8105098	net/minecraft/client/Minecraft
-	f	Lnet/minecraft/unmapped/C_1023567;	f_7663840	player
-	f	Lnet/minecraft/unmapped/C_1331819;	f_9967940	options
-	f	Lnet/minecraft/unmapped/C_2635968;	f_9639513	keyboardHandler
-	f	Lnet/minecraft/unmapped/C_3020744;	f_0723335	screen
-	f	Lnet/minecraft/unmapped/C_3734170;	f_4341804	window
-	f	Lnet/minecraft/unmapped/C_4399780;	f_0426313	font
-	f	Lnet/minecraft/unmapped/C_7719787;	f_7604332	mouseHandler
-	f	Lnet/minecraft/unmapped/C_7873567;	f_4601986	level
-	f	Lnet/minecraft/unmapped/C_8651652;	f_3501374	gui
-	f	Lorg/apache/logging/log4j/Logger;	f_1870900	LOGGER
-	m	()Lnet/minecraft/unmapped/C_0876962;	m_1218956	getTextureManager
-	m	()Lnet/minecraft/unmapped/C_1533205;	m_1862495	getCurrentServer
-	m	()Lnet/minecraft/unmapped/C_5722573;	m_3332347	getConnection
-	m	()Lnet/minecraft/unmapped/C_5819357;	m_7555106	getSoundManager
-	m	()Lnet/minecraft/unmapped/C_8105098;	m_0408063	getInstance
-	m	()Lnet/minecraft/unmapped/C_8730536;	m_3271200	getUser
-	m	()V	m_6675021	init
-	m	()V	m_7986397	run
-	m	()V	m_8832598	tick
-	m	(IIIIIIIIII)V	m_1951721	draw
-	m	(Ljava/util/concurrent/Callable;)Lcom/google/common/util/concurrent/ListenableFuture;	m_7581301	submit
-	m	(Lnet/minecraft/unmapped/C_3020744;)V	m_6408915	setScreen
-c	net/minecraft/unmapped/C_7719787	net/minecraft/client/MouseHandler
-	m	()D	m_2802244	xpos
-	m	()D	m_5139471	ypos
-c	net/minecraft/unmapped/C_1331819	net/minecraft/client/Options
-	f	Lnet/minecraft/unmapped/C_8105098;	f_1674215	minecraft
-	f	Lorg/apache/logging/log4j/Logger;	f_7125717	LOGGER
-	f	Z	f_8058174	hideGui
-	f	[Lnet/minecraft/unmapped/C_7778778;	f_8284887	keyMappings
-	m	()V	m_2009088	load
-	m	()V	m_2313216	save
-	m	(Lnet/minecraft/unmapped/C_1331819$C_9500154;)Ljava/lang/String;	m_8187097	getAsString
-	m	(Lnet/minecraft/unmapped/C_1331819$C_9500154;D)V	m_3268154	set
-	m	(Lnet/minecraft/unmapped/C_1331819$C_9500154;I)V	m_2312322	set
-	m	(Lnet/minecraft/unmapped/C_7778778;Lnet/minecraft/unmapped/C_8881785$C_5424057;)V	m_9162457	setKey
-c	net/minecraft/unmapped/C_8730536	net/minecraft/client/User
-	m	()Ljava/lang/String;	m_4631150	getName
-c	net/minecraft/unmapped/C_4399780	net/minecraft/client/gui/Font
-	f	Lorg/apache/logging/log4j/Logger;	f_2378142	LOGGER
-	m	(Ljava/lang/String;)I	m_5191771	width
-	m	(Ljava/lang/String;FFI)I	m_1328352	drawShadow
-	m	(Ljava/lang/String;FFI)I	m_8287709	draw
-	m	(Ljava/lang/String;FFIZ)I	m_7763273	drawInternal
-c	net/minecraft/unmapped/C_8651652	net/minecraft/client/gui/Gui
-	f	I	f_0390887	screenHeight
-	f	I	f_2748637	screenWidth
-	f	Ljava/lang/String;	f_9207259	title
-	f	Lnet/minecraft/unmapped/C_2712203;	f_9267407	chat
-	f	Lnet/minecraft/unmapped/C_8105098;	f_0711669	minecraft
-	m	()Lnet/minecraft/unmapped/C_2712203;	m_8449802	getChat
-	m	()V	m_8857103	tick
-	m	(F)V	m_1283885	render
-	m	(Ljava/lang/String;Z)V	m_0168086	setOverlayMessage
-	m	(Lnet/minecraft/unmapped/C_3945557;)V	m_5107938	displayScoreboardSidebar
-	m	(Lnet/minecraft/unmapped/C_9550253;Z)V	m_1603411	setOverlayMessage
-c	net/minecraft/unmapped/C_2691939	net/minecraft/client/gui/GuiComponent
-	m	(IIFFIIIIFF)V	m_4673442	blit
-	m	(IIIII)V	m_7865719	fill
-	m	(IIIIII)V	m_4354119	blit
-c	net/minecraft/unmapped/C_0284819	net/minecraft/client/gui/chat/ChatListener
-	m	(Lnet/minecraft/unmapped/C_8073728;Lnet/minecraft/unmapped/C_9550253;)V	m_7404599	handle
-c	net/minecraft/unmapped/C_4816422	net/minecraft/client/gui/chat/NarratorChatListener
-	f	Lnet/minecraft/unmapped/C_4816422;	f_6307551	INSTANCE
-	m	()V	m_3800033	clear
-c	net/minecraft/unmapped/C_4740250	net/minecraft/client/gui/components/BossHealthOverlay
-	f	Ljava/util/Map;	f_0274755	events
-	f	Lnet/minecraft/unmapped/C_8105098;	f_1039934	minecraft
-	m	()V	m_5493744	reset
-	m	()V	m_8833346	render
-	m	(Lnet/minecraft/unmapped/C_3935703;)V	m_7607860	update
-c	net/minecraft/unmapped/C_2712203	net/minecraft/client/gui/components/ChatComponent
-	f	I	f_0706291	chatScrollbarPos
-	f	Ljava/util/List;	f_1616161	trimmedMessages
-	f	Lnet/minecraft/unmapped/C_8105098;	f_5395907	minecraft
-	f	Lorg/apache/logging/log4j/Logger;	f_9747106	LOGGER
-	f	Z	f_0283970	newMessageSinceScroll
-	m	()I	m_2287484	getLinesPerPage
-	m	()I	m_4838635	getWidth
-	m	()I	m_8019547	getHeight
-	m	()V	m_3804576	rescaleChat
-	m	(D)I	m_0695464	getWidth
-	m	(D)I	m_3374415	getHeight
-	m	(DD)Lnet/minecraft/unmapped/C_9550253;	m_8096790	getClickedComponentAt
-	m	(I)V	m_0524135	render
-	m	(Lnet/minecraft/unmapped/C_9550253;)V	m_7344462	addMessage
-	m	(Lnet/minecraft/unmapped/C_9550253;I)V	m_0057944	addMessage
-	m	(Lnet/minecraft/unmapped/C_9550253;IIZ)V	m_8938420	addMessage
-c	net/minecraft/unmapped/C_2848808	net/minecraft/client/gui/components/ComponentRenderUtils
-	m	(Lnet/minecraft/unmapped/C_9550253;ILnet/minecraft/unmapped/C_4399780;ZZ)Ljava/util/List;	m_3229551	wrapComponents
-c	net/minecraft/unmapped/C_2925725	net/minecraft/client/gui/components/EditBox
-	f	I	f_2565579	x
-	f	I	f_4436258	width
-	f	I	f_4787039	id
-	f	I	f_7861168	maxLength
-	f	I	f_7989570	height
-	f	I	f_8286097	y
-	f	Ljava/lang/String;	f_7296143	value
-	f	Ljava/util/function/BiConsumer;	f_7921371	responder
-	f	Ljava/util/function/BiFunction;	f_8509396	formatter
-	f	Lnet/minecraft/unmapped/C_4399780;	f_9052296	font
-	f	Z	f_2992813	focused
-	f	Z	f_9552700	bordered
-	m	()I	m_4585932	getCursorPosition
-	m	()I	m_9932443	getSelectionEnd
-	m	()Ljava/lang/String;	m_4862541	getValue
-	m	()V	m_0296611	tick
-	m	(I)I	m_6541380	getScreenX
-	m	(I)V	m_1954651	setMaxLength
-	m	(I)V	m_4212714	moveCursorTo
-	m	(I)V	m_4670886	setTextColor
-	m	(I)V	m_7720390	setHighlightPos
-	m	(IIF)V	m_1620442	renderButton
-	m	(Ljava/lang/String;)V	m_1464552	setValue
-	m	(Ljava/lang/String;)V	m_8767892	insertText
-	m	(Ljava/util/function/BiConsumer;)V	m_8176952	setResponder
-	m	(Ljava/util/function/BiFunction;)V	m_2306062	setFormatter
-	m	(Z)V	m_0105173	setVisible
-	m	(Z)V	m_2785860	setFocus
-	m	(Z)V	m_7697542	setBordered
-c	net/minecraft/unmapped/C_4052762	net/minecraft/client/gui/components/PlayerTabOverlay
-	f	Lnet/minecraft/unmapped/C_8105098;	f_1975086	minecraft
-	f	Lnet/minecraft/unmapped/C_8651652;	f_0154950	gui
-	f	Z	f_6864520	visible
-	m	()V	m_7779741	reset
-	m	(ILnet/minecraft/unmapped/C_0814381;Lnet/minecraft/unmapped/C_3945557;)V	m_6351726	render
-	m	(Z)V	m_6922053	setVisible
-c	net/minecraft/unmapped/C_7224555	net/minecraft/client/gui/components/events/AbstractContainerEventHandler
-	m	()Ljava/util/List;	m_6789466	children
-	m	(Lnet/minecraft/unmapped/C_7283471;)V	m_4432319	setFocused
-c	net/minecraft/unmapped/C_7586919	net/minecraft/client/gui/components/events/ContainerEventHandler
-c	net/minecraft/unmapped/C_7283471	net/minecraft/client/gui/components/events/GuiEventListener
-c	net/minecraft/unmapped/C_7669754	net/minecraft/client/gui/screens/ChatScreen
-	f	Lnet/minecraft/unmapped/C_2925725;	f_6097131	input
-	m	()V	m_7853319	updateUsageInfo
-	m	()V	m_9368714	showSuggestions
-c	net/minecraft/unmapped/C_6022032	net/minecraft/client/gui/screens/LanguageSelectScreen
-	f	Lnet/minecraft/unmapped/C_1331819;	f_9430888	options
-c	net/minecraft/unmapped/C_3020744	net/minecraft/client/gui/screens/Screen
-	f	I	f_3080061	height
-	f	I	f_5465691	width
-	f	Ljava/util/List;	f_0046022	children
-	f	Lnet/minecraft/unmapped/C_4399780;	f_2020658	font
-	f	Lnet/minecraft/unmapped/C_8105098;	f_7153641	minecraft
-	f	Lorg/apache/logging/log4j/Logger;	f_0559329	LOGGER
-	m	()V	m_2450377	tick
-	m	()V	m_3593494	init
-	m	()V	m_4858913	onClose
-	m	()V	m_7817195	renderBackground
-	m	()Z	m_0601517	isPauseScreen
-	m	()Z	m_2729805	shouldCloseOnEsc
-	m	()Z	m_3048937	hasAltDown
-	m	()Z	m_5142737	hasShiftDown
-	m	()Z	m_7566055	hasControlDown
-	m	(I)V	m_4184721	renderBackground
-	m	(I)Z	m_0566652	isPaste
-	m	(I)Z	m_1753979	isSelectAll
-	m	(I)Z	m_4215996	isCopy
-	m	(I)Z	m_9561210	isCut
-	m	(IIF)V	m_7261014	render
-	m	(Ljava/lang/String;II)V	m_5774293	renderTooltip
-	m	(Ljava/lang/String;Z)V	m_7686629	insertText
-	m	(Ljava/util/List;II)V	m_9128141	renderTooltip
-	m	(Lnet/minecraft/unmapped/C_2454309;)Ljava/util/List;	m_6663854	getTooltipFromItem
-	m	(Lnet/minecraft/unmapped/C_2454309;II)V	m_2625306	renderTooltip
-	m	(Lnet/minecraft/unmapped/C_8105098;II)V	m_0116202	init
-	m	(Lnet/minecraft/unmapped/C_8105098;II)V	m_9268390	resize
-	m	(Lnet/minecraft/unmapped/C_9550253;II)V	m_5542769	renderComponentHoverEffect
-c	net/minecraft/unmapped/C_8938952	net/minecraft/client/gui/screens/TitleScreen
-	f	Ljava/lang/String;	f_4536664	splash
-c	net/minecraft/unmapped/C_4972050	net/minecraft/client/gui/screens/inventory/AbstractCommandBlockEditScreen
-	m	()V	m_0222231	updateUsageInfo
-	m	()V	m_2908966	showSuggestions
-c	net/minecraft/unmapped/C_2133983	net/minecraft/client/gui/screens/inventory/SignEditScreen
-	f	I	f_4169511	line
-c	net/minecraft/unmapped/C_5722573	net/minecraft/client/multiplayer/ClientPacketListener
-	m	()Ljava/util/Collection;	m_9082306	getOnlinePlayers
-	m	()Lnet/minecraft/unmapped/C_4354908;	m_0632702	getConnection
-	m	(Lnet/minecraft/unmapped/C_5385258;)V	m_5183247	send
-c	net/minecraft/unmapped/C_7873567	net/minecraft/client/multiplayer/MultiPlayerLevel
-c	net/minecraft/unmapped/C_3543146	net/minecraft/client/multiplayer/PlayerInfo
-	m	()Lcom/mojang/authlib/GameProfile;	m_3450020	getProfile
-c	net/minecraft/unmapped/C_1533205	net/minecraft/client/multiplayer/ServerData
-	f	Ljava/lang/String;	f_4296074	name
-	f	Ljava/lang/String;	f_7619058	ip
-	f	Ljava/lang/String;	f_8782169	status
-	m	()Lnet/minecraft/unmapped/C_2018497;	m_7171777	write
-	m	(Lnet/minecraft/unmapped/C_2018497;)Lnet/minecraft/unmapped/C_1533205;	m_3471465	read
-c	net/minecraft/unmapped/C_1023567	net/minecraft/client/player/LocalPlayer
-	f	Lnet/minecraft/unmapped/C_8105098;	f_4887613	minecraft
-	f	Lnet/minecraft/unmapped/C_9113835;	f_3316508	input
-	m	(Ljava/lang/String;)V	m_2226526	chat
-c	net/minecraft/unmapped/C_0005350	net/minecraft/client/render/Tickable
-	m	()V	m_0311145	tick
-c	net/minecraft/unmapped/C_0876962	net/minecraft/client/renderer/texture/TextureManager
-	m	(Ljava/lang/String;Lnet/minecraft/unmapped/C_3779718;)Lnet/minecraft/unmapped/C_0561170;	m_0440500	register
-	m	(Lnet/minecraft/unmapped/C_0561170;)V	m_3775266	release
-	m	(Lnet/minecraft/unmapped/C_0561170;)V	m_5325521	bind
-	m	(Lnet/minecraft/unmapped/C_0561170;Lnet/minecraft/unmapped/C_4882708;)Z	m_0381205	register
-	m	(Lnet/minecraft/unmapped/C_0561170;Lnet/minecraft/unmapped/C_6618055;)Z	m_9577918	register
-c	net/minecraft/unmapped/C_8639317	net/minecraft/client/resources/language/Locale
-	f	Lorg/apache/logging/log4j/Logger;	f_8207830	LOGGER
-	m	(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;	m_0890207	get
-	m	(Lnet/minecraft/unmapped/C_6577431;Ljava/util/List;)V	m_5824058	loadFrom
-c	net/minecraft/unmapped/C_3812967	net/minecraft/client/resources/sounds/AbstractSoundInstance
-	f	F	f_4415721	x
-	f	F	f_6217475	y
-	f	F	f_7846092	z
-	f	Lnet/minecraft/unmapped/C_7541710;	f_1557445	source
-c	net/minecraft/unmapped/C_0631682	net/minecraft/client/resources/sounds/SimpleSoundInstance
-	m	(Lnet/minecraft/unmapped/C_7721249;F)Lnet/minecraft/unmapped/C_0631682;	m_6944555	forUI
-	m	(Lnet/minecraft/unmapped/C_7721249;FF)Lnet/minecraft/unmapped/C_0631682;	m_0273510	forUI
-c	net/minecraft/unmapped/C_9588086	net/minecraft/client/resources/sounds/SoundInstance
-	m	(Lnet/minecraft/unmapped/C_5819357;)Lnet/minecraft/unmapped/C_5194278;	m_3074243	resolve
-c	net/minecraft/unmapped/C_5819357	net/minecraft/client/sounds/SoundManager
-	m	(Lnet/minecraft/unmapped/C_9588086;)V	m_3137170	play
-c	net/minecraft/unmapped/C_5194278	net/minecraft/client/sounds/WeighedSoundEvents
-c	net/minecraft/unmapped/C_8376280	net/minecraft/client/sounds/Weighted
-c	net/minecraft/unmapped/C_1314941	net/minecraft/network/chat/BaseComponent
-c	net/minecraft/unmapped/C_8073728	net/minecraft/network/chat/ChatType
-	f	Lnet/minecraft/unmapped/C_8073728;	f_6620858	CHAT
-	f	Lnet/minecraft/unmapped/C_8073728;	f_7846513	SYSTEM
-c	net/minecraft/unmapped/C_8529493	net/minecraft/network/chat/ClickEvent
-	m	()Ljava/lang/String;	m_4139926	getValue
-c	net/minecraft/unmapped/C_9550253	net/minecraft/network/chat/Component
-	m	()Ljava/lang/String;	m_5549412	getContents
-	m	()Ljava/util/List;	m_7123482	getSiblings
-	m	()Lnet/minecraft/unmapped/C_6237110;	m_9212619	getStyle
-	m	(Ljava/lang/String;)Lnet/minecraft/unmapped/C_9550253;	m_1643573	append
-	m	(Lnet/minecraft/unmapped/C_6237110;)Lnet/minecraft/unmapped/C_9550253;	m_7551367	setStyle
-	m	(Lnet/minecraft/unmapped/C_9550253;)Lnet/minecraft/unmapped/C_9550253;	m_8059675	append
-c	net/minecraft/unmapped/C_5008376	net/minecraft/network/chat/HoverEvent
-	m	()Lnet/minecraft/unmapped/C_9550253;	m_2157044	getValue
-c	net/minecraft/unmapped/C_5008376$C_4842797	net/minecraft/network/chat/HoverEvent$Action
-	f	Lnet/minecraft/unmapped/C_5008376$C_4842797;	f_5996706	SHOW_TEXT
-	m	()Ljava/lang/String;	m_1137843	getName
-c	net/minecraft/unmapped/C_6237110	net/minecraft/network/chat/Style
-	m	()Ljava/lang/String;	m_8431897	getLegacyFormatCodes
-	m	()Lnet/minecraft/unmapped/C_1945050;	m_6072564	getColor
-	m	()Lnet/minecraft/unmapped/C_5008376;	m_5826305	getHoverEvent
-	m	()Lnet/minecraft/unmapped/C_6237110;	m_6343281	flatCopy
-	m	()Lnet/minecraft/unmapped/C_8529493;	m_2927906	getClickEvent
-	m	()Z	m_1216447	isEmpty
-	m	(Ljava/lang/Boolean;)Lnet/minecraft/unmapped/C_6237110;	m_1650025	setStrikethrough
-	m	(Ljava/lang/Boolean;)Lnet/minecraft/unmapped/C_6237110;	m_5934684	setBold
-	m	(Ljava/lang/Boolean;)Lnet/minecraft/unmapped/C_6237110;	m_6301017	setItalic
-	m	(Ljava/lang/Boolean;)Lnet/minecraft/unmapped/C_6237110;	m_9003578	setObfuscated
-	m	(Ljava/lang/Boolean;)Lnet/minecraft/unmapped/C_6237110;	m_9739860	setUnderlined
-	m	(Lnet/minecraft/unmapped/C_1945050;)Lnet/minecraft/unmapped/C_6237110;	m_0282611	setColor
-	m	(Lnet/minecraft/unmapped/C_5008376;)Lnet/minecraft/unmapped/C_6237110;	m_3975477	setHoverEvent
-	m	(Lnet/minecraft/unmapped/C_8529493;)Lnet/minecraft/unmapped/C_6237110;	m_7701784	setClickEvent
-c	net/minecraft/unmapped/C_1716360	net/minecraft/network/chat/TextComponent
-c	net/minecraft/unmapped/C_1160932	net/minecraft/network/chat/TranslatableComponent
-	m	()Ljava/lang/String;	m_2010687	getKey
-c	net/minecraft/unmapped/C_3268052	net/minecraft/realms/RealmsConfirmResultListener
-c	net/minecraft/unmapped/C_0561170	net/minecraft/resources/ResourceLocation
-	f	Ljava/lang/String;	f_5077759	path
-	f	Ljava/lang/String;	f_6568157	namespace
-	m	(Lcom/mojang/brigadier/StringReader;)Lnet/minecraft/unmapped/C_0561170;	m_8530754	read
-	m	(Ljava/lang/String;C)Lnet/minecraft/unmapped/C_0561170;	m_0572884	of
-c	net/minecraft/unmapped/C_7532262	net/minecraft/server/packs/Pack
-	m	()Ljava/lang/String;	m_4900708	getName
-	m	(Lnet/minecraft/unmapped/C_9955562;)Ljava/util/Set;	m_7140065	getNamespaces
-	m	(Lnet/minecraft/unmapped/C_9955562;Ljava/lang/String;ILjava/util/function/Predicate;)Ljava/util/Collection;	m_7730936	getResources
-c	net/minecraft/unmapped/C_9955562	net/minecraft/server/packs/PackType
-	f	Ljava/lang/String;	f_0369216	directory
-	f	Lnet/minecraft/unmapped/C_9955562;	f_4912545	CLIENT_RESOURCES
-c	net/minecraft/unmapped/C_3881557	net/minecraft/server/packs/VanillaPack
-	f	Ljava/util/Set;	f_3731224	namespaces
-	f	Lorg/apache/logging/log4j/Logger;	f_7171140	LOGGER
-	m	(ILjava/lang/String;Ljava/nio/file/Path;Ljava/lang/String;Ljava/util/function/Predicate;)Ljava/util/Collection;	m_2457220	getResources
-c	net/minecraft/unmapped/C_1676943	net/minecraft/server/packs/resources/Resource
-	m	()Ljava/io/InputStream;	m_3098790	getInputStream
-	m	()Ljava/lang/String;	m_6204189	getSourceName
-c	net/minecraft/unmapped/C_6577431	net/minecraft/server/packs/resources/ResourceManager
-	m	()Ljava/util/Set;	m_5627630	getNamespaces
-	m	(Lnet/minecraft/unmapped/C_0561170;)Ljava/util/List;	m_9574163	getResources
-c	net/minecraft/unmapped/C_2248454	net/minecraft/server/packs/resources/ResourceManagerReloadListener
-c	net/minecraft/unmapped/C_7721249	net/minecraft/sound/SoundEvent
-	m	()V	m_5598142	init
-c	net/minecraft/unmapped/C_9221482	net/minecraft/sounds/SoundEvents
-	f	Lnet/minecraft/unmapped/C_7721249;	f_4131784	UI_BUTTON_CLICK
-c	net/minecraft/unmapped/C_7541710	net/minecraft/sounds/SoundSource
-	m	()Ljava/lang/String;	m_4921201	getName
-c	net/minecraft/unmapped/C_0539808	net/minecraft/unmapped/C_0539808
-	m	()V	m_7274048	tick
-	m	(Lnet/minecraft/unmapped/C_3988780;DDD)V	m_5827310	move
-c	net/minecraft/unmapped/C_2528621	net/minecraft/util/BlockableEventLoop
-	m	(Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;	m_2167033	execute
-c	net/minecraft/unmapped/C_5270789	net/minecraft/util/Tickable
-	m	()V	m_1976244	tick
-c	net/minecraft/unmapped/C_8525326	net/minecraft/util/profiling/ProfilerFiller
-	m	()V	m_8388219	pop
-	m	(I)V	m_8645865	reset
-	m	(Ljava/lang/String;)V	m_3614560	swap
-	m	(Ljava/lang/String;)V	m_8238460	push
-	m	(Ljava/util/function/Supplier;)V	m_3681950	swap
-	m	(Ljava/util/function/Supplier;)V	m_4994039	push
-c	net/minecraft/unmapped/C_2454309	net/minecraft/world/item/ItemStack
+c	net/minecraft/unmapped/C_37925375	com/mojang/blaze3d/platform/GlStateManager
+	m	(Lnet/minecraft/unmapped/C_37925375$C_50864123;Lnet/minecraft/unmapped/C_37925375$C_52148882;Lnet/minecraft/unmapped/C_37925375$C_50864123;Lnet/minecraft/unmapped/C_37925375$C_52148882;)V	m_09098364	blendFuncSeparate
+	m	(IIII)V	m_55656894	blendFuncSeparate
+	m	(I)V	m_10221654	clear
+	m	(FFFF)V	m_64365553	color4f
+	m	()V	m_34926523	disableAlphaTest
+	m	()V	m_72824863	disableBlend
+	m	()V	m_52015173	disableTexture
+	m	()V	m_65692258	enableAlphaTest
+	m	()V	m_94088189	enableBlend
+	m	()V	m_62426402	enableDepthTest
+	m	()V	m_33736929	enableTexture
+	m	(I)Ljava/lang/String;	m_28736329	getString
+	m	(DDD)V	m_89474766	translated
+c	net/minecraft/unmapped/C_40548179	com/mojang/blaze3d/platform/InputConstants
+	m	(Ljava/lang/String;)Lnet/minecraft/unmapped/C_40548179$C_93947909;	m_52855345	getKey
+	m	(I)Z	m_89377730	getKey
+	m	(II)Lnet/minecraft/unmapped/C_40548179$C_93947909;	m_91227051	getKey
+c	net/minecraft/unmapped/C_40548179$C_93947909	com/mojang/blaze3d/platform/InputConstants$Key
+	m	()Ljava/lang/String;	m_82763466	getName
+	m	()Lnet/minecraft/unmapped/C_40548179$C_69602644;	m_24315407	getType
+	m	()I	m_61565940	getValue
+c	net/minecraft/unmapped/C_40548179$C_69602644	com/mojang/blaze3d/platform/InputConstants$Type
+c	net/minecraft/unmapped/C_29565597	com/mojang/blaze3d/platform/Window
+	m	()D	m_43540286	getGuiScale
+	m	()I	m_64489280	getGuiScaledHeight
+	m	()I	m_32268564	getGuiScaledWidth
+	m	()I	m_72720642	getHeight
+	m	()I	m_98536338	getScreenHeight
+	m	()I	m_35814050	getScreenWidth
+	m	()I	m_00971230	getWidth
+c	net/minecraft/unmapped/C_93396801	com/mojang/blaze3d/vertex/BufferBuilder
+	m	(ILnet/minecraft/unmapped/C_26773790;)V	m_90389466	begin
+	m	()V	m_69412163	clear
+	m	(FFFF)Lnet/minecraft/unmapped/C_93396801;	m_01677209	color
+	m	(IIII)Lnet/minecraft/unmapped/C_93396801;	m_78017585	color
+	m	()V	m_21091689	end
+	m	()V	m_27858740	endVertex
+	m	(DDD)V	m_57169809	offset
+	m	(DDD)Lnet/minecraft/unmapped/C_93396801;	m_07150154	vertex
+c	net/minecraft/unmapped/C_93396801$C_25517371	com/mojang/blaze3d/vertex/BufferBuilder$State
+c	net/minecraft/unmapped/C_90362304	com/mojang/blaze3d/vertex/DefaultVertexFormat
+	f	Lnet/minecraft/unmapped/C_26773790;	f_58409821	POSITION_COLOR
+c	net/minecraft/unmapped/C_96603444	com/mojang/blaze3d/vertex/Tesselator
+	m	()V	m_70070273	end
+	m	()Lnet/minecraft/unmapped/C_93396801;	m_74061400	getBuilder
+	m	()Lnet/minecraft/unmapped/C_96603444;	m_23865043	getInstance
+c	net/minecraft/unmapped/C_26773790	com/mojang/blaze3d/vertex/VertexFormat
+	m	()V	m_79323489	clear
+c	net/minecraft/unmapped/C_49122968	net/minecraft/ChatFormatting
+	f	Lnet/minecraft/unmapped/C_49122968;	f_35034873	AQUA
+	f	Lnet/minecraft/unmapped/C_49122968;	f_26196282	BOLD
+	f	Lnet/minecraft/unmapped/C_49122968;	f_37684650	GOLD
+	f	Lnet/minecraft/unmapped/C_49122968;	f_90479454	GREEN
+	f	Lnet/minecraft/unmapped/C_49122968;	f_64299428	ITALIC
+	f	Lnet/minecraft/unmapped/C_49122968;	f_67885109	LIGHT_PURPLE
+	f	Lnet/minecraft/unmapped/C_49122968;	f_80314446	OBFUSCATED
+	f	Lnet/minecraft/unmapped/C_49122968;	f_40250287	RED
+	f	Lnet/minecraft/unmapped/C_49122968;	f_97748739	RESET
+	f	Lnet/minecraft/unmapped/C_49122968;	f_21171401	STRIKETHROUGH
+	f	Lnet/minecraft/unmapped/C_49122968;	f_18180312	UNDERLINE
+	f	Lnet/minecraft/unmapped/C_49122968;	f_39651411	WHITE
+	f	Lnet/minecraft/unmapped/C_49122968;	f_33915063	YELLOW
+	m	(C)Lnet/minecraft/unmapped/C_49122968;	m_28160362	getByCode
+	m	()Ljava/lang/Integer;	m_39793356	getColor
+	m	()Ljava/lang/String;	m_85650466	getName
+c	net/minecraft/unmapped/C_11429682	net/minecraft/Util
+	m	()Lnet/minecraft/unmapped/C_11429682$C_61643829;	m_28752873	getPlatform
+	m	(Ljava/util/concurrent/FutureTask;Lorg/apache/logging/log4j/Logger;)Ljava/lang/Object;	m_82911414	run
+c	net/minecraft/unmapped/C_11429682$C_61643829	net/minecraft/Util$OS
+	m	(Ljava/io/File;)V	m_43151173	openFile
+c	net/minecraft/unmapped/C_46155730	net/minecraft/client/GuiMessage
+	f	I	f_46881300	id
+	f	Lnet/minecraft/unmapped/C_95231345;	f_61128233	message
+	m	()Lnet/minecraft/unmapped/C_95231345;	m_15183391	getMessage
+c	net/minecraft/unmapped/C_23708450	net/minecraft/client/KeyMapping
+	f	Z	f_12238520	isDown
+	f	Lnet/minecraft/unmapped/C_40548179$C_93947909;	f_57264828	key
+	f	Ljava/lang/String;	f_54130288	name
+	m	(Lnet/minecraft/unmapped/C_40548179$C_93947909;)V	m_48437315	click
+	m	()Z	m_37810647	consumeClick
+	m	()Ljava/lang/String;	m_82538581	getName
+	m	()Ljava/lang/String;	m_31350030	getTranslatedKeyMessage
+	m	()Z	m_70603120	isDown
+	m	()Z	m_14123312	isUnbound
+	m	(II)Z	m_92715603	matches
+	m	()V	m_71844226	release
+	m	()V	m_95396469	resetMapping
+	m	(Lnet/minecraft/unmapped/C_40548179$C_93947909;Z)V	m_57566831	set
+	m	(Lnet/minecraft/unmapped/C_40548179$C_93947909;)V	m_05281935	setKey
+c	net/minecraft/unmapped/C_62128555	net/minecraft/client/KeyboardHandler
+	m	()Ljava/lang/String;	m_45240251	getClipboard
+	m	(Ljava/lang/String;)V	m_22878870	setClipboard
+	m	()V	m_66021246	tick
+c	net/minecraft/client/Minecraft	net/minecraft/client/Minecraft
+	f	Lorg/apache/logging/log4j/Logger;	f_36657224	LOGGER
+	f	Lnet/minecraft/unmapped/C_23014920;	f_21497584	font
+	f	Lnet/minecraft/unmapped/C_97866173;	f_28235293	gui
+	f	Lnet/minecraft/unmapped/C_62128555;	f_35305883	keyboardHandler
+	f	Lnet/minecraft/unmapped/C_34399650;	f_26407825	level
+	f	Lnet/minecraft/unmapped/C_90507602;	f_44221676	mouseHandler
+	f	Lnet/minecraft/unmapped/C_76792751;	f_58088711	options
+	f	Lnet/minecraft/unmapped/C_57778754;	f_28396371	player
+	f	Lnet/minecraft/unmapped/C_85740840;	f_70816363	screen
+	f	Lnet/minecraft/unmapped/C_29565597;	f_78244170	window
+	m	(IIIIIIIIII)V	m_04086442	draw
+	m	()Lnet/minecraft/unmapped/C_88014908;	m_55181026	getConnection
+	m	()Lnet/minecraft/unmapped/C_91543234;	m_73689431	getCurrentServer
+	m	()Lnet/minecraft/client/Minecraft;	m_20213497	getInstance
+	m	()Lnet/minecraft/unmapped/C_95503740;	m_08508000	getSoundManager
+	m	()Lnet/minecraft/unmapped/C_82920792;	m_65924382	getTextureManager
+	m	()Lnet/minecraft/unmapped/C_87604186;	m_69521290	getUser
+	m	()V	m_81815981	init
+	m	()V	m_64667605	run
+	m	(Lnet/minecraft/unmapped/C_85740840;)V	m_52715402	setScreen
+	m	(Ljava/util/concurrent/Callable;)Lcom/google/common/util/concurrent/ListenableFuture;	m_34545824	submit
+	m	()V	m_67975642	tick
+c	net/minecraft/unmapped/C_90507602	net/minecraft/client/MouseHandler
+	m	()D	m_14506512	xpos
+	m	()D	m_34223763	ypos
+c	net/minecraft/unmapped/C_76792751	net/minecraft/client/Options
+	f	Lorg/apache/logging/log4j/Logger;	f_93839516	LOGGER
+	f	Z	f_06955029	hideGui
+	f	[Lnet/minecraft/unmapped/C_23708450;	f_41636781	keyMappings
+	f	Lnet/minecraft/client/Minecraft;	f_40058149	minecraft
+	m	(Lnet/minecraft/unmapped/C_76792751$C_92207510;)Ljava/lang/String;	m_40348875	getAsString
+	m	()V	m_70449379	load
+	m	()V	m_18664673	save
+	m	(Lnet/minecraft/unmapped/C_76792751$C_92207510;I)V	m_71501666	set
+	m	(Lnet/minecraft/unmapped/C_76792751$C_92207510;D)V	m_87206674	set
+	m	(Lnet/minecraft/unmapped/C_23708450;Lnet/minecraft/unmapped/C_40548179$C_93947909;)V	m_57488115	setKey
+c	net/minecraft/unmapped/C_87604186	net/minecraft/client/User
+	m	()Ljava/lang/String;	m_46001946	getName
+c	net/minecraft/unmapped/C_23014920	net/minecraft/client/gui/Font
+	f	Lorg/apache/logging/log4j/Logger;	f_25287876	LOGGER
+	m	(Ljava/lang/String;FFI)I	m_72964882	draw
+	m	(Ljava/lang/String;FFIZ)I	m_68835241	drawInternal
+	m	(Ljava/lang/String;FFI)I	m_27673420	drawShadow
+	m	(Ljava/lang/String;)I	m_09235706	width
+c	net/minecraft/unmapped/C_97866173	net/minecraft/client/gui/Gui
+	f	Lnet/minecraft/unmapped/C_51094326;	f_31347527	chat
+	f	Lnet/minecraft/client/Minecraft;	f_18124716	minecraft
+	f	I	f_74935603	screenHeight
+	f	I	f_12095098	screenWidth
+	f	Ljava/lang/String;	f_53236833	title
+	m	(Lnet/minecraft/unmapped/C_30593188;)V	m_68540463	displayScoreboardSidebar
+	m	()Lnet/minecraft/unmapped/C_51094326;	m_20387035	getChat
+	m	(F)V	m_94668477	render
+	m	(Lnet/minecraft/unmapped/C_95231345;Z)V	m_38264039	setOverlayMessage
+	m	(Ljava/lang/String;Z)V	m_62518566	setOverlayMessage
+	m	()V	m_74507790	tick
+c	net/minecraft/unmapped/C_29058632	net/minecraft/client/gui/GuiComponent
+	m	(IIIIII)V	m_66359748	blit
+	m	(IIFFIIIIFF)V	m_83816474	blit
+	m	(IIIII)V	m_57734177	fill
+c	net/minecraft/unmapped/C_08889021	net/minecraft/client/gui/chat/ChatListener
+	m	(Lnet/minecraft/unmapped/C_16188028;Lnet/minecraft/unmapped/C_95231345;)V	m_92840973	handle
+c	net/minecraft/unmapped/C_45773922	net/minecraft/client/gui/chat/NarratorChatListener
+	f	Lnet/minecraft/unmapped/C_45773922;	f_55460991	INSTANCE
+	m	()V	m_16925675	clear
+c	net/minecraft/unmapped/C_33702252	net/minecraft/client/gui/components/BossHealthOverlay
+	f	Ljava/util/Map;	f_72316116	events
+	f	Lnet/minecraft/client/Minecraft;	f_02784708	minecraft
+	m	()V	m_96057496	render
+	m	()V	m_24020148	reset
+	m	(Lnet/minecraft/unmapped/C_57613485;)V	m_09275850	update
+c	net/minecraft/unmapped/C_51094326	net/minecraft/client/gui/components/ChatComponent
+	f	Lorg/apache/logging/log4j/Logger;	f_19903692	LOGGER
+	f	I	f_01826520	chatScrollbarPos
+	f	Lnet/minecraft/client/Minecraft;	f_38089671	minecraft
+	f	Z	f_37008119	newMessageSinceScroll
+	f	Ljava/util/List;	f_88224172	trimmedMessages
+	m	(Lnet/minecraft/unmapped/C_95231345;)V	m_01836522	addMessage
+	m	(Lnet/minecraft/unmapped/C_95231345;I)V	m_21304075	addMessage
+	m	(Lnet/minecraft/unmapped/C_95231345;IIZ)V	m_83194020	addMessage
+	m	(DD)Lnet/minecraft/unmapped/C_95231345;	m_84042449	getClickedComponentAt
+	m	(D)I	m_58267544	getHeight
+	m	()I	m_59858674	getHeight
+	m	()I	m_81289727	getLinesPerPage
+	m	(D)I	m_36950039	getWidth
+	m	()I	m_55446995	getWidth
+	m	(I)V	m_16106529	render
+	m	()V	m_27568887	rescaleChat
+c	net/minecraft/unmapped/C_76333330	net/minecraft/client/gui/components/ComponentRenderUtils
+	m	(Lnet/minecraft/unmapped/C_95231345;ILnet/minecraft/unmapped/C_23014920;ZZ)Ljava/util/List;	m_07783905	wrapComponents
+c	net/minecraft/unmapped/C_16178213	net/minecraft/client/gui/components/EditBox
+	f	Z	f_17060668	bordered
+	f	Z	f_03252369	focused
+	f	Lnet/minecraft/unmapped/C_23014920;	f_08457791	font
+	f	Ljava/util/function/BiFunction;	f_23111566	formatter
+	f	I	f_30184164	height
+	f	I	f_58474867	id
+	f	I	f_66000923	maxLength
+	f	Ljava/util/function/BiConsumer;	f_95539248	responder
+	f	Ljava/lang/String;	f_07858179	value
+	f	I	f_63065497	width
+	f	I	f_62122459	x
+	f	I	f_90267608	y
+	m	()I	m_54957687	getCursorPosition
+	m	(I)I	m_38095230	getScreenX
+	m	()I	m_41953874	getSelectionEnd
+	m	()Ljava/lang/String;	m_79292215	getValue
+	m	(Ljava/lang/String;)V	m_27672042	insertText
+	m	(I)V	m_52969659	moveCursorTo
+	m	(IIF)V	m_30049367	renderButton
+	m	(Z)V	m_10610678	setBordered
+	m	(Z)V	m_15958311	setFocus
+	m	(Ljava/util/function/BiFunction;)V	m_00401736	setFormatter
+	m	(I)V	m_58527884	setHighlightPos
+	m	(I)V	m_59977312	setMaxLength
+	m	(Ljava/util/function/BiConsumer;)V	m_15047165	setResponder
+	m	(I)V	m_79863681	setTextColor
+	m	(Ljava/lang/String;)V	m_31911570	setValue
+	m	(Z)V	m_80246088	setVisible
+	m	()V	m_85307449	tick
+c	net/minecraft/unmapped/C_16311865	net/minecraft/client/gui/components/PlayerTabOverlay
+	f	Lnet/minecraft/unmapped/C_97866173;	f_64894918	gui
+	f	Lnet/minecraft/client/Minecraft;	f_54004679	minecraft
+	f	Z	f_29614204	visible
+	m	(ILnet/minecraft/unmapped/C_73166169;Lnet/minecraft/unmapped/C_30593188;)V	m_35336664	render
+	m	()V	m_17236365	reset
+	m	(Z)V	m_60433573	setVisible
+c	net/minecraft/unmapped/C_51151929	net/minecraft/client/gui/components/events/AbstractContainerEventHandler
+	m	()Ljava/util/List;	m_71332503	children
+	m	(Lnet/minecraft/unmapped/C_04864323;)V	m_98486766	setFocused
+c	net/minecraft/unmapped/C_66640318	net/minecraft/client/gui/components/events/ContainerEventHandler
+c	net/minecraft/unmapped/C_04864323	net/minecraft/client/gui/components/events/GuiEventListener
+c	net/minecraft/unmapped/C_63704535	net/minecraft/client/gui/screens/ChatScreen
+	f	Lnet/minecraft/unmapped/C_16178213;	f_48091600	input
+	m	()V	m_39274488	showSuggestions
+	m	()V	m_33993340	updateUsageInfo
+c	net/minecraft/unmapped/C_79360482	net/minecraft/client/gui/screens/LanguageSelectScreen
+	f	Lnet/minecraft/unmapped/C_76792751;	f_31834727	options
+c	net/minecraft/unmapped/C_85740840	net/minecraft/client/gui/screens/Screen
+	f	Lorg/apache/logging/log4j/Logger;	f_01897222	LOGGER
+	f	Ljava/util/List;	f_09802538	children
+	f	Lnet/minecraft/unmapped/C_23014920;	f_11884601	font
+	f	I	f_07021018	height
+	f	Lnet/minecraft/client/Minecraft;	f_78495264	minecraft
+	f	I	f_05230747	width
+	m	(Lnet/minecraft/unmapped/C_88708284;)Ljava/util/List;	m_40924961	getTooltipFromItem
+	m	()Z	m_15599694	hasAltDown
+	m	()Z	m_74343108	hasControlDown
+	m	()Z	m_31868779	hasShiftDown
+	m	()V	m_41805697	init
+	m	(Lnet/minecraft/client/Minecraft;II)V	m_55923303	init
+	m	(Ljava/lang/String;Z)V	m_62460941	insertText
+	m	(I)Z	m_04667203	isCopy
+	m	(I)Z	m_49929035	isCut
+	m	(I)Z	m_34591428	isPaste
+	m	()Z	m_94022149	isPauseScreen
+	m	(I)Z	m_93579036	isSelectAll
+	m	()V	m_82149882	onClose
+	m	(IIF)V	m_93956703	render
+	m	()V	m_34695786	renderBackground
+	m	(I)V	m_35226578	renderBackground
+	m	(Lnet/minecraft/unmapped/C_95231345;II)V	m_32216324	renderComponentHoverEffect
+	m	(Ljava/util/List;II)V	m_27390762	renderTooltip
+	m	(Ljava/lang/String;II)V	m_56774112	renderTooltip
+	m	(Lnet/minecraft/unmapped/C_88708284;II)V	m_71793591	renderTooltip
+	m	(Lnet/minecraft/client/Minecraft;II)V	m_95528742	resize
+	m	()Z	m_13451306	shouldCloseOnEsc
+	m	()V	m_53520780	tick
+c	net/minecraft/unmapped/C_95462098	net/minecraft/client/gui/screens/TitleScreen
+	f	Ljava/lang/String;	f_14051426	splash
+c	net/minecraft/unmapped/C_56940968	net/minecraft/client/gui/screens/inventory/AbstractCommandBlockEditScreen
+	m	()V	m_27041948	showSuggestions
+	m	()V	m_76660388	updateUsageInfo
+c	net/minecraft/unmapped/C_72410450	net/minecraft/client/gui/screens/inventory/SignEditScreen
+	f	I	f_07747714	line
+c	net/minecraft/unmapped/C_88014908	net/minecraft/client/multiplayer/ClientPacketListener
+	m	()Lnet/minecraft/unmapped/C_05587068;	m_35397109	getConnection
+	m	()Ljava/util/Collection;	m_14477822	getOnlinePlayers
+	m	(Lnet/minecraft/unmapped/C_03562565;)V	m_43500316	send
+c	net/minecraft/unmapped/C_34399650	net/minecraft/client/multiplayer/MultiPlayerLevel
+c	net/minecraft/unmapped/C_97147141	net/minecraft/client/multiplayer/PlayerInfo
+	m	()Lcom/mojang/authlib/GameProfile;	m_15269411	getProfile
+c	net/minecraft/unmapped/C_91543234	net/minecraft/client/multiplayer/ServerData
+	f	Ljava/lang/String;	f_01631523	ip
+	f	Ljava/lang/String;	f_20279990	name
+	f	Ljava/lang/String;	f_90739178	status
+	m	(Lnet/minecraft/unmapped/C_74087615;)Lnet/minecraft/unmapped/C_91543234;	m_24508005	read
+	m	()Lnet/minecraft/unmapped/C_74087615;	m_18974597	write
+c	net/minecraft/unmapped/C_57778754	net/minecraft/client/player/LocalPlayer
+	f	Lnet/minecraft/unmapped/C_54206210;	f_92990329	input
+	f	Lnet/minecraft/client/Minecraft;	f_86424128	minecraft
+	m	(Ljava/lang/String;)V	m_83442988	chat
+c	net/minecraft/unmapped/C_33316712	net/minecraft/client/render/Tickable
+	m	()V	m_45373406	tick
+c	net/minecraft/unmapped/C_82920792	net/minecraft/client/renderer/texture/TextureManager
+	m	(Lnet/minecraft/unmapped/C_22168528;)V	m_69671809	bind
+	m	(Lnet/minecraft/unmapped/C_22168528;Lnet/minecraft/unmapped/C_65241354;)Z	m_33729172	register
+	m	(Lnet/minecraft/unmapped/C_22168528;Lnet/minecraft/unmapped/C_60192980;)Z	m_79714365	register
+	m	(Ljava/lang/String;Lnet/minecraft/unmapped/C_66554568;)Lnet/minecraft/unmapped/C_22168528;	m_87114534	register
+	m	(Lnet/minecraft/unmapped/C_22168528;)V	m_85604610	release
+c	net/minecraft/unmapped/C_88121482	net/minecraft/client/resources/language/Locale
+	f	Lorg/apache/logging/log4j/Logger;	f_22520350	LOGGER
+	m	(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;	m_68869260	get
+	m	(Lnet/minecraft/unmapped/C_52500310;Ljava/util/List;)V	m_79861462	loadFrom
+c	net/minecraft/unmapped/C_75661129	net/minecraft/client/resources/sounds/AbstractSoundInstance
+	f	Lnet/minecraft/unmapped/C_28706180;	f_34829325	source
+	f	F	f_61674111	x
+	f	F	f_74261098	y
+	f	F	f_57751928	z
+c	net/minecraft/unmapped/C_70106630	net/minecraft/client/resources/sounds/SimpleSoundInstance
+	m	(Lnet/minecraft/unmapped/C_13152511;FF)Lnet/minecraft/unmapped/C_70106630;	m_12116869	forUI
+	m	(Lnet/minecraft/unmapped/C_13152511;F)Lnet/minecraft/unmapped/C_70106630;	m_45291123	forUI
+c	net/minecraft/unmapped/C_53396390	net/minecraft/client/resources/sounds/SoundInstance
+	m	(Lnet/minecraft/unmapped/C_95503740;)Lnet/minecraft/unmapped/C_86074376;	m_09009889	resolve
+c	net/minecraft/unmapped/C_95503740	net/minecraft/client/sounds/SoundManager
+	m	(Lnet/minecraft/unmapped/C_53396390;)V	m_76360080	play
+c	net/minecraft/unmapped/C_86074376	net/minecraft/client/sounds/WeighedSoundEvents
+c	net/minecraft/unmapped/C_29682944	net/minecraft/client/sounds/Weighted
+c	net/minecraft/unmapped/C_34533977	net/minecraft/network/chat/BaseComponent
+c	net/minecraft/unmapped/C_16188028	net/minecraft/network/chat/ChatType
+	f	Lnet/minecraft/unmapped/C_16188028;	f_55622864	CHAT
+	f	Lnet/minecraft/unmapped/C_16188028;	f_76331728	SYSTEM
+c	net/minecraft/unmapped/C_63482794	net/minecraft/network/chat/ClickEvent
+	m	()Ljava/lang/String;	m_59751245	getValue
+c	net/minecraft/unmapped/C_95231345	net/minecraft/network/chat/Component
+	m	(Lnet/minecraft/unmapped/C_95231345;)Lnet/minecraft/unmapped/C_95231345;	m_17670681	append
+	m	(Ljava/lang/String;)Lnet/minecraft/unmapped/C_95231345;	m_37287536	append
+	m	()Ljava/lang/String;	m_88189027	getContents
+	m	()Ljava/util/List;	m_45452323	getSiblings
+	m	()Lnet/minecraft/unmapped/C_50927867;	m_07293437	getStyle
+	m	(Lnet/minecraft/unmapped/C_50927867;)Lnet/minecraft/unmapped/C_95231345;	m_37197707	setStyle
+c	net/minecraft/unmapped/C_47749898	net/minecraft/network/chat/HoverEvent
+	m	()Lnet/minecraft/unmapped/C_95231345;	m_20031545	getValue
+c	net/minecraft/unmapped/C_47749898$C_56863378	net/minecraft/network/chat/HoverEvent$Action
+	f	Lnet/minecraft/unmapped/C_47749898$C_56863378;	f_02587035	SHOW_TEXT
+	m	()Ljava/lang/String;	m_45127746	getName
+c	net/minecraft/unmapped/C_50927867	net/minecraft/network/chat/Style
+	m	()Lnet/minecraft/unmapped/C_50927867;	m_62285286	flatCopy
+	m	()Lnet/minecraft/unmapped/C_63482794;	m_71913557	getClickEvent
+	m	()Lnet/minecraft/unmapped/C_49122968;	m_41062769	getColor
+	m	()Lnet/minecraft/unmapped/C_47749898;	m_57419225	getHoverEvent
+	m	()Ljava/lang/String;	m_14407900	getLegacyFormatCodes
+	m	()Z	m_34506204	isEmpty
+	m	(Ljava/lang/Boolean;)Lnet/minecraft/unmapped/C_50927867;	m_62104432	setBold
+	m	(Lnet/minecraft/unmapped/C_63482794;)Lnet/minecraft/unmapped/C_50927867;	m_77998104	setClickEvent
+	m	(Lnet/minecraft/unmapped/C_49122968;)Lnet/minecraft/unmapped/C_50927867;	m_28212849	setColor
+	m	(Lnet/minecraft/unmapped/C_47749898;)Lnet/minecraft/unmapped/C_50927867;	m_34059425	setHoverEvent
+	m	(Ljava/lang/Boolean;)Lnet/minecraft/unmapped/C_50927867;	m_35542949	setItalic
+	m	(Ljava/lang/Boolean;)Lnet/minecraft/unmapped/C_50927867;	m_33010928	setObfuscated
+	m	(Ljava/lang/Boolean;)Lnet/minecraft/unmapped/C_50927867;	m_47280894	setStrikethrough
+	m	(Ljava/lang/Boolean;)Lnet/minecraft/unmapped/C_50927867;	m_91270562	setUnderlined
+c	net/minecraft/unmapped/C_69136080	net/minecraft/network/chat/TextComponent
+c	net/minecraft/unmapped/C_52592795	net/minecraft/network/chat/TranslatableComponent
+	m	()Ljava/lang/String;	m_75053466	getKey
+c	net/minecraft/unmapped/C_03142757	net/minecraft/realms/RealmsConfirmResultListener
+c	net/minecraft/unmapped/C_22168528	net/minecraft/resources/ResourceLocation
+	f	Ljava/lang/String;	f_47860744	namespace
+	f	Ljava/lang/String;	f_49544811	path
+	m	(Ljava/lang/String;C)Lnet/minecraft/unmapped/C_22168528;	m_79748869	of
+	m	(Lcom/mojang/brigadier/StringReader;)Lnet/minecraft/unmapped/C_22168528;	m_99916597	read
+c	net/minecraft/unmapped/C_81137139	net/minecraft/server/packs/Pack
+	m	()Ljava/lang/String;	m_72023005	getName
+	m	(Lnet/minecraft/unmapped/C_65303486;)Ljava/util/Set;	m_04072986	getNamespaces
+	m	(Lnet/minecraft/unmapped/C_65303486;Ljava/lang/String;ILjava/util/function/Predicate;)Ljava/util/Collection;	m_51400058	getResources
+c	net/minecraft/unmapped/C_65303486	net/minecraft/server/packs/PackType
+	f	Lnet/minecraft/unmapped/C_65303486;	f_68246098	CLIENT_RESOURCES
+	f	Ljava/lang/String;	f_75546597	directory
+c	net/minecraft/unmapped/C_81285871	net/minecraft/server/packs/VanillaPack
+	f	Lorg/apache/logging/log4j/Logger;	f_92148525	LOGGER
+	f	Ljava/util/Set;	f_00163866	namespaces
+	m	(ILjava/lang/String;Ljava/nio/file/Path;Ljava/lang/String;Ljava/util/function/Predicate;)Ljava/util/Collection;	m_56797247	getResources
+c	net/minecraft/unmapped/C_34530577	net/minecraft/server/packs/resources/Resource
+	m	()Ljava/io/InputStream;	m_96038928	getInputStream
+	m	()Ljava/lang/String;	m_92063502	getSourceName
+c	net/minecraft/unmapped/C_52500310	net/minecraft/server/packs/resources/ResourceManager
+	m	()Ljava/util/Set;	m_07890250	getNamespaces
+	m	(Lnet/minecraft/unmapped/C_22168528;)Ljava/util/List;	m_45011247	getResources
+c	net/minecraft/unmapped/C_65593626	net/minecraft/server/packs/resources/ResourceManagerReloadListener
+c	net/minecraft/unmapped/C_13152511	net/minecraft/sound/SoundEvent
+	m	()V	m_97567875	init
+c	net/minecraft/unmapped/C_44325438	net/minecraft/sounds/SoundEvents
+	f	Lnet/minecraft/unmapped/C_13152511;	f_84496148	UI_BUTTON_CLICK
+c	net/minecraft/unmapped/C_28706180	net/minecraft/sounds/SoundSource
+	m	()Ljava/lang/String;	m_36902584	getName
+c	net/minecraft/unmapped/C_42232651	net/minecraft/unmapped/C_0539808
+	m	(Lnet/minecraft/unmapped/C_47030941;DDD)V	m_15512507	move
+	m	()V	m_24884718	tick
+c	net/minecraft/unmapped/C_05113611	net/minecraft/util/BlockableEventLoop
+	m	(Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;	m_78135006	execute
+c	net/minecraft/unmapped/C_03832126	net/minecraft/util/Tickable
+	m	()V	m_65302345	tick
+c	net/minecraft/unmapped/C_27154081	net/minecraft/util/profiling/ProfilerFiller
+	m	()V	m_05582507	pop
+	m	(Ljava/lang/String;)V	m_31706472	push
+	m	(Ljava/util/function/Supplier;)V	m_62715249	push
+	m	(I)V	m_10254355	reset
+	m	(Ljava/lang/String;)V	m_00042816	swap
+	m	(Ljava/util/function/Supplier;)V	m_65535486	swap
+c	net/minecraft/unmapped/C_88708284	net/minecraft/world/item/ItemStack

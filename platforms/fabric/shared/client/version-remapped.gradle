@@ -2,7 +2,7 @@ plugins {
     id "net.fabricmc.fabric-loom-remap" version "${loom_version}"
 }
 
-// One build script for every module from 1.8 to 1.21, the generations that are obfuscated. They compile
+// One build script for every module from 1.3.1 to 1.21, the generations that are obfuscated. They compile
 // against Mojang's names like 26.x does, so all of them share their sources, and Loom remaps the finished jar
 // to the intermediary names Fabric runs.
 apply from: rootProject.file("platforms/shared/client/layers.gradle")
@@ -32,9 +32,10 @@ apply from: new File(loaderRoot, "client.gradle")
 
 // Fabric itself begins with 1.14. What runs mods on older versions brings its own intermediary names, and a jar has to
 // be remapped to the ones of the loader it will meet: Ornithe up to 1.13.1 and Legacy Fabric for 1.13.2.
+// Ornithe has two generations of them that have no name in common. Its installer sets up the second one.
 if (project.ext.isBefore(moduleVersion, "1.13.2")) {
-    loom.intermediaryUrl = "https://maven.ornithemc.net/releases/net/ornithemc/calamus-intermediary/" +
-            '%1$s/calamus-intermediary-%1$s-v2.jar'
+    loom.intermediaryUrl = "https://maven.ornithemc.net/releases/net/ornithemc/calamus-intermediary-gen2/" +
+            '%1$s/calamus-intermediary-gen2-%1$s-v2.jar'
 } else if (moduleVersion == "1.13.2") {
     loom.intermediaryUrl = "https://maven.legacyfabric.net/net/legacyfabric/intermediary/" +
             '%1$s/intermediary-%1$s-v2.jar'
