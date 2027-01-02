@@ -4,18 +4,21 @@
 // else while doing the same, and Forge 1.16.5 knows every class under its MCP name. A copy of the source for
 // each of those would differ in nothing but words, so the words are exchanged before compiling instead. The
 // tables are names/<versions>/all.properties for every loader and fabric.properties or forge.properties for
-// one; the directories are named like the ones in api. A key is
+// one; the directories are named like the ones in api. Nobody published Mojang's names for 1.12.2, so there
+// names.tiny lists what the sources use. Each loader has the members renamed by its mappings; Forge keeps the
+// classes under their MCP names, which are written into the sources here. A key is
 //   a class with its package      also its simple name, in a file that imports the class, and in descriptors
 //   a class written with slashes  in descriptors only
 //   a bare word                   a method, but not inside a text, where a mixin names those of all versions
 //
 //     def dirs = project.ext.withNamesOf("forge", gameSourceDirs + ownDirs)
 //
-// Returns the directories themselves when nothing has to be renamed, which is so from 1.20 on.
+// Returns the directories themselves when nothing has to be renamed, which is so from 1.20 on. The task is called
+// nameClientSources.
 import java.util.regex.Matcher
 import java.util.regex.Pattern
 
-def namesRoot = rootProject.file("platforms/shared/client/names")
+def namesRoot = new File(buildscript.sourceFile.parentFile, "names")
 def ranges = project.ext.layersOf(namesRoot, project.ext.gameVersion)
 
 def namesFor = { String loader ->
@@ -30,7 +33,19 @@ def namesFor = { String loader ->
             }
         }
     }
-    return names
+    def own = new TreeMap<String, String>()
+    if (loader == "forge") {
+        ranges.collect { new File(namesRoot, "${it}/names.tiny") }.findAll { it.isFile() }.each { file ->
+            file.eachLine("UTF-8") { line ->
+                def parts = line.split("\t")
+                if (parts[0] == "c" && parts[2] != parts[3]) {
+                    own.put(parts[3].replace("/", "."), parts[2].replace("/", "."))
+                }
+            }
+        }
+    }
+    // One step and no more: what Mojang calls Gui is GuiIngame there, and Gui is another class.
+    return own + names.collectEntries { from, to -> [(from): own.getOrDefault(to, to)] }
 }
 
 def anyOf = { Collection<String> words ->

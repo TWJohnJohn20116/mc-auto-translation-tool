@@ -77,6 +77,9 @@ tasks.register("verifyLoaderSelection", JavaExec) {
 
 test { enabled = false }
 build.dependsOn verifyBundle, verifyLoaderSelection
+// `jar` above pulls in nothing but each member's `remapJar`. 1.12.2 has the mixins of the later versions, and a target
+// one of them misses would only show in the game.
+build.dependsOn ":platform-fabric-1.12.2:verifyMixinConfigCoverage", ":platform-fabric-1.12.2:verifyMixinTargets"
 
 // The Fabric Loader discovery harness is byte-identical across these seven bundles; it lives in
 // platforms/fabric/bundles/shared-test so a Loader API change is fixed once. The 1.20/1.21 and

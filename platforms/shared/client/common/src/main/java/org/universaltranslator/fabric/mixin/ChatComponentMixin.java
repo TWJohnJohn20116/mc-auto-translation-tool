@@ -4,7 +4,6 @@ import net.minecraft.client.gui.components.ChatComponent;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -42,29 +41,11 @@ abstract class ChatComponentMixin {
         // every line it adds as news and scroll on, unless it stands at the bottom.
         int scrolled = chatScrollbarPos;
         boolean news = newMessageSinceScroll;
-        int anchor = scrolled > 0 && scrolled < trimmedMessages.size()
-                ? universalTranslator$messagesUpTo(scrolled) : 0;
+        int anchor = ChatMessages.messagesUpTo(trimmedMessages, scrolled);
         rescaleChat();
         if (anchor > 0) {
-            int row = 0;
-            while (row < trimmedMessages.size() - 1 && universalTranslator$messagesUpTo(row) < anchor) {
-                row++;
-            }
-            chatScrollbarPos = Math.max(0, Math.min(row, trimmedMessages.size() - getLinesPerPage()));
+            chatScrollbarPos = ChatMessages.rowAt(trimmedMessages, anchor, getLinesPerPage());
         }
         newMessageSinceScroll = news && chatScrollbarPos > 0;
-    }
-
-    /** How many messages the rows from the newest up to {@code row} belong to. */
-    @Unique
-    private int universalTranslator$messagesUpTo(int row) {
-        int messages = 0;
-        for (int index = 0; index <= row; index++) {
-            // The newest row comes first, so a message begins with its last line.
-            if (ChatMessages.endsMessage(trimmedMessages.get(index))) {
-                messages++;
-            }
-        }
-        return messages;
     }
 }

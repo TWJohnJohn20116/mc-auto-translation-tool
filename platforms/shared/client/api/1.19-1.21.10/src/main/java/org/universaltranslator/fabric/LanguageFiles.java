@@ -12,6 +12,6 @@ final class LanguageFiles {
 
     /** The files for {@code code} of the game and of every resource pack, in the order they are applied. */
     static List<Resource> of(ResourceManager resources, String code) {
-        return resources.getResourceStack(GameIds.of("minecraft", "lang/" + code + ".json"));
+        return resources.getResourceStack(GameIds.of("minecraft", LanguageFormat.path(code)));
     }
 }

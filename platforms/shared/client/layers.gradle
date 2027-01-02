@@ -9,7 +9,7 @@
 //     layersOf(someDirectory, "1.21.4")   // the same rule for another directory; "common" is left out
 
 // In release order. 26.4.1 is a hotfix of 26.4 and compiles exactly the same sources.
-ext.clientVersions = ["1.13", "1.13.1", "1.13.2", "1.14", "1.14.1", "1.14.2", "1.14.3", "1.14.4",
+ext.clientVersions = ["1.12.2", "1.13", "1.13.1", "1.13.2", "1.14", "1.14.1", "1.14.2", "1.14.3", "1.14.4",
                       "1.15", "1.15.1", "1.15.2",
                       "1.16", "1.16.1", "1.16.2", "1.16.3", "1.16.4", "1.16.5", "1.17", "1.17.1",
                       "1.18", "1.18.1", "1.18.2", "1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4",
@@ -17,6 +17,8 @@ ext.clientVersions = ["1.13", "1.13.1", "1.13.2", "1.14", "1.14.1", "1.14.2", "1
                       "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8",
                       "1.21.9", "1.21.10", "1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4"]
 def versions = ext.clientVersions
+// Found from here and not from the root project: Forge 1.12.2 is a build of its own.
+def sharedRoot = buildscript.sourceFile.parentFile
 // The project of Minecraft 1.13 is named after the 1.13.0 its bundle carries.
 def hotfixes = ["26.4.1": "26.4", "1.13.0": "1.13"]
 
@@ -44,11 +46,11 @@ ext.layersOf = { File root, version ->
         int last = versions.indexOf(ends.last())
         // A name this rule cannot read would never be mounted, and Gradle would not say a word about it.
         if (ends.size() > 2 || first < 0 || last < first || (ends.size() == 2 && first == last)) {
-            throw new GradleException("${rootProject.relativePath(new File(root, name))} is not named " +
+            throw new GradleException("${new File(root, name)} is not named " +
                     "<first>-<last> or <version> after versions in platforms/shared/client/layers.gradle")
         }
         return first <= index && index <= last
     }
 }
 def layersOf = ext.layersOf
-ext.clientLayersOf = { version -> layersOf(rootProject.file("platforms/shared/client/api"), version) }
+ext.clientLayersOf = { version -> layersOf(new File(sharedRoot, "api"), version) }

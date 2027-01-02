@@ -37,7 +37,7 @@ platforms/
 │  ├─ 26.x/               # Fabric 26.1 through 26.4.1
 │  │  ├─ versions/
 │  │  └─ bundle/          # Aggregates 26.x
-│  ├─ shared/client-1.13-26.x/  # Entry point, loader glue and build scripts of Fabric 1.13 and later
+│  ├─ shared/client/  # Entry point, loader glue and build scripts of Fabric 1.13 and later
 │  └─ modmenu/            # Shared ModMenu API compatibility layer
 ├─ forge/
 │  ├─ legacy/             # Forge 1.8.9 & 1.12.2 (ForgeGradle 2.x, Gradle 4.9 wrapper)

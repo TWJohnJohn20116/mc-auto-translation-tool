@@ -98,6 +98,31 @@ public final class ChatMessages {
         return GameGui.endsMessage(row);
     }
 
+    /** How many messages the rows from the newest up to {@code row} belong to, and 0 where the chat is not scrolled. */
+    public static int messagesUpTo(List<?> rows, int row) {
+        int messages = 0;
+        if (row > 0 && row < rows.size()) {
+            for (Object kept : rows.subList(0, row + 1)) {
+                // The newest row comes first, so a message begins with its last line.
+                if (endsMessage(kept)) {
+                    messages++;
+                }
+            }
+        }
+        return messages;
+    }
+
+    /** The row the chat has to be scrolled to, so that it stands where {@link #messagesUpTo} counted {@code messages}. */
+    public static int rowAt(List<?> rows, int messages, int visibleRows) {
+        int row = 0;
+        for (int seen = 0; row < rows.size(); row++) {
+            if (endsMessage(rows.get(row)) && ++seen == messages) {
+                break;
+            }
+        }
+        return Math.max(0, Math.min(row, rows.size() - visibleRows));
+    }
+
     /** Whether a message on screen changed since the chat was laid out; answers true once. */
     public static boolean takeLayoutRequest() {
         long now = System.nanoTime();

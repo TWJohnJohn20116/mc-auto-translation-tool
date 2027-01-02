@@ -20,7 +20,7 @@ flowchart TD
     end
 
     subgraph Layer2 [第 2 層：跨版本共用層 Shared Layers]
-        SharedFab["platforms/fabric/shared/client-1.13-26.x<br/>(Fabric 1.13 以上的入口類別、事件與建置腳本)"]
+        SharedFab["platforms/fabric/shared/client<br/>(Fabric 1.13 以上的入口類別、事件與建置腳本)"]
         SharedClient["platforms/shared/client<br/>(Fabric / Forge / NeoForge 1.13 以上共用畫面、HUD 與 mixin)"]
         SharedForge["platforms/forge/shared<br/>(Forge 入口類別、事件與 mixin 設定)"]
     end
@@ -77,7 +77,7 @@ flowchart TD
 
 > 本文件只做速查：每個 bundle 的版本數以 `docs/Zh-cn/BUILDING.md` 對應章節為權威（該檔逐 bundle 說明，
 > 新增版本時只改那裡），目錄路徑與目錄內容以 `settings.gradle` 的 `projectDir` 及實際目錄為權威；
-> 共用層的掛載關係以各層的 `*.gradle`（例如 `platforms/fabric/shared/client-1.13-26.x/client.gradle`）為權威。
+> 共用層的掛載關係以各層的 `*.gradle`（例如 `platforms/fabric/shared/client/client.gradle`）為權威。
 > 本文件只在整批增減時跟著動。
 
 ---
@@ -99,7 +99,7 @@ flowchart TD
 3. **Forge 共用層**：
    - `platforms/forge/shared/` 只放 Forge 的入口類別、載入器事件與 mixin 設定；1.16.5 以上的畫面與翻譯都在下一項的共用層。
 4. **1.13 以上三載入器共用層**：
-   - 從 Minecraft 1.13 起，三個載入器都以 Mojang 名稱編譯（1.14.4 之前官方沒有公布名稱，共用程式用到的名稱列在 `platforms/fabric/shared/client-1.13-26.x/mappings/`），所以畫面、執行環境、HUD 與 mixin 只有 `platforms/shared/client/` 一份；Fabric、Forge、NeoForge 各自只留入口類別與 metadata。
+   - 從 Minecraft 1.13 起，三個載入器都以 Mojang 名稱編譯（1.14.4 之前官方沒有公布名稱，共用程式用到的名稱列在 `platforms/fabric/shared/client/mappings/`），所以畫面、執行環境、HUD 與 mixin 只有 `platforms/shared/client/` 一份；Fabric、Forge、NeoForge 各自只留入口類別與 metadata。
    - `common/` 是所有版本相同的部分；`api/<版本範圍>/` 只放少數直接接觸遊戲 API 的薄類別，目錄名稱就是掛載規則，由 `platforms/shared/client/layers.gradle` 解讀。舊版只是名稱不同的類別與方法記在 `names/<版本範圍>/`，編譯前由 `names.gradle` 換名。`validateDualLayerApiParity` 會擋下重複、缺少與內容不同步的檔案。
 5. **NeoForge 座標層**：
    - `platforms/neoforge/<版本>/build.gradle` 只有座標（Minecraft 版本、NeoForge 版本、Java release 與載入器相依範圍）；

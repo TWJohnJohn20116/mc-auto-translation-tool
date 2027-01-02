@@ -4,10 +4,10 @@ Fabric, Forge and NeoForge all compile against Mojang's names from 1.13 on (Fabr
 Mojang mappings, 26.x because the game ships with them; Forge 1.16.5 uses MCP's class names, see Names below), so
 one copy of the screens, the text handling, the HUD capsule and the mixins serves all three. Up to 1.15.2 only
 Fabric builds it, and up to 1.14.3, where Mojang published no names, the ones these sources use are listed in
-`platforms/fabric/shared/client-1.13-26.x/mappings`. `sources.gradle` in this directory mounts it; a loader adds its
+`platforms/fabric/shared/client/mappings`. `sources.gradle` in this directory mounts it; a loader adds its
 entry point and its metadata:
 
-- Fabric: `platforms/fabric/shared/client-1.13-26.x`.
+- Fabric: `platforms/fabric/shared/client`.
 - Forge: `platforms/forge/shared/entrypoints` and `platforms/forge/shared/mixins`, applied by
   `platforms/forge/shared.gradle` and, for 1.16.5 to 1.20.1, by `platforms/forge/modern/shared.gradle`.
 - NeoForge: `platforms/neoforge/shared/entrypoints` and `platforms/neoforge/shared/metadata`, applied by

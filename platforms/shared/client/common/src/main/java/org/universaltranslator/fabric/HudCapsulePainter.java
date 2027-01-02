@@ -50,7 +50,7 @@ public final class HudCapsulePainter {
 
     /** Takes effect and is stored at once, like a key chosen in the controls of the game. */
     static void changeKey(InputConstants.Key key) {
-        SHOW.setKey(key);
+        ChosenKey.set(SHOW, key);
         KeyMapping.resetMapping();
         Minecraft.getInstance().options.save();
     }
@@ -128,7 +128,7 @@ public final class HudCapsulePainter {
     }
 
     private static String name(KeyMapping key) {
-        return key == null || key.isUnbound() ? "" : KeyNames.of(key);
+        return key == null || !ChosenKey.isSet(key) ? "" : KeyNames.of(key);
     }
 
     private static int width(Font font, String value, long now) {

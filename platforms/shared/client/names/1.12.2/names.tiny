@@ -1,0 +1,246 @@
+tiny	2	0	official	srg	named
+c	bib	net/minecraft/client/Minecraft	net/minecraft/client/Minecraft
+	f	Lbid;	t	field_71474_y	options
+	f	Lbip;	k	field_71466_p	font
+	f	Lbiq;	q	field_71456_v	gui
+	f	Lblk;	m	field_71462_r	screen
+	f	Lbsb;	f	field_71441_e	level
+	f	Lbud;	h	field_71439_g	player
+	f	I	d	field_71443_c	displayWidth
+	f	I	e	field_71440_d	displayHeight
+	m	()Lbib;	z	func_71410_x	getInstance
+	m	()Lbrz;	v	func_147114_u	getConnection
+	m	()Lbii;	K	func_110432_I	getUser
+	m	()Lbse;	C	func_147104_D	getCurrentServer
+	m	()V	t	func_71407_l	tick
+	m	(Lblk;)V	a	func_147108_a	setScreen
+	m	()Lcdr;	N	func_110434_K	getTextureManager
+	m	()Lcho;	U	func_147118_V	getSoundManager
+	m	()V	W	func_152348_aa	handleGlobalKeys
+	m	(Ljava/lang/Runnable;)Lcom/google/common/util/concurrent/ListenableFuture;	a	func_152344_a	execute
+c	bid	net/minecraft/client/settings/GameSettings	net/minecraft/client/Options
+	f	Z	av	field_74319_N	hideGui
+	f	[Lbhy;	as	field_74324_K	keyMappings
+	m	()V	a	func_74300_a	load
+	m	()V	b	func_74303_b	save
+	m	(I)Ljava/lang/String;	a	func_74298_c	keyName
+c	bhy	net/minecraft/client/settings/KeyBinding	net/minecraft/client/KeyMapping
+	m	()I	j	func_151463_i	getKeyCode
+	m	(I)V	b	func_151462_b	setKeyCode
+	m	()Z	g	func_151468_f	consumeClick
+	m	()Z	e	func_151470_d	isDown
+	m	()V	c	func_74508_b	resetMapping
+c	bii	net/minecraft/util/Session	net/minecraft/client/User
+	m	()Ljava/lang/String;	c	func_111285_a	getName
+c	bip	net/minecraft/client/gui/FontRenderer	net/minecraft/client/gui/Font
+	m	(Ljava/lang/String;)I	a	func_78256_a	width
+	m	(Ljava/lang/String;FFI)I	a	func_175063_a	drawShadow
+	m	(Ljava/lang/String;III)I	a	func_78276_b	draw
+	m	(Ljava/lang/String;FFIZ)I	a	func_175065_a	drawInternal
+	m	(Ljava/lang/String;IIIIZ)I	a	func_78274_b	drawAligned
+c	bir	net/minecraft/client/gui/Gui	net/minecraft/client/gui/GuiComponent
+	m	(IIIII)V	a	func_73734_a	fill
+	m	(IIFFIIIIFF)V	a	func_152125_a	blit
+c	biq	net/minecraft/client/gui/GuiIngame	net/minecraft/client/gui/Gui
+	m	()Lbjb;	d	func_146158_b	getChat
+	m	(F)V	a	func_175180_a	render
+	m	(Lbhg;Lbit;)V	a	func_180475_a	displayScoreboardSidebar
+	m	(Lhh;Z)V	a	func_175188_a	setOverlayMessage
+c	bit	net/minecraft/client/gui/ScaledResolution	net/minecraft/client/gui/ScaledResolution
+	m	()I	a	func_78326_a	getScaledWidth
+	m	()I	b	func_78328_b	getScaledHeight
+	m	()I	e	func_78325_e	getScaleFactor
+c	bhx	net/minecraft/client/gui/ChatLine	net/minecraft/client/GuiMessage
+	m	()Lhh;	a	func_151461_a	getMessage
+c	bjb	net/minecraft/client/gui/GuiNewChat	net/minecraft/client/gui/components/ChatComponent
+	f	Ljava/util/List;	i	field_146253_i	trimmedMessages
+	f	I	j	field_146250_j	chatScrollbarPos
+	f	Z	k	field_146251_k	newMessageSinceScroll
+	m	(I)V	a	func_146230_a	render
+	m	(Lhh;)V	a	func_146227_a	addMessage
+	m	(Lhh;IIZ)V	a	func_146237_a	addMessage
+	m	()V	a	func_146245_b	rescaleChat
+	m	()I	h	func_146232_i	getLinesPerPage
+	m	(II)Lhh;	a	func_146236_a	getClickedComponentAt
+c	bjc	net/minecraft/client/gui/GuiUtilRenderComponents	net/minecraft/client/gui/components/ComponentRenderUtils
+	m	(Lhh;ILbip;ZZ)Ljava/util/List;	a	func_178908_a	wrapComponents
+c	biz	net/minecraft/client/gui/GuiBossOverlay	net/minecraft/client/gui/components/BossHealthOverlay
+	m	()V	a	func_184051_a	render
+c	bjq	net/minecraft/client/gui/GuiPlayerTabOverlay	net/minecraft/client/gui/components/PlayerTabOverlay
+	m	(ILbhk;Lbhg;)V	a	func_175249_a	render
+c	bja	net/minecraft/client/gui/GuiButton	net/minecraft/client/gui/components/Button
+	f	I	h	field_146128_h	x
+	f	I	i	field_146129_i	y
+	f	I	f	field_146120_f	width
+	f	I	g	field_146121_g	height
+	m	(Lbib;IIF)V	a	func_191745_a	render
+	m	(Lbib;II)Z	b	func_146116_c	isPressed
+c	bje	net/minecraft/client/gui/GuiTextField	net/minecraft/client/gui/components/EditBox
+	f	I	a	field_146209_f	x
+	f	I	f	field_146210_g	y
+	m	()V	g	func_146194_f	renderButton
+	m	(Ljava/lang/String;)V	a	func_146180_a	setValue
+	m	()Ljava/lang/String;	b	func_146179_b	getValue
+	m	(I)V	f	func_146203_f	setMaxLength
+	m	(Z)V	a	func_146185_a	setBordered
+	m	(I)V	g	func_146193_g	setTextColor
+	m	(I)V	e	func_146190_e	moveCursorTo
+	m	()I	i	func_146198_h	getCursorPosition
+	m	(I)V	i	func_146199_i	setHighlightPos
+	m	()I	o	func_146186_n	getSelectionEnd
+	m	(Z)V	b	func_146195_b	setFocus
+	m	()Z	m	func_146206_l	isFocused
+	m	(III)Z	a	func_146192_a	mouseClicked
+	m	(CI)Z	a	func_146201_a	keyTyped
+	m	()V	a	func_146178_a	tick
+c	blk	net/minecraft/client/gui/GuiScreen	net/minecraft/client/gui/screens/Screen
+	f	Lbib;	j	field_146297_k	minecraft
+	f	Lbip;	q	field_146289_q	font
+	f	I	l	field_146294_l	width
+	f	I	m	field_146295_m	height
+	f	Ljava/util/List;	n	field_146292_n	buttons
+	m	()V	b	func_73866_w_	init
+	m	(Lbib;II)V	a	func_146280_a	init
+	m	(IIF)V	a	func_73863_a	render
+	m	()V	c	func_146276_q_	renderBackground
+	m	()V	m	func_146281_b	removed
+	m	()V	e	func_73876_c	tick
+	m	()Z	d	func_73868_f	isPauseScreen
+	m	()V	k	func_146274_d	handleMouse
+	m	()V	l	func_146282_l	handleKeyboard
+	m	()Z	s	func_146272_n	hasShiftDown
+	m	()Z	r	func_146271_m	hasControlDown
+	m	()Z	t	func_175283_s	hasAltDown
+	m	(I)Z	g	func_175278_g	isSelectAll
+	m	(I)Z	f	func_175280_f	isCopy
+	m	(I)Z	e	func_175279_e	isPaste
+	m	(I)Z	d	func_175277_d	isCut
+	m	()Ljava/lang/String;	o	func_146277_j	getClipboard
+	m	(Ljava/lang/String;)V	e	func_146275_d	setClipboard
+	m	(Ljava/lang/String;II)V	a	func_146279_a	renderTooltip
+	m	(Laip;)Ljava/util/List;	a	func_191927_a	getTooltipFromItem
+c	bkn	net/minecraft/client/gui/GuiChat	net/minecraft/client/gui/screens/ChatScreen
+c	blc	net/minecraft/client/gui/GuiLanguage	net/minecraft/client/gui/screens/LanguageSelectScreen
+	m	()V	b	func_73866_w_	init
+	m	(IIF)V	a	func_73863_a	render
+c	blr	net/minecraft/client/gui/GuiMainMenu	net/minecraft/client/gui/screens/TitleScreen
+	f	Ljava/lang/String;	i	field_73975_c	splash
+	m	(IIF)V	a	func_73863_a	render
+c	bnb	net/minecraft/client/gui/inventory/GuiEditSign	net/minecraft/client/gui/screens/inventory/SignEditScreen
+	m	(IIF)V	a	func_73863_a	render
+c	biv	net/minecraft/client/gui/chat/NarratorChatListener	net/minecraft/client/gui/chat/NarratorChatListener
+	f	Lbiv;	a	field_193643_a	INSTANCE
+	m	()V	b	func_193642_b	clear
+	m	(Lhf;Lhh;)V	a	func_192576_a	handle
+c	hf	net/minecraft/util/text/ChatType	net/minecraft/network/chat/ChatType
+	f	Lhf;	b	SYSTEM	SYSTEM
+c	bud	net/minecraft/client/entity/EntityPlayerSP	net/minecraft/client/player/LocalPlayer
+	m	(Ljava/lang/String;)V	g	func_71165_d	chat
+c	bsb	net/minecraft/client/multiplayer/WorldClient	net/minecraft/client/multiplayer/MultiPlayerLevel
+c	bse	net/minecraft/client/multiplayer/ServerData	net/minecraft/client/multiplayer/ServerData
+	f	Ljava/lang/String;	b	field_78845_b	ip
+c	brz	net/minecraft/client/network/NetHandlerPlayClient	net/minecraft/client/multiplayer/ClientPacketListener
+	m	()Ljava/util/Collection;	d	func_175106_d	getOnlinePlayers
+c	bsc	net/minecraft/client/network/NetworkPlayerInfo	net/minecraft/client/multiplayer/PlayerInfo
+	m	()Lcom/mojang/authlib/GameProfile;	a	func_178845_a	getProfile
+c	bus	net/minecraft/client/renderer/GlStateManager	com/mojang/blaze3d/platform/GlStateManager
+	m	()V	k	func_179126_j	enableDepthTest
+	m	()V	m	func_179147_l	enableBlend
+	m	()V	l	func_179084_k	disableBlend
+	m	()V	e	func_179141_d	enableAlphaTest
+	m	()V	d	func_179118_c	disableAlphaTest
+	m	()V	y	func_179098_w	enableTexture
+	m	()V	z	func_179090_x	disableTexture
+	m	(FFFF)V	c	func_179131_c	color4f
+	m	(IIII)V	a	func_179120_a	blendFuncSeparate
+c	cii	net/minecraft/client/renderer/OpenGlHelper	com/mojang/blaze3d/platform/GLX
+	m	(Ljava/io/File;)V	a	func_188786_a	openFile
+c	bve	net/minecraft/client/renderer/Tessellator	com/mojang/blaze3d/vertex/Tesselator
+	m	()Lbuk;	c	func_178180_c	getBuilder
+	m	()V	b	func_78381_a	end
+c	buk	net/minecraft/client/renderer/BufferBuilder	com/mojang/blaze3d/vertex/BufferBuilder
+	m	(ILcea;)V	a	func_181668_a	begin
+	m	(DDD)Lbuk;	b	func_181662_b	vertex
+	m	(IIII)Lbuk;	b	func_181669_b	color
+	m	()V	d	func_181675_d	endVertex
+c	cea	net/minecraft/client/renderer/vertex/VertexFormat	com/mojang/blaze3d/vertex/VertexFormat
+c	cdy	net/minecraft/client/renderer/vertex/DefaultVertexFormats	com/mojang/blaze3d/vertex/DefaultVertexFormat
+	f	Lcea;	f	field_181706_f	POSITION_COLOR
+c	cdr	net/minecraft/client/renderer/texture/TextureManager	net/minecraft/client/renderer/texture/TextureManager
+	m	(Lnf;)V	a	func_110577_a	bind
+c	cgt	net/minecraft/client/audio/ISound	net/minecraft/client/resources/sounds/SoundInstance
+c	cgp	net/minecraft/client/audio/PositionedSoundRecord	net/minecraft/client/resources/sounds/SimpleSoundInstance
+	m	(Lqe;F)Lcgp;	a	func_184371_a	forUI
+c	cho	net/minecraft/client/audio/SoundHandler	net/minecraft/client/sounds/SoundManager
+	m	(Lcgt;)V	a	func_147682_a	play
+c	qf	net/minecraft/init/SoundEvents	net/minecraft/sounds/SoundEvents
+	f	Lqe;	ic	field_187909_gi	UI_BUTTON_CLICK
+c	qe	net/minecraft/util/SoundEvent	net/minecraft/sounds/SoundEvent
+c	cfb	net/minecraft/client/resources/Locale	net/minecraft/client/resources/language/Locale
+	m	(Lcep;Ljava/util/List;)V	a	func_135022_a	loadFrom
+c	ceo	net/minecraft/client/resources/IResource	net/minecraft/server/packs/resources/Resource
+	m	()Ljava/io/InputStream;	b	func_110527_b	getInputStream
+	m	()Ljava/lang/String;	d	func_177240_d	getSourceName
+c	cep	net/minecraft/client/resources/IResourceManager	net/minecraft/server/packs/resources/ResourceManager
+	m	(Lnf;)Ljava/util/List;	b	func_135056_b	getResources
+c	cer	net/minecraft/client/resources/IResourcePack	net/minecraft/server/packs/Pack
+	m	()Ljava/util/Set;	c	func_110587_b	getNamespaces
+c	ceg	net/minecraft/client/resources/DefaultResourcePack	net/minecraft/server/packs/VanillaPack
+	m	()Ljava/util/Set;	c	func_110587_b	getNamespaces
+c	nf	net/minecraft/util/ResourceLocation	net/minecraft/resources/ResourceLocation
+c	rl	net/minecraft/profiler/Profiler	net/minecraft/util/profiling/ProfilerFiller
+	m	(Ljava/lang/String;)V	a	func_76320_a	push
+	m	()V	b	func_76319_b	pop
+c	aip	net/minecraft/item/ItemStack	net/minecraft/world/item/ItemStack
+c	a	net/minecraft/util/text/TextFormatting	net/minecraft/ChatFormatting
+	f	La;	l	AQUA	AQUA
+	f	La;	m	RED	RED
+	f	La;	r	BOLD	BOLD
+	f	La;	u	ITALIC	ITALIC
+	f	La;	t	UNDERLINE	UNDERLINE
+	f	La;	s	STRIKETHROUGH	STRIKETHROUGH
+	f	La;	q	OBFUSCATED	OBFUSCATED
+	f	La;	v	RESET	RESET
+	f	La;	g	GOLD	GOLD
+	f	La;	k	GREEN	GREEN
+	f	La;	n	LIGHT_PURPLE	LIGHT_PURPLE
+	f	La;	o	YELLOW	YELLOW
+	f	La;	p	WHITE	WHITE
+c	hh	net/minecraft/util/text/ITextComponent	net/minecraft/network/chat/Component
+	m	()Ljava/lang/String;	e	func_150261_e	getContents
+	m	()Ljava/lang/String;	c	func_150260_c	getString
+	m	()Ljava/util/List;	a	func_150253_a	getSiblings
+	m	()Lhn;	b	func_150256_b	getStyle
+	m	(Lhn;)Lhh;	a	func_150255_a	setStyle
+	m	(Lhh;)Lhh;	a	func_150257_a	append
+c	he	net/minecraft/util/text/TextComponentBase	net/minecraft/network/chat/BaseComponent
+	m	()Ljava/lang/String;	c	func_150260_c	getString
+	m	()Ljava/util/List;	a	func_150253_a	getSiblings
+	m	()Lhn;	b	func_150256_b	getStyle
+	m	(Lhn;)Lhh;	a	func_150255_a	setStyle
+	m	(Lhh;)Lhh;	a	func_150257_a	append
+c	ho	net/minecraft/util/text/TextComponentString	net/minecraft/network/chat/TextComponent
+	m	()Ljava/lang/String;	e	func_150261_e	getContents
+c	hp	net/minecraft/util/text/TextComponentTranslation	net/minecraft/network/chat/TranslatableComponent
+	m	()Ljava/lang/String;	e	func_150261_e	getContents
+c	hn	net/minecraft/util/text/Style	net/minecraft/network/chat/Style
+	m	()Ljava/lang/String;	k	func_150218_j	getLegacyFormatCodes
+	m	()La;	a	func_150215_a	getColor
+	m	()Lhg;	h	func_150235_h	getClickEvent
+	m	()Lhj;	i	func_150210_i	getHoverEvent
+	m	()Lhn;	n	func_150206_m	flatCopy
+	m	()Z	g	func_150229_g	isEmpty
+	m	(Ljava/lang/Boolean;)Lhn;	a	func_150227_a	setBold
+	m	(Ljava/lang/Boolean;)Lhn;	b	func_150217_b	setItalic
+	m	(Ljava/lang/Boolean;)Lhn;	c	func_150225_c	setStrikethrough
+	m	(Ljava/lang/Boolean;)Lhn;	d	func_150228_d	setUnderlined
+	m	(Ljava/lang/Boolean;)Lhn;	e	func_150237_e	setObfuscated
+	m	(La;)Lhn;	a	func_150238_a	setColor
+	m	(Lhg;)Lhn;	a	func_150241_a	setClickEvent
+	m	(Lhj;)Lhn;	a	func_150209_a	setHoverEvent
+c	hg	net/minecraft/util/text/event/ClickEvent	net/minecraft/network/chat/ClickEvent
+	m	()Ljava/lang/String;	b	func_150668_b	getValue
+c	hj	net/minecraft/util/text/event/HoverEvent	net/minecraft/network/chat/HoverEvent
+	m	()Lhh;	b	func_150702_b	getValue
+c	hj$a	net/minecraft/util/text/event/HoverEvent$Action	net/minecraft/network/chat/HoverEvent$Action
+	f	Lhj$a;	a	SHOW_TEXT	SHOW_TEXT

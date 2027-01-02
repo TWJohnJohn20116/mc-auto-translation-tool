@@ -8,10 +8,13 @@ buildscript {
     }
 }
 
+// Forge 1.12.2, a standalone build: ForgeGradle for it needs Gradle 4 and Java 8. The sources are the ones every other
+// loader has. Only what the mixins do elsewhere is written here; see GameHooks.
 apply plugin: "net.minecraftforge.gradle"
 
+def repositoryRoot = file("../../../..")
 def releaseProperties = new Properties()
-file("../../../../gradle.properties").withInputStream { releaseProperties.load(it) }
+new File(repositoryRoot, "gradle.properties").withInputStream { releaseProperties.load(it) }
 
 version = releaseProperties.getProperty("mod_version")
 group = "org.universaltranslator"
@@ -23,63 +26,101 @@ tasks.withType(JavaCompile) {
     options.encoding = "UTF-8"
 }
 
+ext.gameVersion = "1.12.2"
+apply from: new File(repositoryRoot, "platforms/shared/client/sources.gradle")
+apply from: new File(repositoryRoot, "platforms/shared/lang/lang-files.gradle")
+
+// names.tiny in the form ForgeGradle reads. It looks for the mappings of MCP among its downloads before it asks the
+// net, and takes a file without a checksum as it is. The version follows the content, because what ForgeGradle
+// makes of the game is kept under it.
+def namesTable = new File(repositoryRoot, "platforms/shared/client/names/${gameVersion}/names.tiny")
+def namesChannel = "snapshot_nodoc"
+def namesVersion = "translator-" + java.security.MessageDigest.getInstance("SHA-1")
+        .digest(namesTable.bytes).encodeHex().toString().substring(0, 12)
+def namesFile = new File(gradle.gradleUserHomeDir, "caches/forge_gradle/maven_downloader/de/oceanlabs/mcp/" +
+        "mcp_${namesChannel}/${namesVersion}/mcp_${namesChannel}-${namesVersion}.zip")
+if (!namesFile.isFile()) {
+    def header = "searge,name,side,desc"
+    def members = [f: [header] as LinkedHashSet, m: [header] as LinkedHashSet]
+    namesTable.eachLine("UTF-8") { line ->
+        def parts = line.split("\t")
+        // A name Forge itself gave the member has no number, and stays what it is.
+        if (parts[0].isEmpty() && parts[4] ==~ /(func|field)_.*/) {
+            members[parts[1]].add("${parts[4]},${parts[5]},2,".toString())
+        }
+    }
+    namesFile.parentFile.mkdirs()
+    def unfinished = new File(namesFile.path + ".tmp")
+    new java.util.zip.ZipOutputStream(unfinished.newOutputStream()).withCloseable { zip ->
+        [f: "fields.csv", m: "methods.csv"].each { kind, name ->
+            zip.putNextEntry(new java.util.zip.ZipEntry(name))
+            zip.write((members[kind].join("\n") + "\n").getBytes("UTF-8"))
+            zip.closeEntry()
+        }
+    }
+    if (!unfinished.renameTo(namesFile)) {
+        throw new GradleException("Cannot write ${namesFile}")
+    }
+}
+
 minecraft {
-    mappings channel: "stable", version: "39-1.12"
+    mappings channel: namesChannel, version: namesVersion
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:1.12.2-14.23.5.2860"
 }
 
-sourceSets.main.java.srcDirs += [
-        "../../../../translator-core/src/main/java",
-        "../../shared/legacy-common/src/main/java"
-]
-sourceSets.main.resources.srcDir file("../../../../platforms/shared/lang/legacy-forge")
+withNamesOf("forge", gameSourceDirs + [file("src/main/java")])
+def namedSources = new File(buildDir, "generated/client-names")
+sourceSets {
+    main {
+        java.srcDirs = [new File(repositoryRoot, "translator-core/src/main/java"), namedSources]
+        java.exclude "**/mixin/**"
+        java.exclude "**/FabricClientBootstrapBase.java"
+        gameResourceDirs.each { resources.srcDir it }
+        resources.srcDir langFiles
+    }
+}
+compileJava.dependsOn "nameClientSources"
 
 processResources {
+    dependsOn "writeLangFiles"
     filteringCharset = "UTF-8"
     inputs.property "version", project.version
-    // Same one-source icon as 1.8.9 (and as every other release JAR): the entry is copied from
-    // platforms/shared/lang/json by path because this build is standalone. Only the icon — the
-    // 1.13+ lang JSON in that directory is never read by 1.12.2.
-    // mcmod.info's logoFile goes through the same getClass().getResourceAsStream(logoFile) as 1.8.9
-    // (see that build), hence the leading slash: it is a classpath name, not an assets/ path.
-    from("../../../../platforms/shared/lang/json/assets/universal_translator/icon.png") {
+    from(new File(repositoryRoot, "platforms/shared/lang/json/assets/universal_translator/icon.png")) {
         into "assets/universal_translator"
     }
     filesMatching("mcmod.info") {
         expand version: project.version
     }
-    // Minecraft 1.11 renamed the language files from en_US.lang to en_us.lang while 1.8.9, which
-    // shares this resource directory, still reads the uppercase name and one directory can hold one
-    // spelling. The lowercase alias is generated here so the two spellings cannot drift apart.
-    project.sourceSets.main.resources.srcDirs.each { resourceRoot ->
-        def langDir = new File(resourceRoot, "assets/universal_translator/lang")
-        if (langDir.isDirectory()) {
-            from(langDir) {
-                include "*.lang"
-                rename { String name -> name.toLowerCase(Locale.ROOT) }
-                into "assets/universal_translator/lang"
-            }
-        }
-    }
 }
+
+// What GameTransformer does shows only in the game: a method it does not find would leave a text untranslated. So it
+// is run here over the classes of the game.
+task verifyHooks(type: JavaExec) {
+    group = "verification"
+    description = "Checks that every hook finds its place in the classes of the game."
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    main = "org.universaltranslator.forge.core.HookCheck"
+    args namesTable.path
+}
+check.dependsOn verifyHooks
 
 jar {
     // These two builds are standalone Gradle builds whose rootProject is this directory, so
     // gradle/jar-contents.gradle (which resolves rootProject.file("LICENSE")) cannot be applied
-    // here. The attachment names are repeated instead, matching the other 46 release JARs; the
-    // verifier only requires a name starting with "LICENSE", so a bare LICENSE went unnoticed.
-    from("../../../../LICENSE") {
+    // here. The attachment names are repeated instead, matching the other release JARs.
+    from(new File(repositoryRoot, "LICENSE")) {
         rename { "LICENSE_universal_translator" }
     }
-    from("../../../../docs/en/THIRD_PARTY_OFFLINE.md") {
+    from(new File(repositoryRoot, "docs/en/THIRD_PARTY_OFFLINE.md")) {
         rename { "THIRD_PARTY_OFFLINE.md" }
     }
     manifest {
         attributes(
-                "FMLCorePlugin": "org.universaltranslator.forge.v1122.LegacyCorePlugin",
+                "FMLCorePlugin": "org.universaltranslator.forge.core.CorePlugin",
                 "FMLCorePluginContainsFMLMod": "true",
                 "ForceLoadAsMod": "true"
         )

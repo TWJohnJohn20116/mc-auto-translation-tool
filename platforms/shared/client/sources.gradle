@@ -1,4 +1,5 @@
-// The sources Fabric, Forge and NeoForge have in common from Minecraft 1.13 on. Up to 1.15.2 that is only Fabric.
+// The sources Fabric, Forge and NeoForge have in common from Minecraft 1.12.2 on. From 1.13 to 1.15.2 that is
+// only Fabric.
 //
 // Every one of these builds compiles against Mojang's names, so one copy of the screens, the text handling
 // and the mixins serves all three loaders. A loader adds only its entry point and its metadata.
@@ -11,10 +12,11 @@
 if (!project.ext.has("gameVersion")) {
     throw new GradleException("Set gameVersion before applying platforms/shared/client/sources.gradle")
 }
-apply from: rootProject.file("platforms/shared/client/layers.gradle")
+// Found from here and not from the root project: Forge 1.12.2 is a build of its own.
+def sharedRoot = buildscript.sourceFile.parentFile
+def fabricRoot = new File(sharedRoot.parentFile.parentFile, "fabric/shared")
+apply from: new File(sharedRoot, "layers.gradle")
 
-def sharedRoot = rootProject.file("platforms/shared/client")
-def fabricRoot = rootProject.file("platforms/fabric/shared")
 def sourceDirs = [
         new File(sharedRoot, "common/src/main/java"),
         // The parts shared with the older Fabric trees: the settings, the bootstrap and the translation
@@ -31,10 +33,10 @@ def resourceDirs = [new File(sharedRoot, "common/src/main/resources")]
 def missingDirs = (sourceDirs + resourceDirs).findAll { !it.isDirectory() }
 if (!missingDirs.isEmpty()) {
     throw new GradleException("Missing shared client directories for ${project.ext.gameVersion}: " +
-            missingDirs.collect { rootProject.relativePath(it) }.join(", "))
+            missingDirs.join(", "))
 }
 
 project.ext.gameSourceDirs = sourceDirs
 project.ext.gameResourceDirs = resourceDirs
 // project.ext.withNamesOf gives both these sources and the ones of the loader the names of this version.
-apply from: rootProject.file("platforms/shared/client/names.gradle")
+apply from: new File(sharedRoot, "names.gradle")

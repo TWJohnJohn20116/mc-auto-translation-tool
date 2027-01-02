@@ -149,6 +149,7 @@ class AffectedTargetsTest(unittest.TestCase):
             "platforms/fabric/1.20/versions/1.20.1/src/main/java/X.java": {"fabric-1.20.x", "fabric-1.20.1"},
             "platforms/fabric/1.21/shared/common/src/main/java/X.java": {"fabric-1.21.x"},
             "platforms/fabric/26.x/shared/common/src/client/java/X.java": {"fabric-26.x"},
+            "platforms/fabric/1.12/versions/1.12.2/build.gradle": set(),
             "platforms/fabric/1.13/bundle/build.gradle": set(),
             "platforms/fabric/1.14-1.15/bundle/build.gradle": set(),
             "platforms/fabric/1.0-1.8/shared/common/src/main/java/X.java": set(),
@@ -159,8 +160,8 @@ class AffectedTargetsTest(unittest.TestCase):
                 self.assertEqual(expected, self.selected(path))
         fabric = {name for name in self.all_names if name.startswith("fabric-")}
         for path in (
-            "platforms/fabric/shared/client-1.13-26.x/client.gradle",
-            "platforms/fabric/shared/client-1.13-26.x/mappings/1.13.2/names.tiny",
+            "platforms/fabric/shared/client/client.gradle",
+            "platforms/fabric/shared/client/mappings/1.13.2/names.tiny",
             "platforms/fabric/modmenu/modmenu.gradle",
             "platforms/fabric/bundles/shared-test/src/test/java/X.java",
         ):

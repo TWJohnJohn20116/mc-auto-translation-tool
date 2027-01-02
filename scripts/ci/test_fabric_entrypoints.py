@@ -18,7 +18,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 FABRIC = ROOT / "platforms" / "fabric"
 CLIENT_ENTRYPOINT = "org.universaltranslator.fabric.UniversalTranslatorFabricClient"
 MODMENU_ENTRYPOINT = "org.universaltranslator.fabric.ModMenuIntegration"
-CLIENT_ROOT = FABRIC / "shared" / "client-1.13-26.x"
+CLIENT_ROOT = FABRIC / "shared" / "client"
 CLIENT_TEMPLATE = CLIENT_ROOT / "src" / "main" / "resources" / "fabric.mod.json"
 
 

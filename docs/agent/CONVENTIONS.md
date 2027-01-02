@@ -13,14 +13,14 @@
   `1.12.2` 是獨立 Gradle 建置、路徑是相對字串，不套用這個腳本。
 - **Fabric 版本模組沒有自己的 `build.gradle`**：92 份版本級建置檔（`platforms/fabric/*/versions/<版本>/` 與
   `platforms/fabric/26.x/26.*/`）已收斂成樹級腳本（`platforms/fabric/<樹>/version.gradle`、
-  1.13–1.21 共用 `platforms/fabric/shared/client-1.13-26.x/version-remapped.gradle`）。
+  1.13–1.21 共用 `platforms/fabric/shared/client/version-remapped.gradle`）。
   `settings.gradle` 的 `fabricVersionBuildScript` 依專案目錄決定套哪一份，並以相對路徑設 `buildFileName`；
   座標由 `gradle.ext.fabricVersionCoordinate` 用專案名＋慣例鍵從 `gradle.properties` 讀出
   （`minecraft_<底線化版本>_version`、`yarn_..._mappings`、`loader_..._version`、`fabric_api_..._version`；1.13 起以
   Mojang 名稱編譯，沒有 yarn 鍵，1.13–1.15.2 也不用 Fabric API），
   唯一的例外鍵（1.20.1）集中在 `fabricIrregularCoordinates`。新增版本只改 `platformProjects`、
   `gradle.properties` 的鍵與 bundle 的 `supportedVersions`，**不要**再新增 `versions/<版本>/build.gradle`。
-- **Fabric 的 `fabric.mod.json` 每棵樹只有一份模板**（1.13 以上共用 `platforms/fabric/shared/client-1.13-26.x` 的那一份）：`platforms/fabric/<樹>/shared/common/src/main/resources/
+- **Fabric 的 `fabric.mod.json` 每棵樹只有一份模板**（1.13 以上共用 `platforms/fabric/shared/client` 的那一份）：`platforms/fabric/<樹>/shared/common/src/main/resources/
   fabric.mod.json`，由該樹的 `shared.gradle` 在建置期 `expand` 出版本專屬值（1.21 樹展開 `version`、
   `fabricMinecraftVersion`、`fabricLoaderVersion`；1.0-1.8 與 1.8-1.12 樹展開 `version`、`minecraftVersion`、
   `loaderVersion`）。**不要**在 `platforms/fabric/*/versions/<版本>/src/main/resources/` 再放一份——2026-11-14
@@ -103,11 +103,11 @@
   所以由 `platforms/fabric/{1.13,1.14-1.15,1.16,1.17-1.18,1.19,1.20,1.21,26.x}/bundle/build.gradle` 明確依賴。
 - **1.13 以上三個載入器共用同一份原始碼**：畫面、執行環境、HUD 與 mixin 都在 `platforms/shared/client`，
   Fabric、Forge、NeoForge 各自只有入口類別與 metadata。目錄名稱就是掛載規則（`api/1.20-1.21.5`、`api/26.4`，由
-  `platforms/shared/client/layers.gradle` 解讀；Forge 與 NeoForge 的 `shared/entrypoints`、mixin 設定，以及 Fabric `client-1.13-26.x` 的 `keys/`、`events/`、`own-assets/`、`mappings/`、`mixins/`、`outgoing-chat/`、`chat-image/` 也用同一條規則），不要另列一張表。
+  `platforms/shared/client/layers.gradle` 解讀；Forge 與 NeoForge 的 `shared/entrypoints`、mixin 設定，以及 Fabric `client` 的 `keys/`、`events/`、`own-assets/`、`mappings/`、`mixins/`、`outgoing-chat/`、`chat-image/` 也用同一條規則），不要另列一張表。
   只是改了名稱的類別或方法不要複製檔案：來源一律寫較新的 Mojang 名稱，舊名登記在 `names/<版本範圍>/{all,fabric,forge}.properties`，
   由 `names.gradle` 在編譯前換名（1.20 以上沒有對照表，直接編譯原始檔）。方法名稱的對照會套用到整份來源，只有同名且意義相同時才能加；
   引號內的 mixin 方法名稱不會被換，仍寫成 `method = {"舊名", "新名"}`。
-  Mojang 從 1.14.4 才公布名稱；更早的版本由 `platforms/fabric/shared/client-1.13-26.x/mappings/<版本範圍>/names.tiny`
+  Mojang 從 1.14.4 才公布名稱；更早的版本由 `platforms/fabric/shared/client/mappings/<版本範圍>/names.tiny`
   提供，只列共用程式用到的類別與成員，左欄是該版本載入器的中介名稱（1.13、1.13.1 為 Calamus，1.13.2 為
   Legacy Fabric，1.14 起為 Fabric）。共用層在 1.14.3 以前用到新的遊戲成員時要補進這些檔案，漏掉會編譯失敗。
   1.13–1.16.x 以 Java 8 編譯，共用層與涵蓋它的 `api/` 不得使用 Java 9 以後的語法或 API。

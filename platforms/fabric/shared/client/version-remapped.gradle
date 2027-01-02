@@ -1,0 +1,82 @@
+plugins {
+    id "net.fabricmc.fabric-loom-remap" version "${loom_version}"
+}
+
+// One build script for every module from 1.12.2 to 1.21, the generations that are obfuscated. They compile
+// against Mojang's names like 26.x does, so all of them share their sources, and Loom remaps the finished jar
+// to the intermediary names Fabric runs.
+apply from: rootProject.file("platforms/shared/client/layers.gradle")
+def loaderRoot = rootProject.file("platforms/fabric/shared/client")
+def moduleVersion = project.name.substring("platform-fabric-".length())
+
+ext.fabricMinecraftVersion = gradle.ext.fabricVersionCoordinate(project, "minecraft", "minecraft", "_version")
+ext.fabricLoaderVersion = gradle.ext.fabricVersionCoordinate(project, "loader", "loader", "_version")
+// Up to 1.13 there is no Fabric API and for 1.14 a different one for nearly every release, so this mod does without it there.
+def usesFabricApi = !project.ext.isBefore(moduleVersion, "1.16")
+if (usesFabricApi) {
+    ext.fabricApiVersion = gradle.ext.fabricVersionCoordinate(project, "fabricApi", "fabric_api", "_version")
+}
+
+// The tree is the directory this module lies in: platforms/fabric/<tree>/versions/<version>.
+ext.fabricTree = "platforms/fabric/${project.projectDir.parentFile.parentFile.name}"
+if (project.ext.fabricTree == "platforms/fabric/1.20") {
+    // Minecraft moved to Java 21 within this tree, so the table answers with both ends of it.
+    def ends = gradle.ext.treeJavaRelease.get("platforms/fabric/1.20/")
+    ext.fabricJavaRelease = project.ext.fabricMinecraftVersion in ["1.20.5", "1.20.6"] ? ends[1] : ends[0]
+}
+apply from: new File(loaderRoot, "client.gradle")
+
+// Fabric itself begins with 1.14. What runs mods on older versions brings its own intermediary names, and a jar has to
+// be remapped to the ones of the loader it will meet.
+def intermediaries = [
+        "1.12.2": "https://maven.ornithemc.net/releases/net/ornithemc/calamus-intermediary/" +
+                '%1$s/calamus-intermediary-%1$s-v2.jar',
+        "1.13.0": "https://maven.ornithemc.net/releases/net/ornithemc/calamus-intermediary/" +
+                '%1$s/calamus-intermediary-%1$s-v2.jar',
+        "1.13.1": "https://maven.ornithemc.net/releases/net/ornithemc/calamus-intermediary/" +
+                '%1$s/calamus-intermediary-%1$s-v2.jar',
+        "1.13.2": "https://maven.legacyfabric.net/net/legacyfabric/intermediary/" +
+                '%1$s/intermediary-%1$s-v2.jar'
+]
+if (intermediaries.containsKey(moduleVersion)) {
+    loom.intermediaryUrl = intermediaries[moduleVersion]
+}
+
+// Mojang publishes its names since 1.14.4. For the releases before, mappings/<range>/names.tiny gives the
+// classes and members the shared sources use the same names, keyed by the intermediary names above. Forge has to
+// read the ones of 1.12.2 too, so they lie with the shared sources, keyed by the names in the released game.
+def byReleasedNames = project.ext.isBefore(moduleVersion, "1.13")
+def ownNames = project.ext.layersOf(new File(loaderRoot, "mappings"), moduleVersion)
+        .collect { new File(loaderRoot, "mappings/${it}/names.tiny") }
+if (byReleasedNames) {
+    // Without the column of Forge, whose names mean nothing here.
+    def table = rootProject.file("platforms/shared/client/names/${moduleVersion}/names.tiny")
+    def copy = layout.buildDirectory.file("names/names.tiny").get().asFile
+    copy.parentFile.mkdirs()
+    copy.setText(table.readLines("UTF-8").collect { line ->
+        def parts = line.split("\t", -1).toList()
+        parts.remove(parts.size() - 2)
+        parts.join("\t")
+    }.join("\n") + "\n", "UTF-8")
+    ownNames.add(copy)
+}
+if (ownNames.size() != (project.ext.isBefore(moduleVersion, "1.14.4") ? 1 : 0) || !ownNames.every { it.isFile() }) {
+    throw new GradleException("${moduleVersion} finds ${ownNames.size()} names.tiny under " +
+            "${rootProject.relativePath(loaderRoot)}/mappings; the versions before 1.14.4, for which Mojang " +
+            "published no names, need exactly one and the others none")
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.ext.fabricMinecraftVersion}"
+    mappings !ownNames ? loom.officialMojangMappings() : loom.layered {
+        it.mappings(ownNames.first()) { file ->
+            if (byReleasedNames) {
+                file.mergeNamespace("official")
+            }
+        }
+    }
+    modImplementation "net.fabricmc:fabric-loader:${project.ext.fabricLoaderVersion}"
+    if (usesFabricApi) {
+        modImplementation "net.fabricmc.fabric-api:fabric-api:${project.ext.fabricApiVersion}"
+    }
+}

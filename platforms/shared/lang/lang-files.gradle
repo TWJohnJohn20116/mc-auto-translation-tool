@@ -1,0 +1,29 @@
+// The language files for Minecraft 1.12.2, which has one line with an equals sign for each text instead of JSON.
+//
+//     apply from: new File(sharedRoot, "lang/lang-files.gradle")
+//     sourceSets.main.resources.srcDir project.ext.langFiles
+import groovy.json.JsonSlurper
+
+def jsonRoot = new File(buildscript.sourceFile.parentFile, "json/assets/universal_translator/lang")
+def target = project.layout.buildDirectory.dir("generated/lang-files").get().asFile
+tasks.register("writeLangFiles") {
+    description = "Writes the language files in the format of Minecraft 1.12.2."
+    inputs.dir(jsonRoot).withPropertyName("json").withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(target)
+    doLast {
+        project.delete(target)
+        def directory = new File(target, "assets/universal_translator/lang")
+        directory.mkdirs()
+        jsonRoot.listFiles().findAll { it.name.endsWith(".json") }.each { source ->
+            def lines = new JsonSlurper().parse(source, "UTF-8").collect { key, text ->
+                // Such a text would end up cut off in the game.
+                if (key.contains("=") || key.startsWith("#") || text =~ /[\r\n]/) {
+                    throw new GradleException("${source.name}: '${key}' does not fit in one line of a .lang file")
+                }
+                return "${key}=${text}"
+            }
+            new File(directory, source.name.replace(".json", ".lang")).setText(lines.join("\n") + "\n", "UTF-8")
+        }
+    }
+}
+project.ext.langFiles = files(target) { builtBy "writeLangFiles" }

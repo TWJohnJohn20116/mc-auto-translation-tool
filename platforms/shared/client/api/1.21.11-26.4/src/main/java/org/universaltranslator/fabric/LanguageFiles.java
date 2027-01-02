@@ -13,6 +13,6 @@ final class LanguageFiles {
 
     /** The files for {@code code} of the game and of every resource pack, in the order they are applied. */
     static List<Resource> of(ResourceManager resources, String code) {
-        return resources.getResourceStack(Identifier.withDefaultNamespace("lang/" + code + ".json"));
+        return resources.getResourceStack(Identifier.withDefaultNamespace(LanguageFormat.path(code)));
     }
 }
