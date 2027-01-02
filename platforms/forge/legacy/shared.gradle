@@ -67,7 +67,7 @@ sourceSets {
         java.exclude "**/FabricClientBootstrapBase.java"
         gameResourceDirs.each { resources.srcDir it }
         resources.srcDir new File(shared, "main/resources")
-        resources.srcDir langFiles
+        resources.srcDir generatedDir("lang-files")
     }
     test {
         java.srcDirs = [new File(shared, "test/java")]
