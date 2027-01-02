@@ -176,6 +176,11 @@ public final class PersistentTranslationCache implements TranslationStore {
     private boolean flushing;
     /** Guarded by {@code this}. True when a mutation arrived while a flush was running. */
     private boolean dirty;
+    /**
+     * Guarded by {@code this}. True when a {@link #flush()} gave up waiting for the running write, which
+     * then has to make another pass however soon it comes: nobody else writes what that caller left.
+     */
+    private boolean flushAsked;
     /** Guarded by {@code this}. Entries written to memory but not yet to the file. */
     private int unsaved;
     /** Guarded by {@code this}. When the file was last rewritten, in wall-clock milliseconds. */
@@ -619,9 +624,9 @@ public final class PersistentTranslationCache implements TranslationStore {
             if (revision == 0L) {
                 return;
             }
-            if (flushing) {
-                // The running writer re-reads the map once it finishes, so it will carry this state.
+            if (waitForWriteToFinish()) {
                 dirty = true;
+                flushAsked = true;
                 return;
             }
             if (revision == persistedRevision && !mergeWithFile) {
@@ -671,6 +676,32 @@ public final class PersistentTranslationCache implements TranslationStore {
     }
 
     /**
+     * Waits for a write another thread is in the middle of.
+     *
+     * <p>That write began before the caller's last changes, and a pass soon after it is put off for the
+     * sake of a busy session. A session that ends has no later pass, so {@link #flush()} used to lose
+     * them by leaving them to that thread. The caller holds this monitor.
+     *
+     * @return {@code true} when the write did not finish in time (or this thread was interrupted)
+     */
+    private boolean waitForWriteToFinish() {
+        long deadline = System.currentTimeMillis() + ShutdownBudget.CACHE_WRITE_MILLIS;
+        while (flushing) {
+            long remaining = deadline - System.currentTimeMillis();
+            if (remaining <= 0L) {
+                return true;
+            }
+            try {
+                wait(remaining);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Puts this instance in the state {@link #flush()} sees while the deferred read is still running,
      * so the self test can reach that window without a file slow enough to produce it.
      *
@@ -685,6 +716,12 @@ public final class PersistentTranslationCache implements TranslationStore {
             loading = true;
             loadWaitMillis = waitMillis;
         }
+    }
+
+    /** Test hook: what {@link #flush()} sees while another thread writes, and the end of that write. */
+    synchronized void simulateWriteInFlightForTest(boolean running) {
+        flushing = running;
+        notifyAll();
     }
 
     @Override
@@ -803,6 +840,7 @@ public final class PersistentTranslationCache implements TranslationStore {
                         // Clearing the flag and releasing ownership in one critical section means a
                         // concurrent put either marks this loop dirty or becomes the next writer.
                         flushing = false;
+                        notifyAll();
                         return;
                     }
                     // A mutation that lands inside the write window used to force an immediate second
@@ -811,13 +849,15 @@ public final class PersistentTranslationCache implements TranslationStore {
                     // bounds allow. The next pass waits for those same bounds; the deferred entry
                     // stays in the map, which every writer snapshots as a whole.
                     long now = System.currentTimeMillis();
-                    if (unsaved < UNSAVED_ENTRIES_BEFORE_FLUSH
+                    if (!flushAsked && unsaved < UNSAVED_ENTRIES_BEFORE_FLUSH
                             && now - lastFlushMillis < FLUSH_INTERVAL_MILLIS) {
                         dirty = false;
                         flushing = false;
+                        notifyAll();
                         return;
                     }
                     dirty = false;
+                    flushAsked = false;
                     unsaved = 0;
                     lastFlushMillis = now;
                     snapshot = snapshot();
@@ -829,6 +869,8 @@ public final class PersistentTranslationCache implements TranslationStore {
             // stop all further persistence for the lifetime of this cache.
             synchronized (this) {
                 flushing = false;
+                flushAsked = false;
+                notifyAll();
             }
             throw failure;
         }

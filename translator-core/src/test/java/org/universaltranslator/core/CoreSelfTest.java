@@ -94,6 +94,7 @@ public final class CoreSelfTest {
         doesNotTranslateCompletedOutputAgain();
         persistsOnlyHashedCacheKeys();
         flushesDespiteAnUnfinishedLoad();
+        flushesAfterAWriteInFlight();
         ignoresMalformedPersistentCache();
         protectsPlayerNames();
         protectsNetworkAddresses();
@@ -1592,6 +1593,23 @@ public final class CoreSelfTest {
         PersistentTranslationCache third = new PersistentTranslationCache(file, 10);
         assertEquals("\u7a81\u53d1\u6587\u672c", third.get("Burst text"));
         assertEquals("\u670d\u52a1\u5668\u6587\u672c", third.get("Server secret text"));
+    }
+
+    /** A write that began earlier misses the last changes, so a shutdown flush may not leave them to it. */
+    private static void flushesAfterAWriteInFlight() throws Exception {
+        Path file = Files.createTempDirectory("universal-translator-flush-").resolve("cache.properties");
+        PersistentTranslationCache closing = new PersistentTranslationCache(file, 10);
+        closing.put("First text", "\u7b2c\u4e00");
+        closing.simulateWriteInFlightForTest(true);
+        closing.put("Last text", "\u6700\u540e");
+        Thread flush = new Thread(closing::flush, "flush-while-writing");
+        flush.start();
+        flush.join(50L);
+        assertTrue(flush.isAlive());
+        closing.simulateWriteInFlightForTest(false);
+        flush.join(5_000L);
+        assertFalse(flush.isAlive());
+        assertEquals("\u6700\u540e", new PersistentTranslationCache(file, 10).get("Last text"));
     }
 
     private static void protectsPlayerNames() {
