@@ -119,10 +119,9 @@ final class StyledLines {
             }
             Style style = RenderedTextBridge.applyColor(styles.get(places[start]), color);
             if (clickable != null) {
-                style = style.withClickEvent(clickable.getClickEvent())
-                        .withHoverEvent(clickable.getHoverEvent());
+                style = Styles.clickable(style, clickable);
             }
-            line.append(Texts.literal(text.substring(start, end)).setStyle(style));
+            line.append(Texts.styled(text.substring(start, end), style));
             start = end;
         }
         return line;

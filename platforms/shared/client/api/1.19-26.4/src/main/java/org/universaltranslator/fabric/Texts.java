@@ -18,6 +18,10 @@ final class Texts {
         return Component.literal(text);
     }
 
+    static MutableComponent styled(String text, Style style) {
+        return literal(text).setStyle(style);
+    }
+
     static MutableComponent translatable(String key, Object... arguments) {
         return Component.translatable(key, arguments);
     }

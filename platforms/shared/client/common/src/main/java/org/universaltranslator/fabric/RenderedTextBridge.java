@@ -2,7 +2,6 @@ package org.universaltranslator.fabric;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
@@ -168,7 +167,7 @@ public final class RenderedTextBridge {
             return text;
         }
         TranslationRenderContext.rememberTranslation(translated);
-        return Texts.literal(translated).setStyle(translatedStyle(text.getStyle()));
+        return Texts.styled(translated, translatedStyle(text.getStyle()));
     }
 
     public static FormattedCharSequence translate(FormattedCharSequence text) {
@@ -188,7 +187,7 @@ public final class RenderedTextBridge {
             return text;
         }
         StringBuilder original = new StringBuilder();
-        AtomicReference<Style> firstStyle = new AtomicReference<Style>(Style.EMPTY);
+        AtomicReference<Style> firstStyle = new AtomicReference<Style>(Styles.empty());
         final boolean[] multiStyle = new boolean[]{false};
         text.accept((index, style, codePoint) -> {
             if (original.length() == 0) {
@@ -224,8 +223,7 @@ public final class RenderedTextBridge {
             TranslationRenderContext.rememberUnchanged(visible);
             return text;
         }
-        MutableComponent replacement = Texts.literal(translated)
-                .setStyle(translatedStyle(firstStyle.get()));
+        MutableComponent replacement = Texts.styled(translated, translatedStyle(firstStyle.get()));
         TranslationRenderContext.rememberTranslation(translated);
         return Texts.ordered(replacement);
     }
@@ -279,19 +277,18 @@ public final class RenderedTextBridge {
         if (styled != null) {
             return Texts.ordered(styled);
         }
-        MutableComponent rebuilt = Texts.literal(translated)
-                .setStyle(applyColor(styles.get(firstRun), color));
+        MutableComponent rebuilt = Texts.styled(translated, applyColor(styles.get(firstRun), color));
         return Texts.ordered(rebuilt);
     }
 
     /** {@code translated} in the style the original starts with, for a line that has only one. */
     static Component singleStyle(FormattedCharSequence original, String translated) {
-        AtomicReference<Style> first = new AtomicReference<Style>(Style.EMPTY);
+        AtomicReference<Style> first = new AtomicReference<Style>(Styles.empty());
         original.accept((index, style, codePoint) -> {
             first.set(style);
             return false;
         });
-        return Texts.literal(translated).setStyle(translatedStyle(first.get()));
+        return Texts.styled(translated, translatedStyle(first.get()));
     }
 
     private static void addRun(
@@ -308,33 +305,6 @@ public final class RenderedTextBridge {
         styleKeys.add(style);
         styles.add(style);
         current.setLength(0);
-    }
-
-    public static FormattedText translate(FormattedText text) {
-        if (text == null) {
-            return null;
-        }
-        if (text instanceof Component) {
-            return translate((Component) text);
-        }
-        if (!FabricTranslationRuntime.renderTranslationActive()) {
-            return text;
-        }
-        String original = PlainText.of(text);
-        // Same paired hooks as the two overloads above: the second call is handed what the first one
-        // already translated.
-        if (TranslationRenderContext.isTranslatedResult(original)
-                || TranslationRenderContext.isUnchangedResult(original)) {
-            return text;
-        }
-        String translated = translateRaw(original);
-        if (original.equals(translated)) {
-            TranslationRenderContext.rememberUnchanged(original);
-            return text;
-        }
-        FormattedText styled = FormattedText.of(translated, translatedStyle(Style.EMPTY));
-        TranslationRenderContext.rememberTranslation(translated);
-        return styled;
     }
 
     /** Translates item names and lore before the graphics create tooltip components. */
@@ -394,7 +364,7 @@ public final class RenderedTextBridge {
                 Component styled = line.getSiblings().isEmpty() ? null
                         : translateStyledSiblings(line, original, translated);
                 replacement.set(index, styled != null ? styled
-                        : Texts.literal(translated).setStyle(translatedStyle(line.getStyle())));
+                        : Texts.styled(translated, translatedStyle(line.getStyle())));
             }
         }
         if (itemTooltip && replacement != null
@@ -405,7 +375,7 @@ public final class RenderedTextBridge {
         return replacement == null ? lines : replacement;
     }
 
-    private static String translateRaw(String text) {
+    static String translateRaw(String text) {
         if (TranslationRenderContext.isTextInput()) {
             return text;
         }
@@ -449,8 +419,7 @@ public final class RenderedTextBridge {
         if (restyled != null) {
             return restyled;
         }
-        MutableComponent rebuilt = Texts.literal(translated)
-                .setStyle(applyColor(styles.get(firstRun), color));
+        MutableComponent rebuilt = Texts.styled(translated, applyColor(styles.get(firstRun), color));
         return rebuilt;
     }
 
@@ -494,17 +463,17 @@ public final class RenderedTextBridge {
             return original;
         }
         switch (color) {
-            case GREEN: return original.withColor(ChatFormatting.GREEN);
-            case GOLD: return original.withColor(ChatFormatting.GOLD);
-            case LIGHT_PURPLE: return original.withColor(ChatFormatting.LIGHT_PURPLE);
-            case YELLOW: return original.withColor(ChatFormatting.YELLOW);
-            case WHITE: return original.withColor(ChatFormatting.WHITE);
-            case AQUA: return original.withColor(ChatFormatting.AQUA);
+            case GREEN: return Styles.coloured(original, ChatFormatting.GREEN);
+            case GOLD: return Styles.coloured(original, ChatFormatting.GOLD);
+            case LIGHT_PURPLE: return Styles.coloured(original, ChatFormatting.LIGHT_PURPLE);
+            case YELLOW: return Styles.coloured(original, ChatFormatting.YELLOW);
+            case WHITE: return Styles.coloured(original, ChatFormatting.WHITE);
+            case AQUA: return Styles.coloured(original, ChatFormatting.AQUA);
             default: return original;
         }
     }
 
-    private static Style translatedStyle(Style original) {
+    static Style translatedStyle(Style original) {
         return applyColor(original, TranslationStyleRuns.resolveTranslatedColor(
                 original.getColor() != null,
                 FabricTranslationRuntime.translatedTextColor()));

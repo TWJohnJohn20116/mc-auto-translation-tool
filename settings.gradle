@@ -322,11 +322,12 @@ def treeJavaRelease = [
         "platforms/neoforge/26.x/"                      : [25, 25],
         // A shared mixin configuration serves several generations; its compatibility level has to fit the
         // lowest one.
-        "platforms/fabric/shared/client-1.16-26.x/mixins/1.16-1.16.5/"  : [8, 8],
-        "platforms/fabric/shared/client-1.16-26.x/mixins/1.17-1.19.4/"  : [17, 17],
-        "platforms/fabric/shared/client-1.16-26.x/mixins/1.20-1.20.4/"  : [17, 17],
-        "platforms/fabric/shared/client-1.16-26.x/mixins/1.20.5-1.20.6/": [21, 21],
-        "platforms/fabric/shared/client-1.16-26.x/mixins/1.21-26.4/"    : [21, 25],
+        "platforms/fabric/shared/client-1.13-26.x/mixins/1.13-1.15.2/"  : [8, 8],
+        "platforms/fabric/shared/client-1.13-26.x/mixins/1.16-1.16.5/"  : [8, 8],
+        "platforms/fabric/shared/client-1.13-26.x/mixins/1.17-1.19.4/"  : [17, 17],
+        "platforms/fabric/shared/client-1.13-26.x/mixins/1.20-1.20.4/"  : [17, 17],
+        "platforms/fabric/shared/client-1.13-26.x/mixins/1.20.5-1.20.6/": [21, 21],
+        "platforms/fabric/shared/client-1.13-26.x/mixins/1.21-26.4/"    : [21, 25],
         "platforms/neoforge/shared/metadata/1.20.2-1.20.4/": [17, 17],
         "platforms/neoforge/shared/metadata/1.20.6-26.4/"  : [21, 25]
 ]
@@ -426,13 +427,10 @@ while (!queue.isEmpty()) {
 
 // Every platform-fabric version module used to carry its own build.gradle: 92 files that held nothing but
 // coordinates and differed only in the release they named. The keys in gradle.properties follow one
-// convention — minecraft_<version>_version, yarn_<version>_mappings, loader_<version>_version,
-// fabric_api_<version>_version — so the project name is the coordinate and the value is read from the
-// single place that already declares it. Two releases were registered before that convention existed and
-// keep their irregular keys here; that table is the only hand-written exception.
+// convention — minecraft_<version>_version, loader_<version>_version, fabric_api_<version>_version — so the project name is the coordinate and the value is read from the
+// single place that already declares it. One release was registered before that convention existed and
+// keeps its irregular keys here; that table is the only hand-written exception.
 def fabricIrregularCoordinates = [
-        "1.13.2": [yarnMappings: "legacy_yarn_1_13_2_mappings",
-                   fabricApi   : "legacy_fabric_api_1_13_2_version"],
         "1.20.1": [minecraft   : "minecraft_version_1_20_1",
                    loader      : "loader_version_1_20_1",
                    fabricApi   : "fabric_api_version_1_20_1"]
@@ -467,19 +465,13 @@ def fabricVersionBuildScript = { String dir ->
         case "1.8-1.12":
             return "platforms/fabric/${tree}/version.gradle"
         case "1.13":
-            return version == "1.13.2" ?
-                    "platforms/fabric/1.13/version-legacy.gradle" :
-                    "platforms/fabric/1.13/version-ornithe.gradle"
         case "1.14-1.15":
-            return ["1.14", "1.14.1", "1.14.2"].contains(version) ?
-                    "platforms/fabric/1.14-1.15/version-stub.gradle" :
-                    "platforms/fabric/legacy/version.gradle"
         case "1.16":
         case "1.17-1.18":
         case "1.19":
         case "1.20":
         case "1.21":
-            return "platforms/fabric/shared/client-1.16-26.x/version-remapped.gradle"
+            return "platforms/fabric/shared/client-1.13-26.x/version-remapped.gradle"
         case "26.x":
             // 26.4 與 26.4.1 都用 Loom 1.19，各自使用合法的屬性替換版本腳本；其餘沿用共用 loom_version。
             return version == "26.4" ? "platforms/fabric/26.x/version-26.4.gradle" :

@@ -3,7 +3,6 @@ package org.universaltranslator.fabric;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
@@ -28,7 +27,7 @@ final class GameInput {
     }
 
     /** Has a text box show a star in place of every character. */
-    static void mask(EditBox box) {
+    static void mask(TextBox box) {
         box.addFormatter((text, offset) -> FormattedCharSequence.forward("*".repeat(text.length()), Style.EMPTY));
     }
 }

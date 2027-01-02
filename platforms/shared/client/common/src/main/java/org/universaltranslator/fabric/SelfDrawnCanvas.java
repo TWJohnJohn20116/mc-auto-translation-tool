@@ -30,7 +30,7 @@ final class SelfDrawnCanvas implements UiCanvas {
         this.painter = painter;
         this.font = font;
         // A whole number in every version, though some return it as a double.
-        this.scale = Math.max(1, (int) Minecraft.getInstance().getWindow().getGuiScale());
+        this.scale = Math.max(1, (int) GameWindow.of(Minecraft.getInstance()).getGuiScale());
     }
 
     static UiMetrics metrics(Font font) {

@@ -2,6 +2,7 @@ package org.universaltranslator.fabric;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.util.FormattedCharSequence;
@@ -17,6 +18,10 @@ final class Texts {
 
     static MutableComponent literal(String text) {
         return new TextComponent(text);
+    }
+
+    static MutableComponent styled(String text, Style style) {
+        return literal(text).setStyle(style);
     }
 
     static MutableComponent translatable(String key, Object... arguments) {

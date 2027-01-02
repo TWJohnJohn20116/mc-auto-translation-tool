@@ -36,7 +36,8 @@ abstract class SettingsEntryMixin extends Screen implements LanguageMenu {
     @Inject(method = "repositionElements", at = @At("TAIL"))
     private void universalTranslator$placeSettings(CallbackInfo callback) {
         if (universalTranslator$settings != null) {
-            universalTranslator$settings.placeBeside(search);
+            universalTranslator$settings.placeBeside(
+                    search.getX() + search.getWidth(), search.getY(), search.getHeight());
         }
     }
 }

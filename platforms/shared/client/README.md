@@ -6,7 +6,7 @@ so one copy of the screens, the text handling, the
 HUD capsule and the mixins serves all three. `sources.gradle` in this directory mounts it; a loader adds its
 entry point and its metadata:
 
-- Fabric: `platforms/fabric/shared/client-1.16-26.x`.
+- Fabric: `platforms/fabric/shared/client-1.13-26.x`.
 - Forge: `platforms/forge/shared/entrypoints` and `platforms/forge/shared/mixins`, applied by
   `platforms/forge/shared.gradle` and, for 1.16.5 to 1.20.1, by `platforms/forge/modern/shared.gradle`.
 - NeoForge: `platforms/neoforge/shared/entrypoints` and `platforms/neoforge/shared/metadata`, applied by

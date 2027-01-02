@@ -40,9 +40,8 @@ def implementationJars = implementations.collectEntries { minecraftVersion, proj
 
 processResources {
     inputs.property "version", project.version
-    inputs.property "fabricDependency", gradle.ext.fabricApiModId
     filesMatching("fabric.mod.json") {
-        expand "version": project.version, "fabricDependency": gradle.ext.fabricApiModId
+        expand "version": project.version
     }
 }
 

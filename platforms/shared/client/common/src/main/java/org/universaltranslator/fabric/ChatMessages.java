@@ -2,8 +2,6 @@ package org.universaltranslator.fabric;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
-import net.minecraft.network.chat.Style;
-import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.FormattedCharSink;
 import org.universaltranslator.core.HudStatus;
@@ -39,8 +37,6 @@ public final class ChatMessages {
     private static final long LAYOUT_INTERVAL_NANOS = 50_000_000L;
     /** Most translations arrive sooner than this, and a mark for those would only flicker. */
     private static final long MARK_DELAY_NANOS = 500_000_000L;
-    private static final int TRANSLATING_COLOR = 0x7CC4FF;
-    private static final int FAILED_COLOR = 0xFF7B7B;
 
     private static final Map<Component, Message> MESSAGES =
             new LinkedHashMap<Component, Message>(64, 0.75f, true) {
@@ -85,16 +81,16 @@ public final class ChatMessages {
 
     /** True for a line of the chat, which is drawn as it is. Looks for news about its message. */
     static boolean isLine(Object text) {
-        if (!(text instanceof Line)) {
+        if (!(text instanceof ChatLine)) {
             return false;
         }
-        ((Line) text).message.look();
+        ((ChatLine) text).look();
         return true;
     }
 
     /** Whether {@code text} is a line of the chat with which its message ends. */
     static boolean isLastLine(Object text) {
-        return text instanceof Line && ((Line) text).last;
+        return text instanceof ChatLine && ((ChatLine) text).endsMessage();
     }
 
     /** Whether a row the chat keeps is the last one of its message. */
@@ -193,11 +189,9 @@ public final class ChatMessages {
                 return original;
             }
             boolean failed = mark == TextProgress.FAILED;
-            Style style = Style.EMPTY.withColor(TextColor.fromRgb(failed ? FAILED_COLOR : TRANSLATING_COLOR))
-                    .withHoverEvent(HoverText.of(Texts.translatable(
-                            HudStatus.PREFIX + (failed ? "mark_failed" : "mark_working"))));
             return Texts.empty().append(original)
-                    .append(Texts.literal(failed ? " !" : " \u2026").setStyle(style));
+                    .append(Texts.styled(failed ? " !" : " \u2026", Styles.mark(failed, Texts.translatable(
+                            HudStatus.PREFIX + (failed ? "mark_failed" : "mark_working")))));
         }
 
         private boolean phraseArrived() {
@@ -228,7 +222,7 @@ public final class ChatMessages {
         }
     }
 
-    private static final class Line implements FormattedCharSequence {
+    private static final class Line implements FormattedCharSequence, ChatLine {
         private final Message message;
         private final FormattedCharSequence characters;
         private final boolean last;
@@ -242,6 +236,16 @@ public final class ChatMessages {
         @Override
         public boolean accept(FormattedCharSink sink) {
             return characters.accept(sink);
+        }
+
+        @Override
+        public void look() {
+            message.look();
+        }
+
+        @Override
+        public boolean endsMessage() {
+            return last;
         }
     }
 }

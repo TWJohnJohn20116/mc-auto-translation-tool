@@ -1,4 +1,4 @@
-// The sources Fabric, Forge and NeoForge have in common from Minecraft 1.16 on.
+// The sources Fabric, Forge and NeoForge have in common from Minecraft 1.13 on. Up to 1.15.2 that is only Fabric.
 //
 // Every one of these builds compiles against Mojang's names, so one copy of the screens, the text handling
 // and the mixins serves all three loaders. A loader adds only its entry point and its metadata.

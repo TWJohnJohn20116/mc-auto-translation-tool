@@ -1,7 +1,6 @@
 package org.universaltranslator.fabric;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import org.universaltranslator.core.ui.UiEntryButton;
 import org.universaltranslator.core.ui.UiRect;
@@ -27,10 +26,10 @@ public final class LanguageScreenButton extends SpokenButton {
     }
 
     /** Lines the button up with the search box, which moves when the window is resized. */
-    public void placeBeside(AbstractWidget search) {
-        WidgetPlace.move(this, WidgetPlace.left(search) + search.getWidth() + GAP, WidgetPlace.top(search));
+    public void placeBeside(int searchRight, int top, int height) {
+        WidgetPlace.move(this, searchRight + GAP, top);
         // Minecraft 1.20.1 has no method for this.
-        this.height = search.getHeight();
+        this.height = height;
     }
 
     /** Puts the button where it is beside a search box, in a version whose language screen has none. */

@@ -3,10 +3,9 @@
 // verify_release_jars.py derives its class-file ceiling from the published file name, and a platform
 // artifact is called mc-auto-translation-tool-fabric-<mc version>-<mod version>.jar: RELEASE_JAR never
 // matches that, so _expected_class_major() returns null and the Java gate is skipped for the project
-// that produced it. platforms/fabric/legacy stages a copy under the published name and runs the whole
-// release verifier against it; this script is the same class-version gate for the trees that stage
-// nothing, without dragging the other release rules (licences, mixin inventory, nested JAR names)
-// into a platform build that is not a release asset.
+// that produced it. This script is the same class-version gate for those projects, without dragging the
+// other release rules (licences, mixin inventory, nested JAR names) into a platform build that is not a
+// release asset.
 //
 // Apply it after `options.release` has been configured:
 //

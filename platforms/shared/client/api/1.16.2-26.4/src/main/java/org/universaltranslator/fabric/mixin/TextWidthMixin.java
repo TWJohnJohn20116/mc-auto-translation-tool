@@ -6,6 +6,7 @@ import net.minecraft.util.FormattedCharSequence;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.universaltranslator.fabric.MeasuredText;
 import org.universaltranslator.fabric.RenderedTextBridge;
 
 /** Has the game measure the translation, which is what {@code TextRendererMixin} draws. */
@@ -20,7 +21,7 @@ abstract class TextWidthMixin {
             method = "width(Lnet/minecraft/network/chat/FormattedText;)I",
             at = @At("HEAD"), argsOnly = true)
     private FormattedText universalTranslator$translateMeasuredText(FormattedText text) {
-        return RenderedTextBridge.translate(text);
+        return MeasuredText.translate(text);
     }
 
     @ModifyVariable(

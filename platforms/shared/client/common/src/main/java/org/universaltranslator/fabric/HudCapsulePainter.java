@@ -128,7 +128,7 @@ public final class HudCapsulePainter {
     }
 
     private static String name(KeyMapping key) {
-        return key == null || key.isUnbound() ? "" : key.getTranslatedKeyMessage().getString();
+        return key == null || key.isUnbound() ? "" : KeyNames.of(key);
     }
 
     private static int width(Font font, String value, long now) {

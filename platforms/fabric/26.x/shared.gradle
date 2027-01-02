@@ -1,6 +1,6 @@
 // 26.x ships with Mojang's names, so there is nothing to map and Loom does not remap the mod either.
 ext.fabricTree = "platforms/fabric/26.x"
-apply from: rootProject.file("platforms/fabric/shared/client-1.16-26.x/client.gradle")
+apply from: rootProject.file("platforms/fabric/shared/client-1.13-26.x/client.gradle")
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.ext.fabricMinecraftVersion}"

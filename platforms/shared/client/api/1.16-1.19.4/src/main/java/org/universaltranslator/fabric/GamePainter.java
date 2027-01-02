@@ -1,14 +1,11 @@
 package org.universaltranslator.fabric;
 
-import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Matrix4f;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.opengl.GL11;
-import org.universaltranslator.core.ui.UiRect;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -22,8 +19,6 @@ import java.util.Deque;
 public final class GamePainter {
     /** Nearer than the items of the hotbar, and what the game itself uses for tooltips. */
     private static final float ON_TOP = 400.0F;
-    /** The areas drawing is limited to, the innermost first; every painter of a frame is subject to them. */
-    private static final Deque<UiRect> CLIPS = new ArrayDeque<UiRect>();
 
     final PoseStack pose;
     /** Rectangles that have not been drawn yet, or null. */
@@ -106,32 +101,12 @@ public final class GamePainter {
     /** Limits drawing to an area of the screen, whatever the pose is. */
     void clip(int left, int top, int right, int bottom) {
         flush();
-        UiRect outer = CLIPS.peek();
-        CLIPS.push(outer == null ? new UiRect(left, top, right, bottom)
-                : new UiRect(Math.max(left, outer.left), Math.max(top, outer.top),
-                        Math.min(right, outer.right), Math.min(bottom, outer.bottom)));
-        applyClip();
+        ScreenClip.push(left, top, right, bottom);
     }
 
     void unclip() {
         flush();
-        CLIPS.pop();
-        applyClip();
-    }
-
-    /** Asks OpenGL itself: the game wraps these calls only from Minecraft 1.16.5 on. */
-    private static void applyClip() {
-        UiRect clip = CLIPS.peek();
-        if (clip == null) {
-            GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            return;
-        }
-        Window window = Minecraft.getInstance().getWindow();
-        double scale = window.getGuiScale();
-        // Counted from the lower edge of the window, in its own pixels.
-        GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor((int) (clip.left * scale), (int) (window.getHeight() - clip.bottom * scale),
-                (int) (Math.max(0, clip.width()) * scale), (int) (Math.max(0, clip.height()) * scale));
+        ScreenClip.pop();
     }
 
     /** Whatever is drawn from now on covers what has been drawn before. */

@@ -2,7 +2,6 @@ package org.universaltranslator.fabric;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -81,7 +80,7 @@ abstract class SelfDrawnScreen extends GameScreen {
             if (field.box != null && field.spec.kind == UiField.Kind.AREA) {
                 TextArea.show(field.box, value);
             } else if (field.box != null) {
-                EditBox box = (EditBox) field.box;
+                TextBox box = (TextBox) field.box;
                 box.setValue(value);
                 // A long address is recognised by its beginning, not by its tail.
                 box.setCursorPosition(0);
@@ -128,7 +127,7 @@ abstract class SelfDrawnScreen extends GameScreen {
                 continue;
             }
             Component label = Texts.literal(field.spec.label);
-            EditBox box = field.spec.kind == UiField.Kind.SECRET ? new SecretBox(this.font, label)
+            TextBox box = field.spec.kind == UiField.Kind.SECRET ? new SecretBox(this.font, label)
                     : new TextBox(this.font, label, false);
             box.setMaxLength(field.spec.maxLength);
             box.setBordered(false);
@@ -191,7 +190,7 @@ abstract class SelfDrawnScreen extends GameScreen {
                 }
                 continue;
             }
-            EditBox box = (EditBox) field.box;
+            TextBox box = (TextBox) field.box;
             box.setVisible(bounds != null);
             if (bounds != null) {
                 box.setTextColor(textColor);

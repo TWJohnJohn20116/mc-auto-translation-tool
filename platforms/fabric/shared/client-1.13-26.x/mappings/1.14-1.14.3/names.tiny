@@ -1,0 +1,320 @@
+tiny	2	0	intermediary	named
+c	net/minecraft/class_3675	com/mojang/blaze3d/platform/InputConstants
+	m	(II)Lnet/minecraft/class_3675$class_306;	method_15985	getKey
+	m	(Ljava/lang/String;)Lnet/minecraft/class_3675$class_306;	method_15981	getKey
+c	net/minecraft/class_3675$class_306	com/mojang/blaze3d/platform/InputConstants$Key
+	m	()I	method_1444	getValue
+	m	()Ljava/lang/String;	method_1441	getName
+	m	()Lnet/minecraft/class_3675$class_307;	method_1442	getType
+c	net/minecraft/class_3675$class_307	com/mojang/blaze3d/platform/InputConstants$Type
+c	net/minecraft/class_1041	com/mojang/blaze3d/platform/Window
+	m	()D	method_4495	getGuiScale
+	m	()I	method_4486	getGuiScaledWidth
+	m	()I	method_4489	getWidth
+	m	()I	method_4502	getGuiScaledHeight
+	m	()I	method_4506	getHeight
+c	net/minecraft/class_3678	com/mojang/blaze3d/platform/WindowEventHandler
+c	net/minecraft/class_287	com/mojang/blaze3d/vertex/BufferBuilder
+	m	()V	method_1326	end
+	m	()V	method_1343	clear
+	m	()V	method_1344	endVertex
+	m	(DDD)Lnet/minecraft/class_287;	method_1315	vertex
+	m	(DDD)V	method_1331	offset
+	m	(FFFF)Lnet/minecraft/class_287;	method_1336	color
+	m	(IIII)Lnet/minecraft/class_287;	method_1323	color
+	m	(ILnet/minecraft/class_293;)V	method_1328	begin
+c	net/minecraft/class_287$class_288	com/mojang/blaze3d/vertex/BufferBuilder$State
+c	net/minecraft/class_290	com/mojang/blaze3d/vertex/DefaultVertexFormat
+	f	Lnet/minecraft/class_293;	field_1576	POSITION_COLOR
+c	net/minecraft/class_289	com/mojang/blaze3d/vertex/Tesselator
+	m	()Lnet/minecraft/class_287;	method_1349	getBuilder
+	m	()Lnet/minecraft/class_289;	method_1348	getInstance
+	m	()V	method_1350	end
+c	net/minecraft/class_293	com/mojang/blaze3d/vertex/VertexFormat
+	m	()V	method_1366	clear
+c	net/minecraft/class_124	net/minecraft/ChatFormatting
+	f	Lnet/minecraft/class_124;	field_1051	OBFUSCATED
+	f	Lnet/minecraft/class_124;	field_1054	YELLOW
+	f	Lnet/minecraft/class_124;	field_1055	STRIKETHROUGH
+	f	Lnet/minecraft/class_124;	field_1056	ITALIC
+	f	Lnet/minecraft/class_124;	field_1060	GREEN
+	f	Lnet/minecraft/class_124;	field_1061	RED
+	f	Lnet/minecraft/class_124;	field_1065	GOLD
+	f	Lnet/minecraft/class_124;	field_1067	BOLD
+	f	Lnet/minecraft/class_124;	field_1068	WHITE
+	f	Lnet/minecraft/class_124;	field_1070	RESET
+	f	Lnet/minecraft/class_124;	field_1073	UNDERLINE
+	f	Lnet/minecraft/class_124;	field_1075	AQUA
+	f	Lnet/minecraft/class_124;	field_1076	LIGHT_PURPLE
+	m	()Ljava/lang/Integer;	method_532	getColor
+	m	()Ljava/lang/String;	method_537	getName
+	m	(C)Lnet/minecraft/class_124;	method_544	getByCode
+c	net/minecraft/class_156	net/minecraft/Util
+	m	()Lnet/minecraft/class_156$class_158;	method_668	getPlatform
+	m	(Ljava/lang/Runnable;Ljava/util/function/Supplier;)Ljava/lang/Runnable;	method_18839	name
+c	net/minecraft/class_156$class_158	net/minecraft/Util$OS
+	m	(Ljava/io/File;)V	method_672	openFile
+c	net/minecraft/class_1297	net/minecraft/class_1297
+	m	()V	method_5773	tick
+	m	(Lnet/minecraft/class_1313;Lnet/minecraft/class_243;)V	method_5784	move
+c	net/minecraft/class_3799	net/minecraft/client/Game
+c	net/minecraft/class_303	net/minecraft/client/GuiMessage
+	f	I	field_1649	id
+	f	Lnet/minecraft/class_2561;	field_1651	message
+	m	()Lnet/minecraft/class_2561;	method_1412	getMessage
+c	net/minecraft/class_304	net/minecraft/client/KeyMapping
+	f	Ljava/lang/String;	field_1660	name
+	f	Lnet/minecraft/class_3675$class_306;	field_1655	key
+	f	Z	field_1653	isDown
+	m	()Ljava/lang/String;	method_1431	getName
+	m	()Ljava/lang/String;	method_16007	getTranslatedKeyMessage
+	m	()V	method_1425	release
+	m	()V	method_1426	resetMapping
+	m	()Z	method_1415	isUnbound
+	m	()Z	method_1434	isDown
+	m	()Z	method_1436	consumeClick
+	m	(II)Z	method_1417	matches
+	m	(Lnet/minecraft/class_3675$class_306;)V	method_1420	click
+	m	(Lnet/minecraft/class_3675$class_306;)V	method_1422	setKey
+	m	(Lnet/minecraft/class_3675$class_306;Z)V	method_1416	set
+c	net/minecraft/class_309	net/minecraft/client/KeyboardHandler
+	m	()Ljava/lang/String;	method_1460	getClipboard
+	m	()V	method_1474	tick
+	m	(Ljava/lang/String;)V	method_1455	setClipboard
+c	net/minecraft/class_310	net/minecraft/client/Minecraft
+	f	Lnet/minecraft/class_1041;	field_1704	window
+	f	Lnet/minecraft/class_309;	field_1774	keyboardHandler
+	f	Lnet/minecraft/class_315;	field_1690	options
+	f	Lnet/minecraft/class_327;	field_1772	font
+	f	Lnet/minecraft/class_329;	field_1705	gui
+	f	Lnet/minecraft/class_3799;	field_16762	game
+	f	Lnet/minecraft/class_4071;	field_18175	overlay
+	f	Lnet/minecraft/class_437;	field_1755	screen
+	f	Lnet/minecraft/class_638;	field_1687	level
+	f	Lnet/minecraft/class_746;	field_1724	player
+	f	Lorg/apache/logging/log4j/Logger;	field_1762	LOGGER
+	m	()Lnet/minecraft/class_1060;	method_1531	getTextureManager
+	m	()Lnet/minecraft/class_1144;	method_1483	getSoundManager
+	m	()Lnet/minecraft/class_310;	method_1551	getInstance
+	m	()Lnet/minecraft/class_320;	method_1548	getUser
+	m	()Lnet/minecraft/class_634;	method_1562	getConnection
+	m	()Lnet/minecraft/class_642;	method_1558	getCurrentServer
+	m	()V	method_1503	init
+	m	()V	method_1514	run
+	m	()V	method_1574	tick
+	m	(Lnet/minecraft/class_4071;)V	method_18502	setOverlay
+	m	(Lnet/minecraft/class_437;)V	method_1507	setScreen
+c	net/minecraft/class_315	net/minecraft/client/Options
+	f	Lnet/minecraft/class_310;	field_1863	minecraft
+	f	Lorg/apache/logging/log4j/Logger;	field_1834	LOGGER
+	f	Z	field_1842	hideGui
+	f	[Lnet/minecraft/class_304;	field_1839	keyMappings
+	m	()V	method_1636	load
+	m	()V	method_1640	save
+	m	(Lnet/minecraft/class_304;Lnet/minecraft/class_3675$class_306;)V	method_1641	setKey
+c	net/minecraft/class_320	net/minecraft/client/User
+	m	()Ljava/lang/String;	method_1676	getName
+c	net/minecraft/class_327	net/minecraft/client/gui/Font
+	m	(Ljava/lang/String;)I	method_1727	width
+	m	(Ljava/lang/String;FFI)I	method_1720	drawShadow
+	m	(Ljava/lang/String;FFI)I	method_1729	draw
+	m	(Ljava/lang/String;FFIZ)I	method_1723	drawInternal
+c	net/minecraft/class_329	net/minecraft/client/gui/Gui
+	f	I	field_2011	screenWidth
+	f	I	field_2029	screenHeight
+	f	Ljava/lang/String;	field_2016	title
+	f	Lnet/minecraft/class_310;	field_2035	minecraft
+	f	Lnet/minecraft/class_338;	field_2021	chat
+	m	()Lnet/minecraft/class_338;	method_1743	getChat
+	m	()V	method_1748	tick
+	m	(F)V	method_1753	render
+	m	(Ljava/lang/String;Z)V	method_1764	setOverlayMessage
+	m	(Lnet/minecraft/class_2561;Z)V	method_1758	setOverlayMessage
+	m	(Lnet/minecraft/class_266;)V	method_1757	displayScoreboardSidebar
+c	net/minecraft/class_332	net/minecraft/client/gui/GuiComponent
+c	net/minecraft/class_334	net/minecraft/client/gui/chat/ChatListener
+	m	(Lnet/minecraft/class_2556;Lnet/minecraft/class_2561;)V	method_1794	handle
+c	net/minecraft/class_333	net/minecraft/client/gui/chat/NarratorChatListener
+	f	Lnet/minecraft/class_333;	field_2054	INSTANCE
+	m	()V	method_1793	clear
+	m	(Ljava/lang/String;)V	method_19788	sayNow
+c	net/minecraft/class_4264	net/minecraft/client/gui/components/AbstractButton
+c	net/minecraft/class_350	net/minecraft/client/gui/components/AbstractSelectionList
+c	net/minecraft/class_350$class_351	net/minecraft/client/gui/components/AbstractSelectionList$Entry
+c	net/minecraft/class_339	net/minecraft/client/gui/components/AbstractWidget
+c	net/minecraft/class_337	net/minecraft/client/gui/components/BossHealthOverlay
+	f	Ljava/util/Map;	field_2060	events
+	f	Lnet/minecraft/class_310;	field_2058	minecraft
+	m	()V	method_1796	render
+	m	()V	method_1801	reset
+	m	(Lnet/minecraft/class_2629;)V	method_1795	update
+c	net/minecraft/class_338	net/minecraft/client/gui/components/ChatComponent
+	f	I	field_2066	chatScrollbarPos
+	f	Ljava/util/List;	field_2064	trimmedMessages
+	f	Lnet/minecraft/class_310;	field_2062	minecraft
+	f	Lorg/apache/logging/log4j/Logger;	field_2065	LOGGER
+	f	Z	field_2067	newMessageSinceScroll
+	m	()I	method_1810	getHeight
+	m	()I	method_1811	getWidth
+	m	()I	method_1813	getLinesPerPage
+	m	()V	method_1817	rescaleChat
+	m	(D)I	method_1806	getWidth
+	m	(D)I	method_1818	getHeight
+	m	(DD)Lnet/minecraft/class_2561;	method_1816	getClickedComponentAt
+	m	(I)V	method_1805	render
+	m	(Lnet/minecraft/class_2561;)V	method_1812	addMessage
+	m	(Lnet/minecraft/class_2561;I)V	method_1804	addMessage
+	m	(Lnet/minecraft/class_2561;IIZ)V	method_1815	addMessage
+c	net/minecraft/class_341	net/minecraft/client/gui/components/ComponentRenderUtils
+	m	(Lnet/minecraft/class_2561;ILnet/minecraft/class_327;ZZ)Ljava/util/List;	method_1850	wrapComponents
+c	net/minecraft/class_342	net/minecraft/client/gui/components/EditBox
+	f	I	field_2100	textColor
+	f	I	field_2108	maxLength
+	f	Ljava/lang/String;	field_2092	value
+	f	Lnet/minecraft/class_327;	field_2105	font
+	m	()Ljava/lang/String;	method_1882	getValue
+	m	()V	method_1865	tick
+	m	(I)I	method_1889	getScreenX
+	m	(I)V	method_1868	setTextColor
+	m	(I)V	method_1875	setCursorPosition
+	m	(I)V	method_1880	setMaxLength
+	m	(I)V	method_1884	setHighlightPos
+	m	(Ljava/lang/String;)V	method_1852	setValue
+	m	(Ljava/lang/String;)V	method_1867	insertText
+	m	(Ljava/util/function/BiFunction;)V	method_1854	setFormatter
+	m	(Ljava/util/function/Consumer;)V	method_1863	setResponder
+	m	(Z)V	method_1858	setBordered
+	m	(Z)V	method_1862	setVisible
+	m	(Z)V	method_1876	setFocus
+c	net/minecraft/class_4280	net/minecraft/client/gui/components/ObjectSelectionList
+c	net/minecraft/class_4280$class_4281	net/minecraft/client/gui/components/ObjectSelectionList$Entry
+c	net/minecraft/class_355	net/minecraft/client/gui/components/PlayerTabOverlay
+	f	Lnet/minecraft/class_310;	field_2155	minecraft
+	f	Lnet/minecraft/class_329;	field_2157	gui
+	f	Z	field_2158	visible
+	m	()V	method_1920	reset
+	m	(ILnet/minecraft/class_269;Lnet/minecraft/class_266;)V	method_1919	render
+	m	(Z)V	method_1921	setVisible
+c	net/minecraft/class_4068	net/minecraft/client/gui/components/Widget
+c	net/minecraft/class_362	net/minecraft/client/gui/components/events/AbstractContainerEventHandler
+c	net/minecraft/class_4069	net/minecraft/client/gui/components/events/ContainerEventHandler
+c	net/minecraft/class_364	net/minecraft/client/gui/components/events/GuiEventListener
+c	net/minecraft/class_408	net/minecraft/client/gui/screens/ChatScreen
+	f	Lnet/minecraft/class_342;	field_2382	input
+	m	()V	method_2112	showSuggestions
+	m	()V	method_2116	updateUsageInfo
+c	net/minecraft/class_426	net/minecraft/client/gui/screens/LanguageSelectScreen
+	f	Lnet/minecraft/class_315;	field_2489	options
+c	net/minecraft/class_426$class_4195	net/minecraft/client/gui/screens/LanguageSelectScreen$LanguageSelectionList
+c	net/minecraft/class_426$class_4195$class_4194	net/minecraft/client/gui/screens/LanguageSelectScreen$LanguageSelectionList$Entry
+c	net/minecraft/class_4071	net/minecraft/client/gui/screens/Overlay
+	m	()Z	method_18640	isPauseScreen
+c	net/minecraft/class_437	net/minecraft/client/gui/screens/Screen
+c	net/minecraft/class_442	net/minecraft/client/gui/screens/TitleScreen
+	f	Ljava/lang/String;	field_2586	splash
+c	net/minecraft/class_463	net/minecraft/client/gui/screens/inventory/AbstractCommandBlockEditScreen
+	m	()V	method_2354	updateUsageInfo
+	m	()V	method_2357	showSuggestions
+c	net/minecraft/class_498	net/minecraft/client/gui/screens/inventory/SignEditScreen
+	f	I	field_3029	line
+c	net/minecraft/class_634	net/minecraft/client/multiplayer/ClientPacketListener
+	m	()Ljava/util/Collection;	method_2880	getOnlinePlayers
+	m	()Lnet/minecraft/class_2535;	method_2872	getConnection
+	m	(Lnet/minecraft/class_2596;)V	method_2883	send
+c	net/minecraft/class_638	net/minecraft/client/multiplayer/MultiPlayerLevel
+	m	(Ljava/util/function/BooleanSupplier;)V	method_8441	tick
+c	net/minecraft/class_640	net/minecraft/client/multiplayer/PlayerInfo
+	m	()Lcom/mojang/authlib/GameProfile;	method_2966	getProfile
+c	net/minecraft/class_642	net/minecraft/client/multiplayer/ServerData
+	f	Ljava/lang/String;	field_3752	name
+	f	Ljava/lang/String;	field_3753	status
+	f	Ljava/lang/String;	field_3761	ip
+	m	()Lnet/minecraft/class_2487;	method_2992	write
+	m	(Lnet/minecraft/class_2487;)Lnet/minecraft/class_642;	method_2993	read
+c	net/minecraft/class_746	net/minecraft/client/player/LocalPlayer
+	f	Lnet/minecraft/class_310;	field_3937	minecraft
+	f	Lnet/minecraft/class_744;	field_3913	input
+	m	(Ljava/lang/String;)V	method_3142	chat
+c	net/minecraft/class_1060	net/minecraft/client/renderer/texture/TextureManager
+	m	(Ljava/lang/String;Lnet/minecraft/class_1043;)Lnet/minecraft/class_2960;	method_4617	register
+	m	(Lnet/minecraft/class_2960;)V	method_4615	release
+	m	(Lnet/minecraft/class_2960;)V	method_4618	bind
+	m	(Lnet/minecraft/class_2960;Lnet/minecraft/class_1062;)Z	method_4616	register
+	m	(Lnet/minecraft/class_2960;Lnet/minecraft/class_1063;)Z	method_4620	register
+c	net/minecraft/class_1061	net/minecraft/client/renderer/texture/Tickable
+	m	()V	method_4622	tick
+c	net/minecraft/class_1078	net/minecraft/client/resources/language/Locale
+	f	Lorg/apache/logging/log4j/Logger;	field_5332	LOGGER
+	m	(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;	method_4677	get
+	m	(Lnet/minecraft/class_3300;Ljava/util/List;)V	method_4675	loadFrom
+c	net/minecraft/class_1144	net/minecraft/client/sounds/SoundManager
+	m	(Lnet/minecraft/class_1144$class_4009;Lnet/minecraft/class_3300;Lnet/minecraft/class_3695;)V	method_18182	apply
+	m	(Z)V	method_18670	tick
+c	net/minecraft/class_2554	net/minecraft/network/chat/BaseComponent
+c	net/minecraft/class_2558	net/minecraft/network/chat/ClickEvent
+	m	()Ljava/lang/String;	method_10844	getValue
+c	net/minecraft/class_2561	net/minecraft/network/chat/Component
+	m	()Ljava/lang/String;	method_10851	getContents
+	m	()Ljava/lang/String;	method_10863	getColoredString
+	m	()Ljava/util/List;	method_10855	getSiblings
+	m	()Ljava/util/stream/Stream;	method_10865	stream
+	m	()Lnet/minecraft/class_2583;	method_10866	getStyle
+	m	(I)Ljava/lang/String;	method_10858	getString
+	m	(Ljava/lang/String;)Lnet/minecraft/class_2561;	method_10864	append
+	m	(Lnet/minecraft/class_2561;)Lnet/minecraft/class_2561;	method_10852	append
+	m	(Lnet/minecraft/class_2583;)Lnet/minecraft/class_2561;	method_10862	setStyle
+c	net/minecraft/class_2566	net/minecraft/network/chat/ContextAwareComponent
+c	net/minecraft/class_2568	net/minecraft/network/chat/HoverEvent
+	m	()Lnet/minecraft/class_2561;	method_10891	getValue
+c	net/minecraft/class_2568$class_2569	net/minecraft/network/chat/HoverEvent$Action
+	f	Lnet/minecraft/class_2568$class_2569;	field_11762	SHOW_TEXT
+	m	()Ljava/lang/String;	method_10893	getName
+c	net/minecraft/class_2583	net/minecraft/network/chat/Style
+	m	()Ljava/lang/String;	method_10953	getLegacyFormatCodes
+	m	()Lnet/minecraft/class_124;	method_10973	getColor
+	m	()Lnet/minecraft/class_2558;	method_10970	getClickEvent
+	m	()Lnet/minecraft/class_2568;	method_10969	getHoverEvent
+	m	()Lnet/minecraft/class_2583;	method_10960	flatCopy
+	m	()Z	method_10967	isEmpty
+	m	(Ljava/lang/Boolean;)Lnet/minecraft/class_2583;	method_10948	setObfuscated
+	m	(Ljava/lang/Boolean;)Lnet/minecraft/class_2583;	method_10959	setStrikethrough
+	m	(Ljava/lang/Boolean;)Lnet/minecraft/class_2583;	method_10968	setUnderlined
+	m	(Ljava/lang/Boolean;)Lnet/minecraft/class_2583;	method_10978	setItalic
+	m	(Ljava/lang/Boolean;)Lnet/minecraft/class_2583;	method_10982	setBold
+	m	(Lnet/minecraft/class_124;)Lnet/minecraft/class_2583;	method_10977	setColor
+	m	(Lnet/minecraft/class_2558;)Lnet/minecraft/class_2583;	method_10958	setClickEvent
+	m	(Lnet/minecraft/class_2568;)Lnet/minecraft/class_2583;	method_10949	setHoverEvent
+c	net/minecraft/class_2585	net/minecraft/network/chat/TextComponent
+c	net/minecraft/class_2588	net/minecraft/network/chat/TranslatableComponent
+	m	()Ljava/lang/String;	method_11022	getKey
+c	net/minecraft/class_2960	net/minecraft/resources/ResourceLocation
+	f	Ljava/lang/String;	field_13353	namespace
+	f	Ljava/lang/String;	field_13355	path
+	m	(Lcom/mojang/brigadier/StringReader;)Lnet/minecraft/class_2960;	method_12835	read
+	m	(Ljava/lang/String;C)Lnet/minecraft/class_2960;	method_12838	of
+c	net/minecraft/class_3262	net/minecraft/server/packs/Pack
+	m	()Ljava/lang/String;	method_14409	getName
+	m	(Lnet/minecraft/class_3264;)Ljava/util/Set;	method_14406	getNamespaces
+	m	(Lnet/minecraft/class_3264;Ljava/lang/String;ILjava/util/function/Predicate;)Ljava/util/Collection;	method_14408	getResources
+c	net/minecraft/class_3264	net/minecraft/server/packs/PackType
+	f	Ljava/lang/String;	field_14189	directory
+	f	Lnet/minecraft/class_3264;	field_14188	CLIENT_RESOURCES
+c	net/minecraft/class_3268	net/minecraft/server/packs/VanillaPack
+	f	Ljava/util/Set;	field_14193	namespaces
+	f	Lorg/apache/logging/log4j/Logger;	field_14195	LOGGER
+	m	(ILjava/lang/String;Ljava/nio/file/Path;Ljava/lang/String;Ljava/util/function/Predicate;)Ljava/util/Collection;	method_14418	getResources
+c	net/minecraft/class_3302	net/minecraft/server/packs/resources/PreparableReloadListener
+c	net/minecraft/class_3298	net/minecraft/server/packs/resources/Resource
+	m	()Ljava/io/InputStream;	method_14482	getInputStream
+	m	()Ljava/lang/String;	method_14480	getSourceName
+c	net/minecraft/class_3300	net/minecraft/server/packs/resources/ResourceManager
+	m	()Ljava/util/Set;	method_14487	getNamespaces
+	m	(Lnet/minecraft/class_2960;)Ljava/util/List;	method_14489	getResources
+	m	(Lnet/minecraft/class_3262;)V	method_14475	add
+c	net/minecraft/class_4080	net/minecraft/server/packs/resources/SimplePreparableReloadListener
+	m	(Ljava/lang/Object;Lnet/minecraft/class_3300;Lnet/minecraft/class_3695;)V	method_18788	apply
+c	net/minecraft/class_3695	net/minecraft/util/profiling/ProfilerFiller
+	m	()V	method_15407	pop
+	m	(Ljava/lang/String;)V	method_15396	push
+	m	(Ljava/util/function/Supplier;)V	method_15400	push
+c	net/minecraft/class_1799	net/minecraft/world/item/ItemStack

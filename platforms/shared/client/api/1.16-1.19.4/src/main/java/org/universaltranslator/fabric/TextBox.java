@@ -31,15 +31,19 @@ class TextBox extends SpokenBox {
     }
 
     @Override
-    public void renderButton(PoseStack pose, int mouseX, int mouseY, float delta) {
-        GamePainter painter = new GamePainter(pose);
+    public final void renderButton(PoseStack pose, int mouseX, int mouseY, float delta) {
+        drawContent(new GamePainter(pose), () -> super.renderButton(pose, mouseX, mouseY, delta));
+    }
+
+    /** @param game draws the box of the game */
+    void drawContent(GamePainter painter, Runnable game) {
         int left = WidgetPlace.left(this);
         int top = WidgetPlace.top(this);
         if (clipped) {
             painter.clip(left, top, left + getWidth(), top + getHeight());
         }
         try {
-            BoxInk.draw(ink, () -> super.renderButton(pose, mouseX, mouseY, delta));
+            BoxInk.draw(ink, game);
         } finally {
             if (clipped) {
                 painter.unclip();

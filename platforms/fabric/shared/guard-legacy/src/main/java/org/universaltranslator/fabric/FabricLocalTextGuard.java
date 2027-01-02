@@ -13,10 +13,7 @@ import java.util.Map;
 /**
  * Identifies text currently being edited by the local player in the chat box.
  *
- * <p>Keep in sync with {@code shared/legacy-common/…/FabricLocalTextGuard.java}: the bodies are the
- * same and differ only in the client accessors ({@code Minecraft.screen} here,
- * {@code MinecraftClient.currentScreen} there). Collapsing the pair needs a seam for those two
- * calls plus the per-version {@code srcDir} wiring, which is audit2 S2-078 and outside this layer.
+ * <p>Used up to Minecraft 1.12.2; the later versions share the one in {@code platforms/shared/client}.
  */
 final class FabricLocalTextGuard {
     /**
@@ -103,7 +100,7 @@ final class FabricLocalTextGuard {
     }
 
     private static Field findTextField(Class<?> type) {
-        // Names first; see the copy in shared/legacy-common. getDeclaredFields() has no defined
+        // Names first. getDeclaredFields() has no defined
         // order, so the first text field of the hierarchy is not necessarily the chat box.
         String[] preferred = {"chatField", "input", "textField"};
         for (Class<?> current = type; current != null; current = current.getSuperclass()) {
@@ -159,7 +156,7 @@ final class FabricLocalTextGuard {
         if (typed == null || typed.isEmpty()) {
             return false;
         }
-        // See the copy in shared/legacy-common: the cursor candidates are derived once per distinct
+        // The cursor candidates are derived once per distinct
         // typed value instead of three concatenations per drawn line, and the stripped comparison
         // is memoized for the line currently being drawn.
         String underscore = cachedTypedUnderscore;
@@ -178,8 +175,7 @@ final class FabricLocalTextGuard {
     }
 
     /**
-     * {@code rendered} without its legacy colour codes, memoized for the lines of this frame; see
-     * the copy in {@code shared/legacy-common}.
+     * {@code rendered} without its legacy colour codes, memoized for the lines of this frame.
      */
     private static String stripped(String rendered) {
         LinkedHashMap<String, String> memo = STRIPPED.get();
