@@ -1003,7 +1003,9 @@ tasks.register("validateSharedPlatformLayouts") {
                 "platforms/shared/client/sources.gradle",
                 "platforms/shared/client/layers.gradle",
                 "platforms/shared/client/names.gradle",
+                "platforms/shared/client/names/1.8.9/names.tiny",
                 "platforms/shared/client/names/1.12.2/names.tiny",
+                "platforms/forge/legacy/shared.gradle",
                 "platforms/shared/lang/lang-files.gradle",
                 "platforms/forge/modern/shared.gradle",
                 "platforms/forge/modern/shared/common/src/main/resources/META-INF/mods.toml",
@@ -1046,7 +1048,7 @@ tasks.register("validateSharedPlatformLayouts") {
         // ones; nothing else notices it being dropped, because the JAR still builds and the game shows raw keys.
         def lowerCaseLangScripts = [
                 "platforms/fabric/shared/client/client.gradle": "lang/lang-files.gradle",
-                "platforms/forge/legacy/1.12.2/build.gradle": "lang/lang-files.gradle"
+                "platforms/forge/legacy/shared.gradle": "lang/lang-files.gradle"
         ]
         def langProblems = lowerCaseLangScripts.findAll { script, step ->
             !file(script).getText("UTF-8").contains(step)
@@ -1171,9 +1173,7 @@ tasks.register("validateSharedPlatformLayouts") {
                 "org.universaltranslator.fabric.HudLabels"          : [
                         // Each of the older trees resolves the activity label through a different HUD
                         // API, so each keeps its own copy. No two of these share a source set.
-                        "platforms/fabric/1.0-1.8/shared/common/src/main/java/org/universaltranslator/fabric/HudLabels.java"],
-                "org.universaltranslator.forge.legacy.LegacyScreenWorkers": [
-                        "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyScreenWorkers.java"]
+                        "platforms/fabric/1.0-1.8/shared/common/src/main/java/org/universaltranslator/fabric/HudLabels.java"]
         ]
         def declaredTypes = [:]
         ["platforms", "translator-core/src/main/java"].each { String scanRoot ->
@@ -1362,21 +1362,17 @@ def anchorSubjectFiles = { String guardName, Collection anchors, Collection decl
 }
 
 // Every screen that renders a selection list label belongs to this set, and these files are the
-// ones that carry SettingsSelectionList.displayName. LegacyConfigScreen carries the same anchor but
-// was outside the filename glob the colour rule used, so the one file whose colours that rule exists
-// for was the file it never inspected.
+// ones that carry SettingsSelectionList.displayName.
 def selectionColorSubjects = [
         "platforms/fabric/1.0-1.12/shared/screens/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
-        "platforms/shared/client/common/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
-        "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyConfigScreen.java"
+        "platforms/shared/client/common/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java"
 ]
 
 // The layout rule has the same subjects for the wider anchor: every screen that draws the
-// settings animation, including the 1.8.9/1.12.2 one whose label offsets nobody compared.
+// settings animation.
 def settingsLabelSubjects = [
         "platforms/fabric/1.0-1.12/shared/screens/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
-        "platforms/shared/client/common/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java",
-        "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyConfigScreen.java"
+        "platforms/shared/client/common/src/main/java/org/universaltranslator/fabric/UniversalTranslatorConfigScreen.java"
 ]
 def requireDeclaredAnchorSubjects = { String guardName, Collection anchors, Collection candidates, Collection declaredWithoutAnchor ->
     def unaccounted = candidates.findAll { File candidate ->
@@ -1489,35 +1485,16 @@ tasks.register("validateOutgoingTranslationReentryGuards") {
     description = "Prevents translated Forge and NeoForge chat messages from being intercepted again."
 
     doLast {
-        // Of the files that carry the anchor, the two the filename glob used to miss are the ones
-        // nothing else covers: ClientBootstrap is the single re-entry implementation of every Fabric
-        // version and of Forge and NeoForge from 1.16 on, and LegacyClientEvents is what the 1.8.9/1.12.2
-        // assets ship. Deleting the finally block of either left `check` green while the same code in
-        // another client failed it, so the subjects are declared and compared with what the anchor
-        // actually finds.
+        // ClientBootstrap is the single re-entry implementation of every version and loader. The subjects are
+        // declared and compared with what the anchor actually finds, so a second one cannot appear unguarded.
         def outgoingClientSubjects = [
-                "platforms/fabric/shared/base/src/main/java/org/universaltranslator/fabric/ClientBootstrap.java",
-                "platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyClientEvents.java"
-        ]
-        // Two shapes carry the guard. The shared base class sets a boolean before the re-send and
-        // clears it in a finally block. The 1.8.9/1.12.2 client
-        // keeps no flag: it remembers the outgoing line inside the runtime on both paths. That second
-        // shape is named here instead of being inferred, so a third one cannot appear unguarded.
-        def outgoingGuardShapes = [
-                ("platforms/forge/shared/legacy-common/src/main/java/org/universaltranslator/forge/legacy/LegacyClientEvents.java"):
-                        ["protectOutgoingMessage(": 2]
+                "platforms/fabric/shared/base/src/main/java/org/universaltranslator/fabric/ClientBootstrap.java"
         ]
         def outgoingClients = anchorSubjectFiles("validateOutgoingTranslationReentryGuards",
                 ["shouldTranslateOutgoing(message)", "sendCompletedMessage("], outgoingClientSubjects)
         def resendGuard = ~/if\s*\(\s*resendingTranslatedMessage\b/
         def violations = outgoingClients.findAll { source ->
             def text = source.getText("UTF-8")
-            def anchorCounts = outgoingGuardShapes.get(relativePath(source).replace('\\', '/'))
-            if (anchorCounts != null) {
-                return anchorCounts.any { String anchor, Integer minimum ->
-                    text.count(anchor) < minimum
-                }
-            }
             def declaresFlag = text.contains("private static boolean resendingTranslatedMessage;") ||
                     text.contains("private boolean resendingTranslatedMessage;")
             return !declaresFlag ||
@@ -1885,7 +1862,7 @@ tasks.register("validateResourceMetadata") {
     def expectedAuthors = "我小张7272635"
     def langRoot = file("platforms/shared/lang")
     def jsonLangDir = new File(langRoot, "json/assets/universal_translator/lang")
-    def legacyLangDirs = ["legacy", "legacy-forge"].collect {
+    def legacyLangDirs = ["legacy"].collect {
         new File(langRoot, "${it}/assets/universal_translator/lang")
     }
     def metadataFiles = fileTree(rootDir) {
@@ -1980,9 +1957,7 @@ tasks.register("validateResourceMetadata") {
                         problems << "${candidate}: ${extra.size()} keys not in ${jsonFile.name} " +
                                 "(${extra.take(5).join(', ')})"
                     }
-                    // Every copy of one locale has to be the same text. legacy and legacy-forge serve
-                    // the same Minecraft versions from two directories, and the only comparison they
-                    // ever had was a human diff; a name in the other case is a third copy.
+                    // Every copy of one locale has to be the same text; a name in the other case is a second copy.
                     if (!seen.isEmpty()) {
                         def firstFile = seen.get(0).get(0)
                         def firstEntries = seen.get(0).get(1)

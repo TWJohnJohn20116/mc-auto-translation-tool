@@ -1,0 +1,6 @@
+{
+  "pack": {
+    "pack_format": ${format},
+    "description": "MC Auto Translation Tool"
+  }
+}

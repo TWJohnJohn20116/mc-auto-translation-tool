@@ -12,7 +12,7 @@
 if (!project.ext.has("gameVersion")) {
     throw new GradleException("Set gameVersion before applying platforms/shared/client/sources.gradle")
 }
-// Found from here and not from the root project: Forge 1.12.2 is a build of its own.
+// Found from here and not from the root project: Forge 1.8.9 and 1.12.2 are builds of their own.
 def sharedRoot = buildscript.sourceFile.parentFile
 def fabricRoot = new File(sharedRoot.parentFile.parentFile, "fabric/shared")
 apply from: new File(sharedRoot, "layers.gradle")

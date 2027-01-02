@@ -8,123 +8,23 @@ buildscript {
     }
 }
 
-// Forge 1.12.2, a standalone build: ForgeGradle for it needs Gradle 4 and Java 8. The sources are the ones every other
-// loader has. Only what the mixins do elsewhere is written here; see GameHooks.
 apply plugin: "net.minecraftforge.gradle"
 
-def repositoryRoot = file("../../../..")
-def releaseProperties = new Properties()
-new File(repositoryRoot, "gradle.properties").withInputStream { releaseProperties.load(it) }
-
-version = releaseProperties.getProperty("mod_version")
-group = "org.universaltranslator"
-archivesBaseName = "mc-auto-translation-tool-forge-1.12.2"
-
-sourceCompatibility = targetCompatibility = "1.8"
-
-tasks.withType(JavaCompile) {
-    options.encoding = "UTF-8"
-}
-
 ext.gameVersion = "1.12.2"
-apply from: new File(repositoryRoot, "platforms/shared/client/sources.gradle")
-apply from: new File(repositoryRoot, "platforms/shared/lang/lang-files.gradle")
+apply from: "../shared.gradle"
 
-// names.tiny in the form ForgeGradle reads. It looks for the mappings of MCP among its downloads before it asks the
-// net, and takes a file without a checksum as it is. The version follows the content, because what ForgeGradle
-// makes of the game is kept under it.
-def namesTable = new File(repositoryRoot, "platforms/shared/client/names/${gameVersion}/names.tiny")
+// ForgeGradle looks for the mappings of MCP among its downloads before it asks the net, and takes a file without a
+// checksum as it is.
 def namesChannel = "snapshot_nodoc"
-def namesVersion = "translator-" + java.security.MessageDigest.getInstance("SHA-1")
-        .digest(namesTable.bytes).encodeHex().toString().substring(0, 12)
-def namesFile = new File(gradle.gradleUserHomeDir, "caches/forge_gradle/maven_downloader/de/oceanlabs/mcp/" +
-        "mcp_${namesChannel}/${namesVersion}/mcp_${namesChannel}-${namesVersion}.zip")
-if (!namesFile.isFile()) {
-    def header = "searge,name,side,desc"
-    def members = [f: [header] as LinkedHashSet, m: [header] as LinkedHashSet]
-    namesTable.eachLine("UTF-8") { line ->
-        def parts = line.split("\t")
-        // A name Forge itself gave the member has no number, and stays what it is.
-        if (parts[0].isEmpty() && parts[4] ==~ /(func|field)_.*/) {
-            members[parts[1]].add("${parts[4]},${parts[5]},2,".toString())
-        }
-    }
-    namesFile.parentFile.mkdirs()
-    def unfinished = new File(namesFile.path + ".tmp")
-    new java.util.zip.ZipOutputStream(unfinished.newOutputStream()).withCloseable { zip ->
-        [f: "fields.csv", m: "methods.csv"].each { kind, name ->
-            zip.putNextEntry(new java.util.zip.ZipEntry(name))
-            zip.write((members[kind].join("\n") + "\n").getBytes("UTF-8"))
-            zip.closeEntry()
-        }
-    }
-    if (!unfinished.renameTo(namesFile)) {
-        throw new GradleException("Cannot write ${namesFile}")
-    }
-}
-
+def namesName = "translator-${namesVersion}"
+writeNames(new File(gradle.gradleUserHomeDir, "caches/forge_gradle/maven_downloader/de/oceanlabs/mcp/" +
+        "mcp_${namesChannel}/${namesName}/mcp_${namesChannel}-${namesName}.zip"))
 minecraft {
-    mappings channel: namesChannel, version: namesVersion
+    mappings channel: namesChannel, version: namesName
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:1.12.2-14.23.5.2860"
-}
-
-withNamesOf("forge", gameSourceDirs + [file("src/main/java")])
-def namedSources = new File(buildDir, "generated/client-names")
-sourceSets {
-    main {
-        java.srcDirs = [new File(repositoryRoot, "translator-core/src/main/java"), namedSources]
-        java.exclude "**/mixin/**"
-        java.exclude "**/FabricClientBootstrapBase.java"
-        gameResourceDirs.each { resources.srcDir it }
-        resources.srcDir langFiles
-    }
-}
-compileJava.dependsOn "nameClientSources"
-
-processResources {
-    dependsOn "writeLangFiles"
-    filteringCharset = "UTF-8"
-    inputs.property "version", project.version
-    from(new File(repositoryRoot, "platforms/shared/lang/json/assets/universal_translator/icon.png")) {
-        into "assets/universal_translator"
-    }
-    filesMatching("mcmod.info") {
-        expand version: project.version
-    }
-}
-
-// What GameTransformer does shows only in the game: a method it does not find would leave a text untranslated. So it
-// is run here over the classes of the game.
-task verifyHooks(type: JavaExec) {
-    group = "verification"
-    description = "Checks that every hook finds its place in the classes of the game."
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    main = "org.universaltranslator.forge.core.HookCheck"
-    args namesTable.path
-}
-check.dependsOn verifyHooks
-
-jar {
-    // These two builds are standalone Gradle builds whose rootProject is this directory, so
-    // gradle/jar-contents.gradle (which resolves rootProject.file("LICENSE")) cannot be applied
-    // here. The attachment names are repeated instead, matching the other release JARs.
-    from(new File(repositoryRoot, "LICENSE")) {
-        rename { "LICENSE_universal_translator" }
-    }
-    from(new File(repositoryRoot, "docs/en/THIRD_PARTY_OFFLINE.md")) {
-        rename { "THIRD_PARTY_OFFLINE.md" }
-    }
-    manifest {
-        attributes(
-                "FMLCorePlugin": "org.universaltranslator.forge.core.CorePlugin",
-                "FMLCorePluginContainsFMLMod": "true",
-                "ForceLoadAsMod": "true"
-        )
-    }
 }
 
 jar.finalizedBy("reobfJar")

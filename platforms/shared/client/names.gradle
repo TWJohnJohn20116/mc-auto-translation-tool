@@ -85,14 +85,13 @@ project.ext.withNamesOf = { String loader, List<File> dirs ->
     if (names.isEmpty()) {
         return dirs
     }
-    def target = layout.buildDirectory.dir("generated/client-names")
-    def task = tasks.register("nameClientSources") {
+    def root = project.ext.generatedDir("client-names")
+    def task = tasks.create("nameClientSources") {
         description = "Writes the shared sources with the names of Minecraft ${project.ext.gameVersion}."
-        inputs.files(dirs).withPropertyName("sources").withPathSensitivity(PathSensitivity.RELATIVE)
+        inputs.files(dirs)
         inputs.property("names", names)
-        outputs.dir(target)
+        outputs.dir(root)
         doLast {
-            def root = target.get().asFile
             project.delete(root)
             dirs.each { dir ->
                 project.fileTree(dir).matching { include "**/*.java" }.visit { source ->
