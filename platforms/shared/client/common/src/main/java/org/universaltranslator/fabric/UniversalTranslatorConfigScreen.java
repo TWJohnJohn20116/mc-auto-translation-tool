@@ -203,7 +203,7 @@ final class UniversalTranslatorConfigScreen extends SelfDrawnScreen {
             onClose();
             return;
         }
-        client.execute(this::onClose);
+        GameThread.run(this::onClose);
     }
 
     // ------------------------------------------------------------------ engine tab

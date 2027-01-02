@@ -265,7 +265,7 @@ abstract class SelfDrawnScreen extends GameScreen {
         if (panel.click(x, y)) {
             if (panel.focusedField() == null) {
                 // Asked of a widget: the call that makes the sound changed in 1.21.2 and again in 26.4.
-                new ClickSound().playDownSound(this.minecraft.getSoundManager());
+                WidgetSound.play(new ClickSound());
             } else {
                 // Lets the text box put its cursor where the click landed and start a selection.
                 toWidgets.run();
@@ -361,6 +361,6 @@ abstract class SelfDrawnScreen extends GameScreen {
 
     /** Runs {@code task} on the render thread, which owns the panel and every text it shows. */
     protected final void onRenderThread(Runnable task) {
-        this.minecraft.execute(task);
+        GameThread.run(task);
     }
 }

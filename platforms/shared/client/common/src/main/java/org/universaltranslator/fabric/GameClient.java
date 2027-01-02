@@ -132,7 +132,7 @@ public abstract class GameClient extends ClientBootstrap {
 
     @Override
     protected void executeOnClientThread(Runnable task) {
-        Minecraft.getInstance().execute(task);
+        GameThread.run(task);
     }
 
     /**

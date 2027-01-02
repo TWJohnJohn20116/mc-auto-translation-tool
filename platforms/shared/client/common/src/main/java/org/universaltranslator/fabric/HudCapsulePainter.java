@@ -102,7 +102,7 @@ public final class HudCapsulePainter {
                 // screen no longer offers the second of the two, which a file may still contain.
                 return STATUS.hasNews();
             case WHILE_HOLDING:
-                return SHOW.isDown();
+                return ChosenKey.isDown(SHOW);
             default:
                 return true;
         }

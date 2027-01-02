@@ -12,6 +12,10 @@ final class ChosenKey {
         return !mapping.isUnbound();
     }
 
+    static boolean isDown(KeyMapping mapping) {
+        return mapping.isDown();
+    }
+
     static void set(KeyMapping mapping, InputConstants.Key key) {
         mapping.setKey(key);
     }

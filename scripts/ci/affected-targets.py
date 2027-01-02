@@ -66,13 +66,12 @@ def _fabric_targets(path, groups):
     if _under(path, "platforms/fabric/1.16"):
         return {"fabric-1.16.x", "fabric-1.16.5"} & fabric
     # These trees are only built by legacy-targets.yml (schedule / workflow_dispatch), never by
-    # build.yml. What lies in them is not compiled by any build.yml target either; 1.8 to 1.15 take their
+    # build.yml. What lies in them is not compiled by any build.yml target either; 1.3.1 to 1.15 take their
     # sources from platforms/shared/client and platforms/fabric/shared/client, which build everything
     # below.
     for prefix in (
         "platforms/fabric/1.0-1.8",
         "platforms/fabric/1.8-1.12",
-        "platforms/fabric/1.0-1.12",
         "platforms/fabric/1.13",
         "platforms/fabric/1.14-1.15",
     ):

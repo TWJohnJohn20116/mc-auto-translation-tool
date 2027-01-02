@@ -82,7 +82,7 @@ test { enabled = false }
 build.dependsOn verifyBundle, verifyLoaderSelection
 // `jar` above pulls in nothing but each member's `remapJar`. A mixin target a version does not have would only show in
 // the game.
-build.dependsOn supportedVersions.findAll { it.startsWith("1.8") }.collectMany { gameVersion ->
+build.dependsOn supportedVersions.collectMany { gameVersion ->
     ["verifyMixinConfigCoverage", "verifyMixinTargets"].collect { ":platform-fabric-${gameVersion}:${it}".toString() }
 }
 

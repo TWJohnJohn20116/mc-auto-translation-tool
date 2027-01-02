@@ -126,13 +126,12 @@ public final class FabricTranslationRuntime {
 
         @Override
         protected String localPlayerName() {
-            return Minecraft.getInstance().getUser().getName();
+            return PlayerName.of(Minecraft.getInstance());
         }
 
         @Override
         protected String serverAddress() {
-            Minecraft client = Minecraft.getInstance();
-            return client.getCurrentServer() == null ? null : client.getCurrentServer().ip;
+            return ServerAddress.of(Minecraft.getInstance());
         }
 
         @Override
