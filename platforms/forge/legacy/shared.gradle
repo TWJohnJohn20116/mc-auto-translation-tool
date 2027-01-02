@@ -79,15 +79,16 @@ processResources {
     dependsOn "writeLangFiles"
     filteringCharset = "UTF-8"
     def values = [version: project.version, minecraft: gameVersion, format: isBefore(gameVersion, "1.9") ? 1 : 3]
-    inputs.property "values", values
+    // Expanding puts the writer into the map it is given, which an old Gradle then cannot store as an input.
+    inputs.property "values", values.toString()
     from(new File(repositoryRoot, "platforms/shared/lang/json/assets/universal_translator/icon.png")) {
         into "assets/universal_translator"
     }
     filesMatching("mcmod.info") {
-        expand values
+        expand(new HashMap(values))
     }
     filesMatching("pack.mcmeta") {
-        expand values
+        expand(new HashMap(values))
     }
 }
 
