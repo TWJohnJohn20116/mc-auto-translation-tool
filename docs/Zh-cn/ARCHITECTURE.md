@@ -34,18 +34,20 @@
 
 这使旧 Forge 和现代 Fabric 版本可以共享算法，同时分别生成兼容 JAR。
 
-在 Forge 26.x 中，相邻版本完全相同的 API 文件只保留在 `platforms/forge/26.x/shared/api/<版本范围>` 共用层（例如 `api/26.2-26.3`）；版本目录只保留真正不同的覆盖文件，再由该树 `shared.gradle` 的 `sourceLayers` 按顺序挂载。未来新增版本先评估共用或扩大既有范围，不要复制整份 API 层；重用这些层的 NeoForge 模组必须同步声明相同的层与顺序。
+三个加载器的所有版本都以 Mojang 名称编译（1.14.4 之前官方没有公布名称，
+共用程序用到的名称列在 `platforms/fabric/shared/client/mappings/`，Forge 1.8.9 与 1.12.2 在 `platforms/shared/client/names/<版本>/names.tiny`），因此设置界面、运行环境、HUD 与 mixin 只有
+`platforms/shared/client/` 一份，Fabric、Forge、NeoForge 各自只保留入口类与元数据。`common/` 是所有版本相同的部分，
+`api/<版本范围>/` 只放少数直接接触游戏 API 的薄类；目录名称就是挂载规则，由 `layers.gradle` 解读。旧版只是名称不同的类与方法记在 `names/<版本范围>/`，编译前由 `names.gradle` 换名。新增版本时先使用既有范围，
+不要复制整份 API 层；`validateDualLayerApiParity` 会检查重复、缺少与内容不同步的文件。
 
 ## 捕获策略
 
-- Fabric 1.16.5、1.19.2、1.20.1、1.21.4、1.21.5、1.21.11、26.1、26.1.2、26.2、26.3 与 26.4
+- Fabric 1.3.1 至 26.4.1
   分别在对应版本的 `MatrixStack`/`DrawContext`/`GuiGraphicsExtractor` 和
   `TextRenderer`/`Font` 最终渲染入口替换显示副本，
   并在聊天、记分板、Tab、标题、Action Bar 和 Boss Bar 渲染期间记录内容类型。
-- Forge 1.16.5/1.19.2/1.20.1/1.21.11/26.x 使用版本专属 Mixin 捕获相同的最终文字入口；1.8.9/1.12.2
-  使用同一个 LaunchWrapper ASM 核心插件，在
-  `FontRenderer` 的绘制与宽度计算入口替换字符串；聊天 HUD 另有轻量上下文，
-  用于执行聊天隐私开关。
+- Forge 1.16.5 以上与 NeoForge 使用同一份 Mixin 捕获相同的最终文字入口；Forge 1.8.9 与 1.12.2
+  没有 Mixin，由 LaunchWrapper 核心插件的 `GameTransformer` 在相同位置调用共用程序。
 
 默认渲染翻译不修改原始网络包、聊天签名、Text 组件和服务器状态。只有用户主动开启
 “发送翻译”时，普通出站聊天才会被译文替换，并通过原版发送入口重新签名。若某服务器把文字预先

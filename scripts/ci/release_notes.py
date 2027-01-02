@@ -170,7 +170,7 @@ def download_section(version, names, fields, language, assets):
                 notes.append(text["loader"].format(fields["loader"]))
             if fields.get("loader-from-26.4"):
                 notes.append(text["loader_26_4"].format(fields["loader-from-26.4"]))
-        if key == "forge" and any(label == "1.21-1.21.5" for label, _ in groups[key]):
+        if key == "forge" and any(label.startswith("1.21-") for label, _ in groups[key]):
             notes.append(text["gap"])
         if any(name.endswith("-forge-neoforge.jar") for _, name in groups[key]):
             notes.append(text["shared"])

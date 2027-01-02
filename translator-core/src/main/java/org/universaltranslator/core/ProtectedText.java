@@ -51,13 +51,24 @@ public final class ProtectedText {
     private static final String NUMBER_SOURCE =
             NOT_AFTER_FORMAT_CODE + NOT_AFTER_IDENTIFIER + NUMBER_CORE;
     /**
+     * A name written like {@code DragonSlayer_99}, or an identifier such as
+     * {@code minecraft:diamond_sword}. No sentence has a word like that, and a model that sees one
+     * translates the half it recognises. Tokens of our own are left to {@link #INTERNAL_TOKEN}.
+     */
+    private static final String NAME_CORE = "(?!__UT_)(?:[a-z0-9_.-]{1,40}:)?"
+            + "(?=[A-Za-z0-9_]{0,38}[A-Za-z0-9]_[A-Za-z0-9])[A-Za-z0-9_]{3,40}(?![A-Za-z0-9_])";
+    /** A command the player is told to type, {@code /spawn}; its arguments are words. */
+    private static final String COMMAND_CORE = "/[A-Za-z][A-Za-z0-9_-]{1,31}(?![A-Za-z0-9_/-])";
+    private static final String COMMAND_SOURCE = "(?<![^\\s(\\[\"'\\uff08\\u300c])" + COMMAND_CORE;
+    /**
      * A formatting code directly in front of a protected value is kept inside the match. The value
      * then starts at a real boundary instead of hiding behind the code character, which is what
      * lets {@code "§aplay.example.cn"} or {@code "§e1000 coins"} stay protected.
      */
     private static final String FORMATTED_VALUE_SOURCE =
             FORMAT_CODE + "(?:" + BRACKETED_IPV6_SOURCE + "|" + IPV4_CORE + "|" + RAW_IPV6_CORE
-                    + "|" + DOMAIN_CORE + "|" + LOCALHOST_CORE + "|" + NUMBER_CORE + ")";
+                    + "|" + DOMAIN_CORE + "|" + LOCALHOST_CORE + "|" + NUMBER_CORE
+                    + "|" + NAME_CORE + "|" + COMMAND_CORE + ")";
     /**
      * A leading list bullet ("• ", "» ", "◆ ") is decoration rather than content. A model that
      * sees one inside a line replaces it with a different glyph of its own choosing, and because
@@ -99,6 +110,8 @@ public final class ProtectedText {
             "|(?:" + BRACKETED_IPV6_SOURCE + "|" + IPV4_SOURCE + "|" + RAW_IPV6_SOURCE
                     + "|" + DOMAIN_SOURCE + "|" + LOCALHOST_SOURCE + ")" +
             "|(?:" + NUMBER_SOURCE + ")" +
+            "|(?:" + NOT_AFTER_FORMAT_CODE + NOT_AFTER_IDENTIFIER + NAME_CORE + ")" +
+            "|(?:" + COMMAND_SOURCE + ")" +
             "|(?:%[A-Za-z0-9_.:-]+%)" +
             "|(?:\\{[A-Za-z0-9_.:-]+})";
     // The supplementary ranges are written as \x{...} code points: CJK Extension B (20000..2FA1F) and

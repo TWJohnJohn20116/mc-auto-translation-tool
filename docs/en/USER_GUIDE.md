@@ -9,7 +9,7 @@ set of 25 directly installable 1.4.1.2 JARs: one row per file or shared family J
 
 | Minecraft | Mod loader | Java | Also required |
 | --- | --- | --- | --- |
-| 1.13–1.13.2, 1.14–1.15.2, 1.16–1.16.5, 1.17–1.18.2, 1.19–1.19.4, 1.20–1.20.6, 1.21–1.21.11, 26.1–26.4.1 (single JAR, 53 exact implementations) | Fabric **Loader ≥ 0.19.3** | 8 / 17 / 21 / 25 depending on the game | Matching Fabric API |
+| 1.13–1.13.2, 1.14–1.15.2, 1.16–1.16.5, 1.17–1.18.2, 1.19–1.19.4, 1.20–1.20.6, 1.21–1.21.11, 26.1–26.4.1 (single JAR, 53 exact implementations) | Fabric **Loader ≥ 0.19.3** | 8 / 17 / 21 / 25 depending on the game | Matching Fabric API on 1.16 and later |
 | 1.8.9 | Forge 11.15.1.x | 8 | No additional mod |
 | 1.12.2 | Forge 14.23.5.x | 8 | No additional mod |
 | 1.16.5 | Forge 36.2.42 | 8 | No additional mod |
@@ -22,7 +22,7 @@ set of 25 directly installable 1.4.1.2 JARs: one row per file or shared family J
 | 26.1–26.1.2 | Forge family JAR (26.1＝62.0.9, 26.1.1＝63.0.2, 26.1.2＝64.1.0) | 25 | No additional mod |
 | 26.2 | Forge 65.1.1 | 25 | No additional mod |
 | 26.3 | Forge 66.1.0 | 25 | No additional mod |
-| 26.4–26.4.1 | Forge family JAR (26.4＝67.0.0, 26.4.1＝68.0.2) | 25 | No additional mod |
+| 26.4–26.4.1 | Forge family JAR (26.4＝67.0.0, 26.4.1＝68.0.0) | 25 | No additional mod |
 | 1.20.1 | NeoForge 47.1.106 | 17 | No additional mod |
 | 1.20.4 | NeoForge 20.4.251 | 17 | No additional mod |
 | 1.20.6 | NeoForge 20.6.139 | 21 | No additional mod |
@@ -33,7 +33,7 @@ set of 25 directly installable 1.4.1.2 JARs: one row per file or shared family J
 | 26.1–26.1.2 | NeoForge family JAR (26.1＝26.1.0.19-beta, 26.1.1＝26.1.1.15-beta, 26.1.2＝26.1.2.95) | 25 | No additional mod |
 | 26.2 | NeoForge 26.2.0.59 | 25 | No additional mod |
 | 26.3 | NeoForge 26.3.0.115 | 25 | No additional mod |
-| 26.4–26.4.1 | NeoForge family JAR (26.4＝26.4.0.2-beta, 26.4.1＝26.4.1.5-beta) | 25 | No additional mod |
+| 26.4–26.4.1 | NeoForge family JAR (26.4＝26.4.0.2-beta, 26.4.1＝26.4.1.0-beta) | 25 | No additional mod |
 
 Place the correct JAR in the game instance's `mods` folder. The server does not need this mod.
 The single Fabric JAR accepts only the versions listed one by one above and requires Fabric Loader
@@ -47,31 +47,45 @@ NeoForge also shares one JAR only between versions whose payloads are byte-ident
 
 ## First-time setup
 
-The graphical steps below apply to Fabric, Forge, and NeoForge. Open the same
-settings screen from the “Translation settings” button at the top-right of
-Minecraft's title screen, by pressing `U` in-game, or from Mod Menu's mods list
-when that mod is installed.
-The newly redesigned interface features a clean, tabbed layout organized into four categories (🌐 General, 🎯 Scopes, ⚡ Engine, 💬 Outgoing):
+The graphical steps below apply to every version on Fabric, Forge, and NeoForge. Open the settings screen by pressing
+`U` in-game, with the speech-bubble icon to the right of the search box on the Language screen (in-game: Options →
+Language), or from Mod Menu's mods list when that mod is installed.
 
-1. **🌐 General Tab**:
-   - Master toggle for automatic translation.
-   - Select “Target language” (Traditional Chinese, Simplified Chinese, English, Japanese, etc.) directly from the in-place picker.
-   - Select “Display mode” (Translated only, Original + translated, etc.).
-   - Configure “Translation color” (Aqua, Green, Yellow, etc., or keep original color).
-   - Toggle “Local cache” and “UI style” (Animated / Classic).
-   - Access full-width “Translation Diagnostics” button to verify status and engine connectivity.
-2. **🎯 Scopes Tab**:
-   - Granular translation scopes: Chat messages, other mod interfaces, vanilla UI, and player names.
-   - Enable “Translate only English in mixed text” to avoid duplicate translations.
-   - Configure “Ignored keywords” (comma-separated list skipped during translation).
-3. **⚡ Engine Tab**:
-   - Switch “Translation service”: Offline local model (llama.cpp), Google, Microsoft, Tencent, LLM (OpenAI/Ollama), or custom API.
-   - In Offline mode, select model tier (Lite / Quality), auto-download, and online fallback.
-   - In Online / Custom API / LLM modes, configure endpoints and advanced options.
-4. **💬 Outgoing Tab**:
-   - Enable or disable “Outgoing translation” (disabled by default).
-   - Select outgoing target language (automatically disabled/greyed out when outgoing translation is off).
-5. Click “Save and apply” at the bottom to commit your changes.
+The tabs sit on the left and every setting has its own row. Longer choices open as a drop-down list. The footer shows how
+many changes are unsaved, and “Save and apply” commits them. The arrow keys, Tab, and Enter work throughout, and Esc
+closes an open list first. The two buttons at the bottom left switch between dark and light and pick the accent color;
+both apply and are remembered at once.
+
+- **General**: the master switch, the target language, the display mode, the translation color, and the diagnostics. The
+  live preview at the top follows them. The color is picked from swatches; the first one keeps the original color.
+- **Scopes**: eight cards, of which the lit ones are translated. A card with only some of its surfaces off, for example
+  when the file names just `sign`, says “Partly on” and is switched on completely only when you press it. The text of the
+  game's own screens is of the same kind as that of mod screens, so switching off “Mod screens” switches it off too. Under
+  “Never translate”, press Enter or Add to turn a word into a tag and its × to remove it.
+- **Engine**: the service in use, with a Change button that lists the others. Below it are the address, key, and model,
+  then quality and speed, then the prompt sent to an AI model. A translation service has only its connection and speed,
+  and the offline engine shows its model choices directly. The keys of every service can be entered here, and a stored key
+  is never shown again. The connection test translates one greeting for real, so it uses a tiny amount of quota.
+- **Outgoing**: the switch and the target language for the messages you send.
+- **HUD**: the left side shows the whole game screen and, below it, the part around the status in its actual size. Click a
+  corner of the screen or drag the status to place it; the buttons in between choose which status to preview. On the
+  right, “When” offers always, when it matters, while holding a key, and never, and “Look” sets the color, the size, the
+  distance from the edge, and whether to explain in words. A small window gets a plain list instead.
+- **Cache**: the stored translations, with a search box and the views “Recent”, “All” and “Edited”. Choose one to change
+  its translation and press “Save text”, or press “Retranslate” to ask the current service again; both, and deleting,
+  take effect at once without “Save and apply”. Your own translation comes first wherever the same sentence appears and
+  stays valid when you switch services. `{0}` stands for a number or a name that changes and has to stay in the text.
+  While “Keep on disk” is off, your changes last until the game closes.
+
+In the game the indicator says what is going on: a check mark means all is well, blue dots that texts are being translated
+and how many, a yellow arrow that the offline model is being downloaded or started, a red exclamation mark why translation
+failed, and grey that it is switched off. Work that is over in a moment is not announced. The state is spelled out while
+“Explain in words” is on; without it, only a failure is. With “When it matters”, switching translation off is also shown
+for a few seconds. With “While holding a key” the indicator stays hidden until you hold its key, Left Alt by default; press
+the name of the key on that choice to pick another one, or change it under Options, Controls.
+
+A chat message that takes longer than half a second ends in “…”, and one that failed in “!” until it is retried after about
+30 seconds. The HUD tab switches these marks off.
 
 “Outgoing translation” is disabled by default. Enable it separately to translate messages you send
 into the server's language, and choose the outgoing target from the in-place list. Commands are never
@@ -124,6 +138,11 @@ language. The models and engine are stored in:
 ```text
 config/universal-translator-offline/
 ```
+
+The Engine tab shows for both models whether they are downloaded and how much
+space they take up. You can download, stop, continue and delete them there or open their folder. Closing
+the settings does not interrupt a download. A model in use cannot be deleted; choose another model or
+service and save first.
 
 The mod starts a local child process that listens only on `127.0.0.1`. It stops the process when the
 game exits or the configuration is reapplied. Its runtime log is
@@ -387,6 +406,10 @@ URLs, numbers, percentages, time values, and Minecraft `§` formatting codes are
 Player names are protected by default; enabling “Player names” allows them to be translated, while
 addresses, numbers, and formatting values remain protected from the translation model or API.
 
+A book is translated page by page and then wrapped to the width of the page. There is no room on it for
+both languages, so only the translation is shown even where the original is displayed as well. A Book
+and Quill that has not been signed is not translated, and what you write into it is never sent.
+
 “Blocked keywords” accepts comma-, semicolon-, or line-separated entries and matches without regard
 to case. If the source contains any entry, the entire text stays unchanged and is never sent to the
 translation service. For example, `hello,advertisement` skips chat, UI text, and outgoing translation
@@ -396,7 +419,8 @@ that contains either keyword.
 `chat`, `scoreboard`, `player-list`, `titles`, `items`, `world`, and `misc`, or a single surface
 such as `sign`, `book`, `hologram`, `entity-name`, `container-title`, `item-name`, `item-lore`,
 `tooltip`, `boss-bar`, `disconnect-reason`, `toast`, or `other`. A surface named there always keeps
-its source text. The configuration key behind the field is `disabled-kinds`. The two coarse switches still come first: a surface has to be allowed by “Chat” or
+its source text. The configuration key behind the field is `disabled-kinds`; the Scopes tab switches the groups with
+cards, and single surfaces can still be named in the file. The two coarse switches still come first: a surface has to be allowed by “Chat” or
 “Other UI” before this list is consulted, so the list can only shrink the translated range and never
 switches a disabled surface back on. Names that mean nothing are ignored rather than guessed at.
 
@@ -415,8 +439,11 @@ back or sent to the server.
 - Source text is not written to cache files in plaintext; cache keys are SHA-256 hashes.
 - Player names do not enter model requests by default; they participate only after “Player names” is enabled.
 - Text matching a blocked keyword never enters a model request.
-- Server addresses, numbers, and existing Chinese do not enter model requests and are reassembled locally.
+- Server addresses, numbers, and existing Chinese do not enter model requests and are reassembled locally. With Traditional Chinese as the target, Simplified characters are converted locally as well.
 - Translations are stored locally to reduce repeated requests and scoreboard refresh latency.
+- The Cache tab shows source text, but keeps it in memory only, so it is gone
+  when the game closes. Translations from earlier sessions say “Original not kept” until their sentence
+  appears again. Translations you changed are stored in plaintext in the cache file, like all others.
 - The disk cache can be disabled in settings; a runtime-only memory cache still exists until restart.
 - Disabling “Chat content” prevents chat HUD text from reaching the service; disabling “Other interfaces” blocks server interfaces, mod menus, and modpack content.
 - “Outgoing translation” independently controls normal chat sent by the player; it is disabled by default and commands are never translated.
@@ -452,7 +479,7 @@ This guide covers the `1.4.1.2` release. Fifty-four release build targets are pa
 installable JARs. Every target must pass clean builds, shared-core tests, and release-structure checks;
 the Fabric bundles also run real Loader selection checks, while Forge and NeoForge family JARs verify
 that member payloads are identical entry by entry and that metadata declares only member versions. Minecraft 26.4 for Fabric, Forge 67.0.0, and
-NeoForge 26.4.0.2-beta passed the existing CI build and prepare-release validation. The new Minecraft 26.4.1 targets (Fabric, Forge 68.0.2, and NeoForge 26.4.1.5-beta) are included in this release, with build and release validation subject to this release CI result.
+NeoForge 26.4.0.2-beta passed the existing CI build and prepare-release validation. The new Minecraft 26.4.1 targets (Fabric, Forge 68.0.0, and NeoForge 26.4.1.0-beta) are included in this release, with build and release validation subject to this release CI result.
 Back up the configuration before updating.
 When reporting untranslated
 interface text, include the Minecraft version, loader version, interface location, and `latest.log`,

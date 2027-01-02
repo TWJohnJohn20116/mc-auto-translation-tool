@@ -14,20 +14,24 @@ requiredProperties.each { propertyName ->
 }
 
 def gameVersion = project.ext.legacyMinecraftVersion.toString()
-def sourceLayers = [
-        "1.16.5": [],
-        "1.18.2": ["screens/1.18.2-1.19.2", "widgets/1.18.2-1.19.2"],
-        "1.19.2": ["screens/1.18.2-1.19.2", "widgets/1.18.2-1.19.2", "family/1.19.2-plus"],
-        "1.20.1": ["family/1.19.2-plus"]
-]
-def layers = sourceLayers[gameVersion]
-if (layers == null) {
-    throw new GradleException("No Forge legacy source layers are registered for ${gameVersion}")
+def globalSharedRoot = rootProject.file("platforms/forge/shared")
+
+// The screens, the text handling and the mixins are the copy in platforms/shared/client; only the entry point
+// and the metadata are Forge's own. These versions have this build script to themselves because they run on
+// obfuscated names: their mixins need the refmap and their JAR the renaming set up below.
+ext.gameVersion = gameVersion
+apply from: rootProject.file("platforms/shared/client/sources.gradle")
+def entryRoot = new File(globalSharedRoot, "entrypoints")
+def mixinRoot = new File(globalSharedRoot, "mixins")
+def clientSources = project.ext.gameSourceDirs +
+        layersOf(entryRoot, gameVersion).collect { new File(entryRoot, "${it}/src/main/java") }
+def clientResources = project.ext.gameResourceDirs +
+        layersOf(mixinRoot, gameVersion).collect { new File(mixinRoot, "${it}/src/main/resources") }
+def missingDirs = (clientSources + clientResources).findAll { !it.isDirectory() }
+if (!missingDirs.isEmpty()) {
+    throw new GradleException("Missing Forge directories for ${gameVersion}: " +
+            missingDirs.collect { rootProject.relativePath(it) }.join(", "))
 }
-def sharedRoot = rootProject.file("platforms/forge/modern/shared")
-// The settings screens cover 1.18.2 through 1.21.11, so they live outside both trees.
-def sharedScreens = rootProject.file("platforms/forge/shared/screens/1.18.2-1.21.11")
-def sharedWidgets = rootProject.file("platforms/forge/shared/widgets/1.20.1-1.21.11")
 
 version = project.mod_version
 group = project.maven_group
@@ -99,45 +103,25 @@ dependencies {
     implementation minecraft.dependency(
             "net.minecraftforge:forge:${gameVersion}-${project.ext.legacyForgeVersion}")
     annotationProcessor "org.spongepowered:mixin:0.8.7:processor"
+    // Minecraft lists LWJGL 3.2 once for each system, and ForgeGradle then leaves it out of the compile classpath.
+    // The game brings it at run time.
+    if (gameVersion in ["1.16.5", "1.18.2"]) {
+        compileOnly "org.lwjgl:lwjgl:3.2.2"
+        compileOnly "org.lwjgl:lwjgl-glfw:3.2.2"
+        compileOnly "org.lwjgl:lwjgl-opengl:3.2.2"
+    }
 }
 
 sourceSets {
     main {
         java.srcDir project(":translator-core").file("src/main/java")
-        java.srcDir new File(sharedRoot, "common/src/main/java")
-        // ForgeConfig is shared with the 1.21 and 26.x trees; the modern tree does not apply
-        // platforms/forge/shared.gradle (its mods.toml would collide), so it takes the Java
-        // directory only.
-        java.srcDir new File(rootProject.file("platforms/forge/shared"), "common/src/main/java")
-        // 1.16.5 keeps its own copy: its ITextComponent predates the shared component seam.
-        if (gameVersion != "1.16.5") {
-            java.srcDir new File(sharedScreens, "src/main/java")
-        }
-        if (gameVersion == "1.20.1") {
-            java.srcDir new File(sharedWidgets, "src/main/java")
-        }
-        layers.each { layer ->
-            java.srcDir new File(sharedRoot, "${layer}/src/main/java")
-        }
-        // RenderedTextBridge is shared with the 1.21 and 26.x trees from 1.19.2 up; 1.16.5 and
-        // 1.18.2 keep their own copies because their component APIs differ.
-        if (layers.contains("family/1.19.2-plus")) {
-            java.srcDir new File(rootProject.file("platforms/forge/shared"),
-                    "rendered-1.19.2-plus/src/main/java")
-        }
-        // ForgeLocalTextGuard is shared from 1.18.2 up; 1.16.5 uses TextFieldWidget instead of
-        // EditBox and keeps its own copy.
-        if (gameVersion != "1.16.5") {
-            java.srcDir new File(rootProject.file("platforms/forge/shared"),
-                    "local-guard-1.18.2-plus/src/main/java")
-        }
-        // Eight small HUD/input mixins are identical for 1.18.2 and 1.19.2; 1.16.5 and 1.20.1
-        // keep their own copies.
-        if (gameVersion in ["1.18.2", "1.19.2"]) {
-            java.srcDir new File(rootProject.file("platforms/forge/shared"),
-                    "modern-1.18-1.19/src/main/java")
-        }
-        resources.srcDir new File(sharedRoot, "common/src/main/resources")
+        project.ext.withNamesOf("forge", clientSources).each { java.srcDir it }
+        // The Fabric half of the shared bootstrap; it needs Fabric Loader.
+        java.exclude "**/FabricClientBootstrapBase.java"
+        // ForgeGui never calls the method this mixin hooks; HudEvents draws the status instead.
+        java.exclude "**/InGameHudStatusIndicatorMixin.java"
+        clientResources.each { resources.srcDir it }
+        resources.srcDir rootProject.file("platforms/forge/modern/shared/common/src/main/resources")
         resources.srcDir rootProject.file("platforms/shared/lang/json")
     }
 }
@@ -266,4 +250,7 @@ tasks.matching { it.name == "mergeMixinMappings" }.configureEach {
 // below is a different question (the class-file level) and keeps its name.
 apply from: rootProject.file("gradle/fabric-mixin-config-verify.gradle")
 
-
+// Neither the compiler nor the refmap processor stops at every @Inject(method = "...") that names nothing in
+// this version. The shared mixins require all of their targets, so a missing one is a crash in the game.
+ext.mixinTargetClasspath = files({ sourceSets.main.compileClasspath })
+apply from: rootProject.file("gradle/mixin-target-verify.gradle")

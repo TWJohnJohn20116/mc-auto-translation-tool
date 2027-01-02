@@ -125,6 +125,12 @@ test {
 }
 
 build.dependsOn verifyBundle, verifyLoaderSelection
+// CI builds only this bundle, and `jar` above pulls in nothing but each member's `remapJar`: the checks the
+// members attach to their own `build` would never run, so a mixin aimed at a missing method was still packed.
+supportedVersions.each { gameVersion ->
+    build.dependsOn ":platform-fabric-${gameVersion}:verifyMixinConfigCoverage",
+            ":platform-fabric-${gameVersion}:verifyMixinTargets"
+}
 
 // The Fabric Loader discovery harness is identical across the Fabric bundles; it lives in
 // platforms/fabric/bundles/shared-test so a Loader API change is fixed once. This bundle used to

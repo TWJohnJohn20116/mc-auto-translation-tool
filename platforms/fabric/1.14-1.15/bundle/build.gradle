@@ -24,15 +24,12 @@ base {
     archivesName = "mc-auto-translation-tool-fabric-1.14-1.15.x"
 }
 
-def remappedVersions = ["1.14.3", "1.14.4", "1.15", "1.15.1", "1.15.2"]
-def stubVersions = ["1.14", "1.14.1", "1.14.2"]
-def supportedVersions = stubVersions + remappedVersions
+def supportedVersions = ["1.14", "1.14.1", "1.14.2", "1.14.3", "1.14.4", "1.15", "1.15.1", "1.15.2"]
 supportedVersions.each { gameVersion ->
     evaluationDependsOn(":platform-fabric-${gameVersion}")
 }
 def implementationJars = supportedVersions.collectEntries { gameVersion ->
-    def taskName = remappedVersions.contains(gameVersion) ? "remapJar" : "jar"
-    [(gameVersion): project(":platform-fabric-${gameVersion}").tasks.named(taskName)]
+    [(gameVersion): project(":platform-fabric-${gameVersion}").tasks.named("remapJar")]
 }
 
 // The one declared loader/java floor for all eight members. It has to be the weakest requirement
@@ -41,18 +38,13 @@ def implementationJars = supportedVersions.collectEntries { gameVersion ->
 // number once here keeps it from being hand-copied into the template and drifting.
 ext.bundleLoaderFloor = "0.19.3"
 ext.bundleJavaFloor = "8"
-// The three stub members do not go through platforms/fabric/legacy/shared.gradle: their fabric.mod.json
-// is expanded by their own build.gradle, so what they declare is a second copy of exactly these two
-// numbers. Named here so gradle/bundle-metadata-verify.gradle can reconcile those members too.
-ext.bundleStubVersions = stubVersions
 
 processResources {
     inputs.property "version", project.version
-    inputs.property "fabricDependency", gradle.ext.fabricApiModId
     inputs.property "loaderFloor", project.ext.bundleLoaderFloor
     inputs.property "javaFloor", project.ext.bundleJavaFloor
     filesMatching("fabric.mod.json") {
-        expand "version": project.version, "fabricDependency": gradle.ext.fabricApiModId,
+        expand "version": project.version,
                 "loaderFloor": project.ext.bundleLoaderFloor, "javaFloor": project.ext.bundleJavaFloor
     }
 }
@@ -118,6 +110,12 @@ test {
 }
 
 build.dependsOn verifyBundle, verifyLoaderSelection
+// CI builds only this bundle, and `jar` above pulls in nothing but each member's `remapJar`: the checks the
+// members attach to their own `build` would never run, so a mixin aimed at a missing method was still packed.
+supportedVersions.each { gameVersion ->
+    build.dependsOn ":platform-fabric-${gameVersion}:verifyMixinConfigCoverage",
+            ":platform-fabric-${gameVersion}:verifyMixinTargets"
+}
 
 // The Fabric Loader discovery harness is byte-identical across these seven bundles; it lives in
 // platforms/fabric/bundles/shared-test so a Loader API change is fixed once. The 1.20/1.21 and

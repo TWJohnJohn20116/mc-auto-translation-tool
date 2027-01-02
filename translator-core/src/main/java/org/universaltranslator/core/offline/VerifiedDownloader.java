@@ -22,6 +22,8 @@ public final class VerifiedDownloader {
     private static final int MAX_REDIRECTS = 8;
     /** Smallest progress step reported to the caller; the final byte is always reported. */
     private static final long PROGRESS_STEP_BYTES = 1024L * 1024L;
+    /** A slow connection needs long for one step, so smaller ones are reported this often. */
+    private static final long PROGRESS_INTERVAL_NANOS = TimeUnit.MILLISECONDS.toNanos(500L);
     /** Window in which a mirror has to deliver {@link #MINIMUM_WINDOW_BYTES}, or it is stalled. */
     private static final long MINIMUM_THROUGHPUT_WINDOW_NANOS = TimeUnit.SECONDS.toNanos(60L);
     /**
@@ -270,6 +272,7 @@ public final class VerifiedDownloader {
             long total = offset;
             long reported = offset;
             long windowStartedNanos = System.nanoTime();
+            long reportedNanos = windowStartedNanos;
             long windowBytes = 0L;
             int count;
             while ((count = input.read(buffer)) >= 0) {
@@ -302,8 +305,10 @@ public final class VerifiedDownloader {
                 }
                 // The interface used to hand the throttle to the caller, so a 1.12 GB model
                 // produced 17 090 callbacks and every consumer had to re-implement the same gate.
-                if (total - reported >= PROGRESS_STEP_BYTES || total == expectedSize) {
+                if (total - reported >= PROGRESS_STEP_BYTES || total == expectedSize
+                        || now - reportedNanos >= PROGRESS_INTERVAL_NANOS) {
                     reported = total;
+                    reportedNanos = now;
                     progress.onProgress(total, expectedSize);
                 }
             }

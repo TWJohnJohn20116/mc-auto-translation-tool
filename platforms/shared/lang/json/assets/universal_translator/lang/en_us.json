@@ -31,6 +31,76 @@
   "screen.universal_translator.option.hud_content": "HUD content: %s",
   "screen.universal_translator.option.hud_visibility": "HUD show: %s",
   "screen.universal_translator.option.hud_drag_hint": "Drag the square to move the indicator",
+  "screen.universal_translator.hud.color": "Colour",
+  "screen.universal_translator.hud.size": "Size",
+  "screen.universal_translator.hud.margin": "Distance from the edge",
+  "screen.universal_translator.engine.change": "Change",
+  "screen.universal_translator.engine.sections": "Section",
+  "screen.universal_translator.engine.privacy_local": "Text stays on this computer",
+  "screen.universal_translator.engine.privacy_online": "Selected game text is sent to this service",
+  "screen.universal_translator.engine.status.local": "No key needed",
+  "screen.universal_translator.engine.status.missing": "Missing: %s",
+  "screen.universal_translator.engine.status.ok": "Working",
+  "screen.universal_translator.engine.status.failed": "Connection failed",
+  "screen.universal_translator.engine.tab.connection": "Connection",
+  "screen.universal_translator.engine.tab.style": "Translation",
+  "screen.universal_translator.engine.tab.speed": "Speed",
+  "screen.universal_translator.engine.tab.prompt": "Prompt",
+  "screen.universal_translator.engine.download": "Download missing model",
+  "screen.universal_translator.engine.fallback": "API if offline fails",
+  "screen.universal_translator.engine.model_lite": "491 MB, faster",
+  "screen.universal_translator.engine.model_quality": "1.1 GB, more accurate",
+  "screen.universal_translator.engine.test_hint": "Sends one short greeting to see whether this service can translate",
+  "screen.universal_translator.engine.test_ok": "Working: %s",
+  "screen.universal_translator.engine.clear": "Clear",
+  "screen.universal_translator.engine.choose": "Choose",
+  "screen.universal_translator.engine.refresh": "Refresh",
+  "screen.universal_translator.engine.quality_fast": "Fewest instructions, quickest reply",
+  "screen.universal_translator.engine.quality_standard": "Default, balances speed and accuracy",
+  "screen.universal_translator.engine.quality_high": "Consistent tone and terminology",
+  "screen.universal_translator.engine.quality_unused": "No effect while your own prompt is in use",
+  "screen.universal_translator.engine.workers": "Requests at the same time",
+  "screen.universal_translator.engine.batch": "Most sentences per request",
+  "screen.universal_translator.engine.throughput": "Up to %s sentences at once (tile = request, dot = sentence)",
+  "screen.universal_translator.engine.prompt_use": "Prompt in use",
+  "screen.universal_translator.engine.prompt_builtin": "Built-in",
+  "screen.universal_translator.engine.prompt_own": "My own",
+  "screen.universal_translator.engine.prompt_builtin_note": "The built-in prompt follows the quality, the target language and the kind of text.",
+  "screen.universal_translator.engine.prompt_lost": "Saving now deletes the prompt you wrote. Switch back to keep it.",
+  "screen.universal_translator.engine.prompt_placeholder": "For example: Translate into {target}. Keep it short and casual.",
+  "screen.universal_translator.engine.prompt_insert": "Insert",
+  "screen.universal_translator.engine.prompt_target": "Target",
+  "screen.universal_translator.engine.prompt_source": "Source",
+  "screen.universal_translator.engine.prompt_kind": "Kind",
+  "screen.universal_translator.engine.prompt_mode": "Quality",
+  "screen.universal_translator.engine.prompt_fixed": "Always added: reply with the translation only, line by line, and keep names and format codes.",
+  "screen.universal_translator.engine.group.local": "This computer",
+  "screen.universal_translator.engine.group.ai": "AI models",
+  "screen.universal_translator.engine.group.service": "Translation services",
+  "screen.universal_translator.engine.services_title": "Choose a service",
+  "screen.universal_translator.engine.models_title": "Choose a model",
+  "screen.universal_translator.engine.model_search": "Search, or type a model name",
+  "screen.universal_translator.engine.model_use": "Use \"%s\"",
+  "screen.universal_translator.engine.model_count": "%s models",
+  "screen.universal_translator.field.endpoint": "Address",
+  "screen.universal_translator.field.key": "API key",
+  "screen.universal_translator.field.model": "Model",
+  "screen.universal_translator.field.deployment": "Deployment name",
+  "screen.universal_translator.field.inference": "Inference endpoint ID",
+  "screen.universal_translator.field.tier": "Mode",
+  "screen.universal_translator.field.tier_auto": "Automatic",
+  "screen.universal_translator.field.api_version": "API version",
+  "screen.universal_translator.field.region": "Region",
+  "screen.universal_translator.field.vocabulary": "Vocabulary ID",
+  "screen.universal_translator.field.project": "Project ID",
+  "screen.universal_translator.field.method": "Method",
+  "screen.universal_translator.field.auth_header": "Key header",
+  "screen.universal_translator.field.auth_prefix": "Key prefix",
+  "screen.universal_translator.field.template": "Request template",
+  "screen.universal_translator.field.response_path": "Response path",
+  "screen.universal_translator.field.saved": "Set; type to replace",
+  "screen.universal_translator.field.needed": "Not filled in yet",
+  "screen.universal_translator.field.optional": "Optional",
   "screen.universal_translator.llm.title": "LLM API Settings",
   "screen.universal_translator.llm.endpoint": "API endpoint",
   "screen.universal_translator.llm.model": "Model name",
@@ -226,4 +296,173 @@
   ,"provider.universal_translator.gemini": "Google Gemini"
   ,"provider.universal_translator.claude": "Anthropic Claude"
   ,"provider.universal_translator.custom_http_json": "Custom HTTP JSON"
+  ,"screen.universal_translator.ui.animation": "Interface animation"
+  ,"screen.universal_translator.ui.unsaved": "%s unsaved changes"
+  ,"screen.universal_translator.ui.theme.dark": "Dark"
+  ,"screen.universal_translator.ui.theme.light": "Light"
+  ,"screen.universal_translator.ui.accent": "Accent"
+  ,"value.universal_translator.accent.cyan": "Cyan"
+  ,"value.universal_translator.accent.blue": "Blue"
+  ,"value.universal_translator.accent.purple": "Purple"
+  ,"value.universal_translator.accent.pink": "Pink"
+  ,"value.universal_translator.accent.orange": "Orange"
+  ,"value.universal_translator.accent.green": "Green"
+  ,"screen.universal_translator.engine.group.custom": "Custom services"
+  ,"screen.universal_translator.engine.delete": "Delete"
+  ,"screen.universal_translator.engine.custom.add": "+ Add a service"
+  ,"screen.universal_translator.engine.custom.add_title": "Add a service"
+  ,"screen.universal_translator.engine.custom.default": "Custom service %s"
+  ,"screen.universal_translator.engine.custom.converted": "OpenAI-compatible service"
+  ,"screen.universal_translator.engine.custom.note": "Choose the interface the service uses. If you are not sure, take OpenAI-compatible; it can be changed later."
+  ,"screen.universal_translator.engine.custom.openai": "OpenAI-compatible"
+  ,"screen.universal_translator.engine.custom.openai_info": "Used by most relays and by programs on this computer such as Ollama and LM Studio"
+  ,"screen.universal_translator.engine.custom.anthropic": "Anthropic"
+  ,"screen.universal_translator.engine.custom.anthropic_info": "The interface of Claude, for Anthropic itself or a relay that offers it"
+  ,"screen.universal_translator.engine.custom.gemini": "Gemini"
+  ,"screen.universal_translator.engine.custom.gemini_info": "The interface of Google Gemini, for Google itself or a relay that offers it"
+  ,"screen.universal_translator.engine.custom.name": "Name"
+  ,"screen.universal_translator.engine.custom.protocol": "Interface"
+  ,"screen.universal_translator.engine.custom.official": "Empty: the official address"
+  ,"screen.universal_translator.engine.custom.delete": "Delete this service"
+  ,"screen.universal_translator.engine.custom.delete_title": "Delete \"%s\"?"
+  ,"screen.universal_translator.engine.custom.delete_text": "Its address, key and model are removed as well once you save."
+  ,"screen.universal_translator.engine.offline.needed": "Model not downloaded"
+  ,"screen.universal_translator.engine.offline.absent": "Not downloaded"
+  ,"screen.universal_translator.engine.offline.partial": "%s downloaded"
+  ,"screen.universal_translator.engine.offline.downloading": "Downloading %s"
+  ,"screen.universal_translator.engine.offline.checking": "Checking the file"
+  ,"screen.universal_translator.engine.offline.stopping": "Stopping"
+  ,"screen.universal_translator.engine.offline.installed": "Downloaded"
+  ,"screen.universal_translator.engine.offline.in_use": "%s is in use. To delete it, choose another model and save first."
+  ,"screen.universal_translator.engine.offline.get": "Download"
+  ,"screen.universal_translator.engine.offline.resume": "Continue"
+  ,"screen.universal_translator.engine.offline.stop": "Stop"
+  ,"screen.universal_translator.engine.offline.delete_title": "Delete the %s model?"
+  ,"screen.universal_translator.engine.offline.delete_text": "This frees %s. The model has to be downloaded again before it can be used."
+  ,"screen.universal_translator.engine.offline.download_failed": "%s could not be downloaded: %s"
+  ,"screen.universal_translator.engine.offline.delete_failed": "%s could not be deleted; its file may still be in use. Try again in a moment."
+  ,"screen.universal_translator.engine.offline.folder": "Open the model folder"
+  ,"screen.universal_translator.general.hotkey": "F8 to switch"
+  ,"screen.universal_translator.general.before": "Before"
+  ,"screen.universal_translator.general.after": "After"
+  ,"screen.universal_translator.scopes.question": "What should be translated?"
+  ,"screen.universal_translator.scopes.all_on": "All on"
+  ,"screen.universal_translator.scopes.all_off": "All off"
+  ,"screen.universal_translator.scopes.partial": "Partly on"
+  ,"screen.universal_translator.scopes.note": "Press a card to switch it; lit cards are translated. Point at a card to see what it covers."
+  ,"screen.universal_translator.scopes.area.chat": "Chat"
+  ,"screen.universal_translator.scopes.area.scoreboard": "Scoreboard"
+  ,"screen.universal_translator.scopes.area.player_list": "Player list"
+  ,"screen.universal_translator.scopes.area.titles": "Titles"
+  ,"screen.universal_translator.scopes.area.items": "Items"
+  ,"screen.universal_translator.scopes.area.world": "Signs, books"
+  ,"screen.universal_translator.scopes.area.mods": "Mod screens"
+  ,"screen.universal_translator.scopes.area.vanilla": "Game screens"
+  ,"screen.universal_translator.scopes.hint.chat": "What players write, and system messages."
+  ,"screen.universal_translator.scopes.hint.scoreboard": "The title and the lines of the scoreboard on the right."
+  ,"screen.universal_translator.scopes.hint.player_list": "The text above and below the player list shown with Tab."
+  ,"screen.universal_translator.scopes.hint.titles": "Large titles, the line above the hotbar, boss bars and pop-up notices."
+  ,"screen.universal_translator.scopes.hint.items": "Item names, their descriptions, and the titles of chests and menus."
+  ,"screen.universal_translator.scopes.hint.world": "Signs, books, floating text and the names of creatures."
+  ,"screen.universal_translator.scopes.hint.mods": "The screens of mods and modpacks, and any other text not listed here."
+  ,"screen.universal_translator.scopes.hint.vanilla": "The menus and buttons of Minecraft itself. Switching off \"Mod screens\" switches these off too."
+  ,"screen.universal_translator.scopes.keep_names": "Keep player names"
+  ,"screen.universal_translator.scopes.keep_names_hint": "Player names stay as they are and are not sent to the translation service."
+  ,"screen.universal_translator.scopes.mixed": "Mixed: English only"
+  ,"screen.universal_translator.scopes.mixed_hint": "When a text mixes English with another language, only its English parts are translated."
+  ,"screen.universal_translator.scopes.words": "Never translate"
+  ,"screen.universal_translator.scopes.words_hint": "A text with one of these words stays as it is and is not sent. Up to %s words of %s characters each."
+  ,"screen.universal_translator.scopes.word": "Type a word"
+  ,"screen.universal_translator.scopes.add": "Add"
+  ,"screen.universal_translator.scopes.remove": "Remove"
+  ,"screen.universal_translator.general.target": "Translate into"
+  ,"key.universal_translator.show_status": "Hold to show the translation status"
+  ,"screen.universal_translator.option.chat_marks": "Chat marks: %s"
+  ,"screen.universal_translator.hud.marks_hint": "Adds \"…\" behind a chat message that is still being translated and \"!\" behind one that failed."
+  ,"screen.universal_translator.hud.key": "Key that shows the status"
+  ,"screen.universal_translator.hud.key_hint": "Press the key to change it, or use Options, Controls."
+  ,"screen.universal_translator.hud.key_press": "Press a key…"
+  ,"value.universal_translator.hud_visibility.while_holding": "While a key is held"
+  ,"hud.universal_translator.working": "Translating %s"
+  ,"hud.universal_translator.done": "Translated %s"
+  ,"hud.universal_translator.off": "Translation is off"
+  ,"hud.universal_translator.off_key": "Translation is off, press %s"
+  ,"hud.universal_translator.starting": "Starting the offline model"
+  ,"hud.universal_translator.model": "Downloading the offline model"
+  ,"hud.universal_translator.model_percent": "Downloading the offline model %s"
+  ,"hud.universal_translator.engine": "Downloading the offline engine"
+  ,"hud.universal_translator.engine_percent": "Downloading the offline engine %s"
+  ,"hud.universal_translator.fix_key": "%1$s, press %2$s for settings"
+  ,"hud.universal_translator.failed.auth": "The key was refused"
+  ,"hud.universal_translator.failed.client": "The service refused the request"
+  ,"hud.universal_translator.failed.rate_limit": "Too many requests, retrying soon"
+  ,"hud.universal_translator.failed.server": "The service has a problem, retrying soon"
+  ,"hud.universal_translator.failed.timeout": "The service did not answer, retrying soon"
+  ,"hud.universal_translator.failed.network": "The service is unreachable, retrying soon"
+  ,"hud.universal_translator.failed.invalid_output": "One text failed, retrying soon"
+  ,"hud.universal_translator.failed.other": "Translation failed, retrying soon"
+  ,"hud.universal_translator.failed.offline": "Offline translation failed"
+  ,"hud.universal_translator.mark_working": "Being translated"
+  ,"hud.universal_translator.mark_failed": "Translation failed, retried automatically"
+  ,"hud.universal_translator.on": "Translation is on"
+  ,"screen.universal_translator.hud.tab_when": "When"
+  ,"screen.universal_translator.hud.tab_look": "Look"
+  ,"screen.universal_translator.hud.mode_always": "Always"
+  ,"screen.universal_translator.hud.mode_always_hint": "Just a tick while idle"
+  ,"screen.universal_translator.hud.mode_active": "When it matters"
+  ,"screen.universal_translator.hud.mode_active_hint": "Working or failed"
+  ,"screen.universal_translator.hud.mode_hold": "While holding a key"
+  ,"screen.universal_translator.hud.mode_hold_hint": "Hidden otherwise"
+  ,"screen.universal_translator.hud.mode_none": "Never"
+  ,"screen.universal_translator.hud.mode_none_hint": "No status on screen"
+  ,"screen.universal_translator.hud.state": "Previewed status"
+  ,"screen.universal_translator.hud.state_idle": "Idle"
+  ,"screen.universal_translator.hud.state_working": "Busy"
+  ,"screen.universal_translator.hud.state_done": "Done"
+  ,"screen.universal_translator.hud.state_failed": "Failed"
+  ,"screen.universal_translator.hud.state_off": "Off"
+  ,"screen.universal_translator.hud.actual": "Actual size"
+  ,"screen.universal_translator.hud.while_key": "Holding %s"
+  ,"screen.universal_translator.hud.quiet": "Hidden while idle"
+  ,"screen.universal_translator.hud.hidden": "Not shown in the game"
+  ,"screen.universal_translator.hud.small": "Small"
+  ,"screen.universal_translator.hud.medium": "Medium"
+  ,"screen.universal_translator.hud.large": "Large"
+  ,"screen.universal_translator.hud.near": "None"
+  ,"screen.universal_translator.hud.normal": "Normal"
+  ,"screen.universal_translator.hud.far": "Wide"
+  ,"screen.universal_translator.hud.show_text": "Explain in words"
+  ,"screen.universal_translator.tab.cache": "Cache"
+  ,"screen.universal_translator.cache.save_to_disk": "Keep on disk"
+  ,"screen.universal_translator.cache.clear": "Clear all"
+  ,"screen.universal_translator.cache.sentences": "%s texts"
+  ,"screen.universal_translator.cache.saved": "%s of requests saved"
+  ,"screen.universal_translator.cache.tab_recent": "Recent"
+  ,"screen.universal_translator.cache.tab_all": "All"
+  ,"screen.universal_translator.cache.tab_edited": "Edited"
+  ,"screen.universal_translator.cache.search": "Search"
+  ,"screen.universal_translator.cache.list": "Texts"
+  ,"screen.universal_translator.cache.original": "Original"
+  ,"screen.universal_translator.cache.translation": "Translation"
+  ,"screen.universal_translator.cache.unknown": "Original not kept"
+  ,"screen.universal_translator.cache.unknown_hint": "The original shows once this text appears again."
+  ,"screen.universal_translator.cache.edited": "Edited"
+  ,"screen.universal_translator.cache.unsaved": "Not saved"
+  ,"screen.universal_translator.cache.keep_values": "Keep %s"
+  ,"screen.universal_translator.cache.keep_lines": "Needs %s lines"
+  ,"screen.universal_translator.cache.not_empty": "Cannot be empty"
+  ,"screen.universal_translator.cache.save": "Save text"
+  ,"screen.universal_translator.cache.again": "Retranslate"
+  ,"screen.universal_translator.cache.asking": "Asking…"
+  ,"screen.universal_translator.cache.again_failed": "Failed"
+  ,"screen.universal_translator.cache.none_recent": "Nothing was translated yet. Texts appear here as soon as they are."
+  ,"screen.universal_translator.cache.none_all": "No translation is stored yet."
+  ,"screen.universal_translator.cache.none_edited": "You have not changed any translation yet."
+  ,"screen.universal_translator.cache.none_found": "Nothing matches."
+  ,"screen.universal_translator.cache.loading": "Loading…"
+  ,"screen.universal_translator.cache.clear_title": "Clear all translations?"
+  ,"screen.universal_translator.cache.clear_text": "Everything on screen is translated again, by the service with its quota or by the offline model."
+  ,"screen.universal_translator.cache.keep_edited": "Keep the %s I changed"
+  ,"screen.universal_translator.cache.clear_confirm": "Clear %s"
+  ,"screen.universal_translator.cache.memory_only": "While this is off, translations and your changes last until the game closes."
 }

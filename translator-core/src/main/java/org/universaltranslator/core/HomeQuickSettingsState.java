@@ -8,8 +8,9 @@ package org.universaltranslator.core;
  * a different package, so the mixins cannot reach them directly and go through this snapshot
  * instead.
  *
- * <p>{@code provider} is deliberately only an id such as {@code deepseek}, never an endpoint or an
- * API key: the HUD can show it on screen, and the snapshot must stay safe to hand to a render hook.
+ * <p>{@code provider} is deliberately only an id such as {@code deepseek}, or the name the player gave
+ * a service, never an endpoint or an API key: the HUD can show it on screen, and the snapshot must
+ * stay safe to hand to a render hook.
  */
 public final class HomeQuickSettingsState {
     private final boolean enabled;

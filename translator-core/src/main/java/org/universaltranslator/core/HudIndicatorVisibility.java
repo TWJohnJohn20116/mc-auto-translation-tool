@@ -24,7 +24,13 @@ public enum HudIndicatorVisibility {
      * indicator option gates every value of this enum equally, so reading it here as well would
      * make this constant unreachable.
      */
-    WHEN_DISABLED("when-disabled");
+    WHEN_DISABLED("when-disabled"),
+    /**
+     * Only drawn while the player holds a key down. Offered where that key exists, which so far is
+     * 26.x; {@link SettingsDraft#nextHudIndicatorVisibility()} passes over it for the others,
+     * and their HUD treats it like {@link #ALWAYS}.
+     */
+    WHILE_HOLDING("while-holding");
 
     private final String configName;
 

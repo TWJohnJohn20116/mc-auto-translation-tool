@@ -1,0 +1,142 @@
+package org.universaltranslator.fabric;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import org.universaltranslator.core.HomeQuickSettingsState;
+import org.universaltranslator.core.HudIndicatorContent;
+import org.universaltranslator.core.HudIndicatorCorner;
+import org.universaltranslator.core.HudIndicatorSettings;
+import org.universaltranslator.core.HudIndicatorVisibility;
+import org.universaltranslator.core.HudLabelCache;
+import org.universaltranslator.core.HudStatus;
+import org.universaltranslator.core.TranslationActivity;
+import org.universaltranslator.core.ui.HudCapsule;
+import org.universaltranslator.core.ui.UiMetrics;
+import org.universaltranslator.core.ui.UiRect;
+
+/**
+ * Shows what the translation is doing: {@link HudStatus} decides, {@link HudCapsule} draws. Shared by
+ * every version; the mixins that call it differ only in the class that owns the HUD.
+ *
+ * <p>Must stay out of the {@code mixin} package, from which Mixin loads no ordinary class.
+ */
+public final class HudCapsulePainter {
+    private static final HudStatus STATUS = new HudStatus();
+    /** Held down to see the status when it is not always on screen; the player can choose another key. */
+    static final KeyMapping SHOW = GameInput.key("key.universal_translator.show_status", GameInput.KEY_LEFT_ALT);
+
+    /** The phrase last shown. Resolving it again would ask the language table on every frame. */
+    private static HudStatus.View phraseOf;
+    private static String phrase = "";
+    private static long phraseAt;
+    /** The text last measured, which is nearly always the one of the next frame too. */
+    private static String measured = "";
+    private static int measuredWidth;
+    private static long measuredAt;
+
+    private HudCapsulePainter() {
+    }
+
+    static String keyName() {
+        return name(SHOW);
+    }
+
+    /** Name of the key that switches translation, or empty when it has none. */
+    static String toggleKeyName() {
+        return name(GameClient.toggleKey());
+    }
+
+    /** Takes effect and is stored at once, like a key chosen in the controls of the game. */
+    static void changeKey(InputConstants.Key key) {
+        ChosenKey.set(SHOW, key);
+        KeyMapping.resetMapping();
+        Minecraft.getInstance().options.save();
+    }
+
+    public static void paint(GamePainter painter, boolean hudHidden) {
+        if (!hudHidden) {
+            painter.onTop(() -> paint(painter));
+        }
+    }
+
+    private static void paint(GamePainter painter) {
+        OutgoingPreviewPainter.paint(painter);
+        HomeQuickSettingsState home = FabricTranslationRuntime.homeSettings();
+        HudIndicatorSettings settings = home.getHudIndicator();
+        Font font = Minecraft.getInstance().font;
+        // The game has no font while it reloads resources, and keeps drawing the HUD.
+        if (!settings.isIndicator() || font == null) {
+            return;
+        }
+        long now = System.nanoTime() / 1_000_000L;
+        // Followed while hidden as well, so that holding the key shows what is going on right then.
+        HudStatus.View view = STATUS.update(now, home, home.isEnabled(),
+                FabricTranslationRuntimeBase.engineStatus(), TranslationActivity.inFlight(),
+                TranslationActivity.translated(), TranslationActivity.failed(),
+                TranslationActivity.lastFailureReason());
+        if (!shown(settings.getVisibility())) {
+            return;
+        }
+
+        UiMetrics metrics = value -> width(font, value, now);
+        int size = settings.getSize();
+        int screenWidth = painter.width();
+        int screenHeight = painter.height();
+        HudIndicatorCorner corner = settings.getCorner();
+        int margin = settings.getMargin();
+        int left = (corner.isRight() ? screenWidth - margin - size : margin) + settings.getOffsetX();
+        int top = (corner.isBottom() ? screenHeight - margin - size : margin) + settings.getOffsetY();
+        String text = HudCapsule.fit(metrics, text(settings, view, now), size, screenWidth);
+        UiRect area = HudCapsule.place(metrics, corner, left, top, size, text, screenWidth, screenHeight);
+        HudCapsule.draw(new SelfDrawnCanvas(painter, font), area, view.state(), settings.getColor().argb(), size,
+                corner.isRight(), text, now);
+    }
+
+    private static boolean shown(HudIndicatorVisibility visibility) {
+        switch (visibility) {
+            case WHILE_TRANSLATING:
+            case WHEN_DISABLED:
+                // A download or a problem is why nothing is being translated, so both count. The settings
+                // screen no longer offers the second of the two, which a file may still contain.
+                return STATUS.hasNews();
+            case WHILE_HOLDING:
+                return ChosenKey.isDown(SHOW);
+            default:
+                return true;
+        }
+    }
+
+    /** Every content but the bare icon explains the status; the language and the provider never change. */
+    private static String text(HudIndicatorSettings settings, HudStatus.View view, long now) {
+        if (settings.getContent() == HudIndicatorContent.DOT && view.state() != HudStatus.State.FAILED) {
+            return "";
+        }
+        if (view != phraseOf || now - phraseAt >= HudLabelCache.REFRESH_MILLIS) {
+            phraseOf = view;
+            phraseAt = now;
+            phrase = view.text((key, arguments) -> Texts.translatable(key, arguments).getString(),
+                    name(GameClient.settingsKey()),
+                    toggleKeyName());
+        }
+        if (phrase.isEmpty() && settings.getVisibility() == HudIndicatorVisibility.WHILE_HOLDING) {
+            // Whoever holds the key is asking, and an icon alone would be a poor answer.
+            return Texts.translatable(HudStatus.PREFIX + "on").getString();
+        }
+        return phrase;
+    }
+
+    private static String name(KeyMapping key) {
+        return key == null || !ChosenKey.isSet(key) ? "" : KeyNames.of(key);
+    }
+
+    private static int width(Font font, String value, long now) {
+        if (!value.equals(measured) || now - measuredAt >= HudLabelCache.REFRESH_MILLIS) {
+            measuredWidth = SelfDrawnCanvas.metrics(font).width(value);
+            measured = value;
+            measuredAt = now;
+        }
+        return measuredWidth;
+    }
+}

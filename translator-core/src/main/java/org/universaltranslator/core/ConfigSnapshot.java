@@ -1,14 +1,17 @@
 package org.universaltranslator.core;
 
+import org.universaltranslator.core.provider.CustomService;
 import org.universaltranslator.core.provider.FallbackTranslationProvider;
 import org.universaltranslator.core.provider.LlamaCppOfflineProvider;
 import org.universaltranslator.core.provider.OnlineProviderConfig;
+import org.universaltranslator.core.ui.UiAppearance;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 
@@ -42,6 +45,7 @@ public final class ConfigSnapshot {
     public final boolean streamOutgoing;
     public final boolean translatePlayerNames;
     public final boolean animatedUi;
+    public final UiAppearance uiAppearance;
     public final boolean hudIndicator;
     public final HudIndicatorCorner hudIndicatorCorner;
     public final int hudIndicatorSize;
@@ -51,6 +55,7 @@ public final class ConfigSnapshot {
     public final HudIndicatorVisibility hudIndicatorVisibility;
     public final int hudIndicatorOffsetX;
     public final int hudIndicatorOffsetY;
+    public final boolean hudChatMarks;
     public final String blockedKeywords;
     /** Parsed once per snapshot so {@link #allows(TextKind)} never re-parses per line of text. */
     public final TranslationKindPolicy disabledKinds;
@@ -105,6 +110,8 @@ public final class ConfigSnapshot {
         this.translatePlayerNames = Boolean.parseBoolean(
                 properties.getProperty("translate-player-names", "false"));
         this.animatedUi = Boolean.parseBoolean(properties.getProperty("animated-ui", "true"));
+        this.uiAppearance = UiAppearance.fromConfig(properties.getProperty(UiAppearance.THEME_KEY),
+                properties.getProperty(UiAppearance.ACCENT_KEY));
         this.hudIndicator = Boolean.parseBoolean(properties.getProperty("hud-indicator", "true"));
         this.hudIndicatorCorner = parseField("hud-indicator-corner",
                 properties.getProperty("hud-indicator-corner", "top-left"),
@@ -130,6 +137,7 @@ public final class ConfigSnapshot {
         this.hudIndicatorOffsetY = parseBoundedInt(
                 properties.getProperty("hud-indicator-offset-y", "0"),
                 0, HudIndicatorSettings.MIN_OFFSET, HudIndicatorSettings.MAX_OFFSET, true);
+        this.hudChatMarks = Boolean.parseBoolean(properties.getProperty("hud-chat-marks", "true"));
         this.blockedKeywords = boundedKeywords(properties.getProperty("blocked-keywords", ""));
         this.disabledKinds = TranslationKindPolicy.parse(properties.getProperty("disabled-kinds", ""));
         this.targetLanguage = properties.getProperty("target-language", TargetLanguage.SIMPLIFIED_CHINESE).trim();
@@ -202,6 +210,8 @@ public final class ConfigSnapshot {
         properties.setProperty("stream-outgoing", "true");
         properties.setProperty("translate-player-names", "false");
         properties.setProperty("animated-ui", "true");
+        properties.setProperty(UiAppearance.THEME_KEY, UiAppearance.DEFAULT.themeName());
+        properties.setProperty(UiAppearance.ACCENT_KEY, UiAppearance.DEFAULT.accent().configName());
         properties.setProperty("hud-indicator", "true");
         properties.setProperty("hud-indicator-corner", "top-left");
         properties.setProperty("hud-indicator-size", "6");
@@ -211,6 +221,7 @@ public final class ConfigSnapshot {
         properties.setProperty("hud-indicator-visibility", "always");
         properties.setProperty("hud-indicator-offset-x", "0");
         properties.setProperty("hud-indicator-offset-y", "0");
+        properties.setProperty("hud-chat-marks", "true");
         properties.setProperty("blocked-keywords", "");
         properties.setProperty("disabled-kinds", "");
         properties.setProperty("settings-key", DEFAULT_SETTINGS_KEY);
@@ -276,7 +287,7 @@ public final class ConfigSnapshot {
         return new HudIndicatorSettings(
                 hudIndicator, hudIndicatorCorner, hudIndicatorSize, hudIndicatorMargin, hudIndicatorColor,
                 hudIndicatorContent, hudIndicatorVisibility,
-                hudIndicatorOffsetX, hudIndicatorOffsetY);
+                hudIndicatorOffsetX, hudIndicatorOffsetY, hudChatMarks);
     }
 
     public Set<String> ownedPromptKeys() {
@@ -330,6 +341,8 @@ public final class ConfigSnapshot {
         properties.setProperty("stream-outgoing", Boolean.toString(streamOutgoing));
         properties.setProperty("translate-player-names", Boolean.toString(translatePlayerNames));
         properties.setProperty("animated-ui", Boolean.toString(animatedUi));
+        properties.setProperty(UiAppearance.THEME_KEY, uiAppearance.themeName());
+        properties.setProperty(UiAppearance.ACCENT_KEY, uiAppearance.accent().configName());
         properties.setProperty("hud-indicator", Boolean.toString(hudIndicator));
         properties.setProperty("hud-indicator-corner", hudIndicatorCorner.configName());
         properties.setProperty("hud-indicator-size", Integer.toString(hudIndicatorSize));
@@ -339,6 +352,7 @@ public final class ConfigSnapshot {
         properties.setProperty("hud-indicator-visibility", hudIndicatorVisibility.configName());
         properties.setProperty("hud-indicator-offset-x", Integer.toString(hudIndicatorOffsetX));
         properties.setProperty("hud-indicator-offset-y", Integer.toString(hudIndicatorOffsetY));
+        properties.setProperty("hud-chat-marks", Boolean.toString(hudChatMarks));
         properties.setProperty("blocked-keywords", blockedKeywords);
         properties.setProperty("disabled-kinds", disabledKinds.storageForm());
         // Written from the snapshot, never from the global HotkeyKeys: a rebuild that reached the
@@ -434,6 +448,7 @@ public final class ConfigSnapshot {
         properties.setProperty("hud-indicator-visibility", hudIndicator.getVisibility().configName());
         properties.setProperty("hud-indicator-offset-x", Integer.toString(hudIndicator.getOffsetX()));
         properties.setProperty("hud-indicator-offset-y", Integer.toString(hudIndicator.getOffsetY()));
+        properties.setProperty("hud-chat-marks", Boolean.toString(hudIndicator.isChatMarks()));
     }
 
     public ConfigSnapshot withSettings(
@@ -538,6 +553,7 @@ public final class ConfigSnapshot {
                 .hudIndicatorVisibility(hudIndicatorVisibility)
                 .hudIndicatorOffsetX(hudIndicatorOffsetX)
                 .hudIndicatorOffsetY(hudIndicatorOffsetY)
+                .hudChatMarks(hudChatMarks)
                 .provider(provider)
                 .llmEndpoint(editorEndpoint(provider))
                 .llmApiKey(editorApiKey(provider))
@@ -547,6 +563,7 @@ public final class ConfigSnapshot {
                 .quality(translationQuality())
                 .workers(translationWorkers())
                 .batchSize(batchSize())
+                .serviceValues(onlineProviderConfig.serviceValues())
                 .endpointText(endpoint)
                 .blockedKeywords(blockedKeywords)
                 .disabledKinds(disabledKinds.storageForm())
@@ -557,7 +574,7 @@ public final class ConfigSnapshot {
 
     /** Builds the saved snapshot from the shared draft in one pass. */
     public ConfigSnapshot withDraft(SettingsDraft draft) {
-        return withAllSettings(
+        ConfigSnapshot saved = withAllSettings(
                 draft.enabled(),
                 draft.translateChat(),
                 draft.translateOther(),
@@ -586,11 +603,27 @@ public final class ConfigSnapshot {
                 draft.customPromptForSave(),
                 draft.workers(),
                 draft.batchSize());
+        Map<String, String> edits = draft.serviceEdits();
+        if (edits.isEmpty()) {
+            return saved;
+        }
+        Properties properties = saved.properties();
+        properties.putAll(edits);
+        properties.setProperty("api-fallback-provider", draft.fallbackAfterEdits(apiFallbackProvider));
+        return rebuild(properties, saved.ownedPromptKeys);
     }
 
     public ConfigSnapshot withEnabled(boolean enabled) {
         Properties properties = properties();
         properties.setProperty("enabled", Boolean.toString(enabled));
+        return rebuild(properties, ownedPromptKeys);
+    }
+
+    /** Same configuration with a different look of the self-drawn screens. */
+    public ConfigSnapshot withAppearance(UiAppearance appearance) {
+        Properties properties = properties();
+        properties.setProperty(UiAppearance.THEME_KEY, appearance.themeName());
+        properties.setProperty(UiAppearance.ACCENT_KEY, appearance.accent().configName());
         return rebuild(properties, ownedPromptKeys);
     }
 
@@ -608,6 +641,13 @@ public final class ConfigSnapshot {
         properties.setProperty("translate-vanilla", Boolean.toString(translateVanilla));
         properties.setProperty("target-language", targetLanguage.trim());
         return rebuild(properties, ownedPromptKeys);
+    }
+
+    /** The provider id, or the name the player gave the service, for the player's own HUD. */
+    public String providerLabel() {
+        String name = !CustomService.isId(provider) ? ""
+                : onlineProviderConfig.serviceValues().get(CustomService.key(provider, CustomService.NAME));
+        return name == null || name.trim().isEmpty() ? provider : name.trim();
     }
 
     public TranslationQuality translationQuality() {

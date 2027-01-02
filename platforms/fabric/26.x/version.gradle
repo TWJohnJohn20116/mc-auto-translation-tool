@@ -2,8 +2,7 @@ plugins {
     id "net.fabricmc.fabric-loom" version "${loom_version}"
 }
 
-// One build script for the five 26.x modules. This tree uses Mojang mappings, so there is no
-// fabricYarnMappings coordinate — the only place the shape differs from 1.21.
+// One build script for the 26.x modules the shared Loom version can parse; 26.4 and 26.4.1 have their own.
 ext.fabricMinecraftVersion = gradle.ext.fabricVersionCoordinate(project, "minecraft", "minecraft", "_version")
 ext.fabricLoaderVersion = gradle.ext.fabricVersionCoordinate(project, "loader", "loader", "_version")
 ext.fabricApiVersion = gradle.ext.fabricVersionCoordinate(project, "fabricApi", "fabric_api", "_version")

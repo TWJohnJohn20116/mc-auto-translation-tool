@@ -108,6 +108,13 @@ final class ProviderSupport {
         return value.trim();
     }
 
+    /** Whether an address without a trailing slash names a host and nothing below it. */
+    static boolean isBareHost(String address) {
+        int scheme = address.indexOf("://");
+        return scheme > 0 && scheme + 3 < address.length() && address.indexOf('/', scheme + 3) < 0
+                && address.indexOf('?') < 0;
+    }
+
     static String optional(String value) {
         return value == null ? "" : value.trim();
     }

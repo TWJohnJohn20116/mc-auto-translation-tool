@@ -129,14 +129,15 @@ ext.verifyBundleMetadata = {
     }
     if (declaredApiIds.isEmpty()) {
         // Only the nested implementations declare the dependency then, so a launcher that reads the
-        // bundle metadata alone cannot tell the bundle needs Fabric API at all. Three bundles really
+        // bundle metadata alone cannot tell the bundle needs Fabric API at all. Four bundles really
         // do not use Fabric API (no net.fabricmc.fabric.api reference exists in those trees, so there
-        // is nothing to declare); for the other seven this used to be a warning that named the drift
+        // is nothing to declare); for the other six this used to be a warning that named the drift
         // and then let it through.
         def fabricApiFreeBundles = [
                 "platform-fabric-1.0-1.8.x",
                 "platform-fabric-1.8-1.12.x",
-                "platform-fabric-1.13.x"]
+                "platform-fabric-1.13.x",
+                "platform-fabric-1.14-1.15.x"]
         if (!fabricApiFreeBundles.contains(project.name)) {
             throw new GradleException(
                     "${project.path}: fabric.mod.json declares no Fabric API dependency (expected " +
@@ -172,9 +173,7 @@ ext.verifyBundleMetadata = {
             }
         }
         // Only members that declare the ext are collected, so a member that declares neither silently
-        // shrank the comparison: the 1.14-1.15 bundle's three stub modules (1.14, 1.14.1, 1.14.2) had
-        // no legacyLoaderVersion/legacyJavaRelease at all, and the floor was derived from the other
-        // five members while those three were never reconciled with it. A missing declaration is a
+        // shrank the comparison, and the floor was derived from the others alone. A missing declaration is a
         // hole in this check, not an exemption, so it fails here.
         def undeclaredMembers = supported.findAll { version ->
             def member = project.rootProject.findProject(":platform-fabric-${version}")
@@ -186,8 +185,7 @@ ext.verifyBundleMetadata = {
             throw new GradleException(
                     "${project.path}: these members declare no legacyLoaderVersion/legacyJavaRelease, " +
                             "so the weakest-member floor would be derived from the remaining members " +
-                            "only: ${undeclaredMembers}. Declare both ext values on the member; a stub " +
-                            "module that only applies the java plugin needs them too.")
+                            "only: ${undeclaredMembers}. Declare both ext values on the member.")
         }
         def declared = metadata.depends
         // The template has to carry the placeholder: a literal here is the hand-copied value this
@@ -217,58 +215,6 @@ ext.verifyBundleMetadata = {
                         "${project.path}: bundleJavaFloor ${declaredJavaFloor} is not the weakest member " +
                                 "requirement ${weakestJava} (members ${memberJavas})")
             }
-        }
-        // The stubs expand their own fabric.mod.json from their own build.gradle, so what they declare is
-        // a second copy of the two ext values reconciled above — and nothing compared them: a stub
-        // compiled against a newer Loader than its metadata advertised stayed green here and failed on
-        // the player's client instead. The placeholder is the single-copy form and passes; a literal
-        // passes only while it still equals the ext. Bundles without stub members declare no list.
-        def stubDrift = []
-        def stubVersions = project.ext.has("bundleStubVersions") ? project.ext.bundleStubVersions : []
-        stubVersions.each { version ->
-            def member = project.rootProject.findProject(":platform-fabric-${version}")
-            if (member == null
-                    || !member.ext.has("legacyLoaderVersion")
-                    || !member.ext.has("legacyJavaRelease")) {
-                stubDrift << "${version}: no project or no legacyLoaderVersion/legacyJavaRelease"
-                return
-            }
-            // The three 1.14.0-1.14.2 stubs share one template under the family directory; their own
-            // copies differed only in the release named inside the description. The per-version file is
-            // still preferred so a future release that really needs its own metadata keeps working.
-            def template = new File(member.projectDir, "src/main/resources/fabric.mod.json")
-            if (!template.isFile()) {
-                // 由成員自己的樹推導家族模板（platforms/fabric/<樹>/shared/family/<樹>/…），
-                // 不要寫死 1.14-1.15：目前只有 1.14-1.15 的 bundle 會設 bundleStubVersions，
-                // 但別棵樹之後若也列成員，寫死的路徑會拿別家族的模板去比對，
-                // 把「per-version fabric.mod.json 不存在」這個 drift 掩蓋掉。
-                def treeDir = member.projectDir.parentFile?.parentFile
-                if (treeDir != null && treeDir.isDirectory()) {
-                    template = new File(treeDir, "shared/family/" + treeDir.name + "/src/main/resources/fabric.mod.json")
-                }
-            }
-            if (!template.isFile()) {
-                stubDrift << "${version}: ${template} does not exist, so nothing shows what it declares"
-                return
-            }
-            def stubDepends = new groovy.json.JsonSlurper().parse(template).depends
-            def loaderRequirement = stubDepends == null ? null : stubDepends.get("fabricloader")
-            def javaRequirement = stubDepends == null ? null : stubDepends.get("java")
-            def expectedLoader = '>=' + member.ext.legacyLoaderVersion.toString()
-            def expectedJava = '>=' + member.ext.legacyJavaRelease.toString()
-            if (!(['>=$' + '{loaderVersion}', expectedLoader].contains(loaderRequirement))) {
-                stubDrift << "${version}: depends.fabricloader ${loaderRequirement} is neither the " +
-                        "loaderVersion placeholder nor ${expectedLoader}"
-            }
-            if (!(['>=$' + '{javaVersion}', expectedJava].contains(javaRequirement))) {
-                stubDrift << "${version}: depends.java ${javaRequirement} is neither the javaVersion " +
-                        "placeholder nor ${expectedJava}"
-            }
-        }
-        if (!stubDrift.isEmpty()) {
-            throw new GradleException(
-                    "${project.path}: stub member metadata disagrees with the ext values the floor is " +
-                            "derived from: ${stubDrift}")
         }
     }
     // Same questions again, on the copy that goes into the jar. verifyBundle already dependsOn jar, so

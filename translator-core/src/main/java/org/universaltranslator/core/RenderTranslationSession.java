@@ -92,6 +92,8 @@ public final class RenderTranslationSession implements AutoCloseable {
     private final String targetLanguage;
     private final TranslationDisplayMode displayMode;
     private final boolean preserveHanText;
+    /** {@link #targetLanguage} the way {@link GameTexts} names it. */
+    private final String gameTextLanguage;
     /** Whether {@code targetLanguage} is Chinese; resolved once because the render path asks per string. */
     private final boolean chineseTarget;
     /**
@@ -272,6 +274,7 @@ public final class RenderTranslationSession implements AutoCloseable {
         this.displayMode = displayMode == null
                 ? TranslationDisplayMode.TRANSLATED_ONLY : displayMode;
         this.preserveHanText = preserveHanText;
+        this.gameTextLanguage = TargetLanguage.canonicalize(this.targetLanguage);
         this.chineseTarget = LanguageHeuristics.isChineseTarget(this.targetLanguage);
         this.traditionalTarget = LanguageHeuristics.isTraditionalTarget(this.targetLanguage);
     }
@@ -301,6 +304,10 @@ public final class RenderTranslationSession implements AutoCloseable {
         // Never submit our own completed output for translation a second time. This stays ahead of
         // the render cache: our own output must never be looked up as if it were an input.
         if (isCompletedOutput(original)) {
+            return original;
+        }
+        // Not remembered as rejected: the player can change the language of the game at any time.
+        if (GameTexts.contains(original, gameTextLanguage)) {
             return original;
         }
         TextKind effectiveKind = kind == null ? TextKind.OTHER : kind;
@@ -434,6 +441,15 @@ public final class RenderTranslationSession implements AutoCloseable {
             }
         });
         return original;
+    }
+
+    /** Asks the provider for a sentence of the notebook again; see {@link StoredTranslations}. */
+    CompletableFuture<TranslationResult> translateAgain(TranslationNotebook.Sentence sentence) {
+        return coordinator.translateAgain(sentence, sourceLanguage, currentLiterals(), preserveHanText);
+    }
+
+    boolean writesTraditional() {
+        return traditionalTarget;
     }
 
     /** The literals to protect right now; none when the platform cannot name them. */
@@ -761,6 +777,11 @@ public final class RenderTranslationSession implements AutoCloseable {
             bilingualLinesMemos.set(slot, rebuilt);
             return rebuilt.output();
         }
+        for (String original : originals) {
+            if (GameTexts.contains(original, gameTextLanguage)) {
+                return lookupOtherLines(originals, effectiveKind);
+            }
+        }
         // The whole result is remembered, not just the join: a hit means the joined line is already
         // translated, so splitting it again only rebuilt n substrings for a list that cannot have
         // changed since the last frame.
@@ -792,6 +813,26 @@ public final class RenderTranslationSession implements AutoCloseable {
         LinesMemo rebuilt = new LinesMemo(originals, effectiveKind, translatedLines);
         translatedLinesMemo.set(slot, rebuilt);
         return rebuilt.output();
+    }
+
+    /** Translates the lines around those of the game itself, which are in the target language. */
+    private List<String> lookupOtherLines(List<String> originals, TextKind kind) {
+        List<String> others = new ArrayList<String>(originals.size());
+        for (String original : originals) {
+            if (!GameTexts.contains(original, gameTextLanguage)) {
+                others.add(original);
+            }
+        }
+        List<String> translated = lookupLines(others, kind);
+        List<String> lines = new ArrayList<String>(originals.size());
+        int next = 0;
+        for (String original : originals) {
+            // The other list has one line for each original that is not the game's, whatever happened
+            // to the game's language in between.
+            boolean other = next < others.size() && others.get(next) == original;
+            lines.add(other ? translated.get(next++) : original);
+        }
+        return Collections.unmodifiableList(lines);
     }
 
     /**
@@ -1212,7 +1253,7 @@ public final class RenderTranslationSession implements AutoCloseable {
                 || original.equals(translatedText)) {
             return translatedText;
         }
-        return original + " \u00a78| \u00a7f" + translatedText;
+        return TranslationDisplayMode.bilingual(original, translatedText);
     }
 
     public void setProtectedLiteralsSupplier(Supplier<? extends Iterable<String>> supplier) {
@@ -1237,6 +1278,23 @@ public final class RenderTranslationSession implements AutoCloseable {
     }
 
     /** Latest render-time failure, cleared after the next successful request. */
+    /**
+     * What is going on with a text {@link #lookup} just handed back unchanged.
+     *
+     * <p>A failure is reported until its retry has begun, not only until the retry is due, so a mark
+     * drawn from this does not blink in between.
+     */
+    public TextProgress progress(String original, TextKind kind) {
+        if (closed || original == null || original.isEmpty()) {
+            return TextProgress.NONE;
+        }
+        RenderKey key = new RenderKey(original, kind == null ? TextKind.OTHER : kind);
+        if (pending.containsKey(key)) {
+            return TextProgress.TRANSLATING;
+        }
+        return retryAfter.containsKey(key) ? TextProgress.FAILED : TextProgress.NONE;
+    }
+
     public String lastFailureStatus() {
         return lastFailureStatus;
     }

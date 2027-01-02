@@ -64,6 +64,7 @@ class AffectedTargetsTest(unittest.TestCase):
             ".github/actions/gradle-build/action.yml",
             "scripts/ci/build-targets.json",
             "platforms/new-loader/1.0/src/Main.java",
+            "platforms/shared/lang/json/assets/universal_translator/lang/en_us.json",
             "unknown-root-file.txt",
         ):
             with self.subTest(path=path):
@@ -73,8 +74,22 @@ class AffectedTargetsTest(unittest.TestCase):
         expected = {
             "forge-26.1.1", "forge-26.2", "forge-26.3", "forge-26.4", "forge-26.4.1",
         }
-        self.assertEqual(expected, self.selected("platforms/forge/26.x/shared/api/26.4/src/main/java/X.java"))
+        self.assertEqual(expected, self.selected("platforms/forge/26.x/shared/common/src/main/java/X.java"))
         self.assertEqual(expected, self.selected("platforms/forge/26.x/shared.gradle"))
+
+    def test_the_shared_client_builds_every_target(self):
+        for path in (
+            "platforms/shared/client/common/src/main/java/X.java",
+            "platforms/shared/client/api/26.4/src/main/java/X.java",
+            "platforms/shared/client/names/1.16.5/forge.properties",
+            "platforms/shared/client/sources.gradle",
+            "platforms/shared/client/layers.gradle",
+            "platforms/fabric/shared/base/src/main/java/X.java",
+            "platforms/fabric/shared/common/src/client/java/X.java",
+            "platforms/fabric/shared/settings/modern/src/main/java/X.java",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.all_names, self.selected(path))
 
     def test_forge_1_21_tree_builds_forge_and_neoforge_1_21_targets(self):
         expected = {
@@ -86,14 +101,14 @@ class AffectedTargetsTest(unittest.TestCase):
     def test_forge_modern_1_20_1_is_shared_with_neoforge_1_20_1(self):
         self.assertEqual(
             {"forge-1.20.1", "neoforge-1.20.1"},
-            self.selected("platforms/forge/modern/1.20.1/src/main/java/X.java"),
+            self.selected("platforms/forge/modern/1.20.1/build.gradle"),
         )
-        self.assertEqual({"forge-1.16.5"}, self.selected("platforms/forge/modern/1.16.5/src/main/java/X.java"))
-        self.assertEqual({"forge-1.18.2"}, self.selected("platforms/forge/modern/1.18.2/src/main/java/X.java"))
-        self.assertEqual({"forge-1.19.2"}, self.selected("platforms/forge/modern/1.19.2/src/main/java/X.java"))
+        self.assertEqual({"forge-1.16.5"}, self.selected("platforms/forge/modern/1.16.5/build.gradle"))
+        self.assertEqual({"forge-1.18.2"}, self.selected("platforms/forge/modern/1.18.2/build.gradle"))
+        self.assertEqual({"forge-1.19.2"}, self.selected("platforms/forge/modern/1.19.2/build.gradle"))
         self.assertEqual(
             {"forge-1.16.5", "forge-1.18.2", "forge-1.19.2", "forge-1.20.1", "neoforge-1.20.1"},
-            self.selected("platforms/forge/modern/shared/common/src/main/java/X.java"),
+            self.selected("platforms/forge/modern/shared/common/src/main/resources/pack.mcmeta"),
         )
 
     def test_forge_shared_builds_every_forge_and_neoforge_target(self):
@@ -102,8 +117,9 @@ class AffectedTargetsTest(unittest.TestCase):
             if name.startswith("forge-") or name.startswith("neoforge-")
         }
         for path in (
-            "platforms/forge/shared/screens/1.18.2-1.21.11/src/main/java/X.java",
-            "platforms/forge/shared/widgets/1.20.1-1.21.11/src/main/java/X.java",
+            "platforms/forge/shared/entrypoints/1.16.5-1.18.2/src/main/java/X.java",
+            "platforms/forge/shared/entrypoints/1.20.1/src/main/java/X.java",
+            "platforms/forge/shared/mixins/1.20.1/src/main/resources/x.mixins.json",
             "platforms/forge/shared.gradle",
         ):
             with self.subTest(path=path):
@@ -122,7 +138,7 @@ class AffectedTargetsTest(unittest.TestCase):
         self.assertEqual(set(), self.selected("platforms/neoforge/1.20/versions/1.20.4/build.gradle"))
         self.assertEqual(set(), self.selected("platforms/neoforge/26.x/versions/26.2/build.gradle"))
         neo = {name for name in self.all_names if name.startswith("neoforge-")}
-        self.assertEqual(neo, self.selected("platforms/neoforge/shared/entrypoints/common/src/main/java/X.java"))
+        self.assertEqual(neo, self.selected("platforms/neoforge/shared/entrypoints/1.21-26.4/src/main/java/X.java"))
         self.assertEqual(neo, self.selected("platforms/neoforge/shared.gradle"))
 
     def test_fabric_version_trees(self):
@@ -132,26 +148,19 @@ class AffectedTargetsTest(unittest.TestCase):
             "platforms/fabric/1.19/versions/1.19.2/src/main/java/X.java": {"fabric-1.19.x", "fabric-1.19.2"},
             "platforms/fabric/1.20/versions/1.20.1/src/main/java/X.java": {"fabric-1.20.x", "fabric-1.20.1"},
             "platforms/fabric/1.21/shared/common/src/main/java/X.java": {"fabric-1.21.x"},
-            "platforms/fabric/1.21/shared/input/1.21.9-plus/src/client/java/X.java": {"fabric-1.21.x"},
-            "platforms/fabric/1.21/shared/screens/1.20.1-1.21.11/src/client/java/X.java": {
-                "fabric-1.21.x", "fabric-1.20.x", "fabric-1.20.1",
-            },
-            "platforms/fabric/1.21/shared/input/pre-1.21.9/src/client/java/X.java": {
-                "fabric-1.21.x", "fabric-1.20.x", "fabric-1.20.1",
-            },
-            "platforms/fabric/26.x/shared/api/26.4/src/main/java/X.java": {"fabric-26.x"},
-            "platforms/fabric/1.13/shared/common/src/main/java/X.java": set(),
-            "platforms/fabric/1.14-1.15/shared/common/src/main/java/X.java": set(),
-            "platforms/fabric/1.0-1.8/shared/common/src/main/java/X.java": set(),
-            "platforms/fabric/1.8-1.12/shared/common/src/main/java/X.java": set(),
+            "platforms/fabric/26.x/shared/common/src/client/java/X.java": {"fabric-26.x"},
+            "platforms/fabric/1.13/bundle/build.gradle": set(),
+            "platforms/fabric/1.14-1.15/bundle/build.gradle": set(),
+            "platforms/fabric/1.0-1.8/bundle/build.gradle": set(),
+            "platforms/fabric/1.8-1.12/bundle/build.gradle": set(),
         }
         for path, expected in cases.items():
             with self.subTest(path=path):
                 self.assertEqual(expected, self.selected(path))
         fabric = {name for name in self.all_names if name.startswith("fabric-")}
         for path in (
-            "platforms/fabric/shared/base/src/main/java/X.java",
-            "platforms/fabric/legacy/shared/common/src/main/java/X.java",
+            "platforms/fabric/shared/client/client.gradle",
+            "platforms/fabric/shared/client/mappings/1.13.2/names.tiny",
             "platforms/fabric/modmenu/modmenu.gradle",
             "platforms/fabric/bundles/shared-test/src/test/java/X.java",
         ):

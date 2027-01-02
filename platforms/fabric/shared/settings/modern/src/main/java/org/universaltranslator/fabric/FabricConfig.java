@@ -204,6 +204,8 @@ final class FabricConfig {
         return wrap(snapshot.withHomeSettings(enabled, translateVanilla, targetLanguage));
     }
 
+    String providerLabel() { return snapshot.providerLabel(); }
+
     TranslationQuality translationQuality() { return snapshot.translationQuality(); }
     String customSystemPrompt() { return snapshot.customSystemPrompt(); }
     int translationWorkers() { return snapshot.translationWorkers(); }
@@ -215,6 +217,12 @@ final class FabricConfig {
 
     FabricConfig withTranslationTuning(int workers, int batchSize) {
         return wrap(snapshot.withTranslationTuning(workers, batchSize));
+    }
+
+    org.universaltranslator.core.ui.UiAppearance appearance() { return snapshot.uiAppearance; }
+
+    FabricConfig withAppearance(org.universaltranslator.core.ui.UiAppearance appearance) {
+        return wrap(snapshot.withAppearance(appearance));
     }
 
     boolean debugLog() { return snapshot.debugLog(); }

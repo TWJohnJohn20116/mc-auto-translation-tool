@@ -1,8 +1,6 @@
 pluginManagement {
     repositories {
         maven { url = "https://maven.fabricmc.net/" }
-        maven { url = "https://maven.ornithemc.net/releases/" }
-        maven { url = "https://maven.ornithemc.net/snapshots/" }
         maven { url = "https://maven.minecraftforge.net/" }
         maven { url = "https://maven.neoforged.net/releases/" }
         gradlePluginPortal()
@@ -13,11 +11,10 @@ rootProject.name = "mc-auto-translation-tool"
 include("translator-core")
 
 def platformProjects = [
-        // 這 12 個版本沒有納入：1.0.0～1.2.5 上游只發佈帶側別後綴的 feather（1.0.0-client+build.3），
-        // ploceus 只會組出一般命名（1.0.0+build.31）；1.6.2／1.7.3／1.7.5／1.7.7 的一般命名只到
-        // build.5／6，ploceus 的 version manifest 對不上（unable to read version details）。
-        // 目錄仍留在版本庫裡，要恢復就把它們加回這裡、下面的 platformDependencies，以及 bundle 的
-        // supportedVersions。
+        // 1.0.0～1.2.5 與 1.6.2／1.7.3／1.7.5／1.7.7 沒有納入：前者用戶端與伺服器的名稱還沒有合併，後者當時
+        // 找不到可用的名稱對照。要加入後者，除了這裡、下面的 platformDependencies 與 bundle 的
+        // supportedVersions，還要在 platforms/shared/client/layers.gradle 的 clientVersions 補上版本，並確認
+        // platforms/fabric/shared/client/mappings 裡涵蓋它的 names.tiny 對得上。
         "platform-fabric-1.0-1.8.x"    : "platforms/fabric/1.0-1.8/bundle",
         "platform-fabric-1.3.1"         : "platforms/fabric/1.0-1.8/versions/1.3.1",
         "platform-fabric-1.3.2"         : "platforms/fabric/1.0-1.8/versions/1.3.2",
@@ -231,8 +228,8 @@ if (!undeclaredProjects.isEmpty()) {
 // 這 9 個 Forge 版本是發布資產，卻沒有任何定期 workflow 編譯它們：build.yml 的 platform-build 只建
 // 6 個 Forge 目標、legacy-build 建 4 個舊版，legacy-targets.yml 一個 Forge 都沒有，所以只有手動的
 // prepare-release.yml 會碰它們。清單放這裡是為了讓 build.gradle 的 check 把「這次不會被驗證」印出來，
-// 而不是等到發布前 10 分鐘才在設定階段 throw（forge/1.21 與 forge/26.x 的 versionFamilies／
-// sourceLayers 漏接一個版本就是這樣炸的）。要讓某個版本回到定期路徑，改的是 workflow 的 matrix，
+// 而不是等到發布前 10 分鐘才在設定階段 throw（forge/1.21 與 forge/26.x 的版本分層
+// 漏接一個版本就是這樣炸的）。要讓某個版本回到定期路徑，改的是 workflow 的 matrix，
 // 不是這份清單；這裡只宣告現況，並擋下打字錯誤。
 def releaseOnlyForgeTargets = [
         "platform-forge-1.21", "platform-forge-1.21.3", "platform-forge-1.21.4",
@@ -309,13 +306,32 @@ def treeJavaRelease = [
         "platforms/forge/modern/1.18.2/"                : [17, 17],
         "platforms/forge/modern/1.19.2/"                : [17, 17],
         "platforms/forge/modern/1.20.1/"                : [17, 17],
+        "platforms/forge/shared/mixins/1.16.5/"         : [8, 8],
+        "platforms/forge/shared/mixins/1.18.2-1.19.2/"  : [17, 17],
+        "platforms/forge/shared/mixins/1.20.1/"         : [17, 17],
+        "platforms/forge/shared/mixins/1.21-26.4/"      : [21, 25],
         "platforms/forge/1.21/"                         : [21, 21],
         "platforms/forge/26.x/"                         : [25, 25],
         "platforms/neoforge/1.20.1/"                    : [17, 17],
-        "platforms/neoforge/shared/metadata/1.20-1.20.4/": [17, 17],
-        "platforms/neoforge/shared/metadata/1.20.6/"    : [21, 21],
-        "platforms/neoforge/shared/metadata/1.21/"      : [21, 21],
-        "platforms/neoforge/shared/metadata/26.x/"      : [25, 25]
+        // The version modules name their own release, so they are held to the generation they belong to.
+        "platforms/neoforge/1.20/"                      : [17, 21],
+        "platforms/neoforge/1.21/"                      : [21, 21],
+        "platforms/neoforge/26.x/"                      : [25, 25],
+        // A shared mixin configuration serves several generations; its compatibility level has to fit the
+        // lowest one.
+        "platforms/fabric/shared/client/mixins/1.3.1-1.4.7/"  : [8, 8],
+        "platforms/fabric/shared/client/mixins/1.5.1-1.5.2/"  : [8, 8],
+        "platforms/fabric/shared/client/mixins/1.6.1-1.6.4/"  : [8, 8],
+        "platforms/fabric/shared/client/mixins/1.7.2-1.7.10/" : [8, 8],
+        "platforms/fabric/shared/client/mixins/1.8-1.12.2/"   : [8, 8],
+        "platforms/fabric/shared/client/mixins/1.13-1.15.2/"  : [8, 8],
+        "platforms/fabric/shared/client/mixins/1.16-1.16.5/"  : [8, 8],
+        "platforms/fabric/shared/client/mixins/1.17-1.19.4/"  : [17, 17],
+        "platforms/fabric/shared/client/mixins/1.20-1.20.4/"  : [17, 17],
+        "platforms/fabric/shared/client/mixins/1.20.5-1.20.6/": [21, 21],
+        "platforms/fabric/shared/client/mixins/1.21-26.4/"    : [21, 25],
+        "platforms/neoforge/shared/metadata/1.20.2-1.20.4/": [17, 17],
+        "platforms/neoforge/shared/metadata/1.20.6-26.4/"  : [21, 25]
 ]
 gradle.ext.treeJavaRelease = treeJavaRelease
 
@@ -413,15 +429,11 @@ while (!queue.isEmpty()) {
 
 // Every platform-fabric version module used to carry its own build.gradle: 92 files that held nothing but
 // coordinates and differed only in the release they named. The keys in gradle.properties follow one
-// convention — minecraft_<version>_version, yarn_<version>_mappings, loader_<version>_version,
-// fabric_api_<version>_version — so the project name is the coordinate and the value is read from the
-// single place that already declares it. Two releases were registered before that convention existed and
-// keep their irregular keys here; that table is the only hand-written exception.
+// convention — minecraft_<version>_version, loader_<version>_version, fabric_api_<version>_version — so the project name is the coordinate and the value is read from the
+// single place that already declares it. One release was registered before that convention existed and
+// keeps its irregular keys here; that table is the only hand-written exception.
 def fabricIrregularCoordinates = [
-        "1.13.2": [yarnMappings: "legacy_yarn_1_13_2_mappings",
-                   fabricApi   : "legacy_fabric_api_1_13_2_version"],
         "1.20.1": [minecraft   : "minecraft_version_1_20_1",
-                   yarnMappings: "yarn_mappings_1_20_1",
                    loader      : "loader_version_1_20_1",
                    fabricApi   : "fabric_api_version_1_20_1"]
 ]
@@ -453,22 +465,14 @@ def fabricVersionBuildScript = { String dir ->
     switch (tree) {
         case "1.0-1.8":
         case "1.8-1.12":
-            return "platforms/fabric/${tree}/version.gradle"
         case "1.13":
-            return version == "1.13.2" ?
-                    "platforms/fabric/1.13/version-legacy.gradle" :
-                    "platforms/fabric/1.13/version-ornithe.gradle"
         case "1.14-1.15":
-            return ["1.14", "1.14.1", "1.14.2"].contains(version) ?
-                    "platforms/fabric/1.14-1.15/version-stub.gradle" :
-                    "platforms/fabric/legacy/version.gradle"
         case "1.16":
         case "1.17-1.18":
         case "1.19":
         case "1.20":
-            return "platforms/fabric/legacy/version.gradle"
         case "1.21":
-            return "platforms/fabric/1.21/version.gradle"
+            return "platforms/fabric/shared/client/version-remapped.gradle"
         case "26.x":
             // 26.4 與 26.4.1 都用 Loom 1.19，各自使用合法的屬性替換版本腳本；其餘沿用共用 loom_version。
             return version == "26.4" ? "platforms/fabric/26.x/version-26.4.gradle" :

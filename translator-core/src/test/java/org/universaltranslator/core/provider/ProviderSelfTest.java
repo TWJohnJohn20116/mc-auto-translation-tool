@@ -1,5 +1,6 @@
 package org.universaltranslator.core.provider;
 
+import org.universaltranslator.core.OfflineModel;
 import org.universaltranslator.core.TranslationProvider;
 import org.universaltranslator.core.TranslationProviderCatalog;
 import org.universaltranslator.core.TranslationPrompt;
@@ -50,6 +51,11 @@ public final class ProviderSelfTest {
         sendsCustomRequestsAndRetriesTransientFailures();
         reportsRefusedLocalServicesWithoutRetrying();
         createsEveryConfiguredProviderWithoutNetworkTraffic();
+        namesTheFieldsEveryProviderReads();
+        createsTheServicesThePlayerAdds();
+        completesTheAddressesOfRelays();
+        managesTheOfflineModelsOnDisk();
+        measuresTheSpeedOfADownload();
         cyclesTheCompleteProviderCatalog();
         keepsLlmEditorCredentialsProviderSpecific();
         doesNotLeakVolcengineSecretsIntoHeaders();
@@ -1939,6 +1945,251 @@ public final class ProviderSelfTest {
             }
         }
         assertThrows(() -> OnlineProviderConfig.from(new Properties()).create("baidu"));
+    }
+
+    /** The settings screen is built from this table, so it has to agree with what create() reads. */
+    private static void namesTheFieldsEveryProviderReads() throws Exception {
+        Properties defaults = new Properties();
+        OnlineProviderConfig.applyDefaults(defaults);
+        for (ServiceField field : ServiceField.all()) {
+            if (!defaults.containsKey(field.key())) {
+                throw new AssertionError("Unknown configuration key " + field.key());
+            }
+            assertTrue((field.vendorName() == null) != (field.labelKey() == null));
+            if (field.kind() == ServiceField.Kind.CHOICE) {
+                assertTrue(Arrays.asList(field.options()).contains(defaults.getProperty(field.key())));
+            }
+            assertTrue(defaults.getProperty(field.key()).length() <= field.maxLength());
+        }
+        for (String provider : TranslationProviderCatalog.values()) {
+            List<ServiceField> fields = ServiceField.of(provider);
+            assertEquals("offline".equals(provider), fields.isEmpty());
+            if (fields.isEmpty()) {
+                continue;
+            }
+            Properties filled = new Properties();
+            filled.putAll(defaults);
+            for (ServiceField field : fields) {
+                if (field.required() && filled.getProperty(field.key()).isEmpty()) {
+                    filled.setProperty(field.key(), "value");
+                }
+            }
+            closeAfterCreating(filled, provider);
+            for (ServiceField field : fields) {
+                if (field.kind() == ServiceField.Kind.CHOICE) {
+                    continue;
+                }
+                Properties blank = new Properties();
+                blank.putAll(filled);
+                blank.setProperty(field.key(), "");
+                if (!field.required()) {
+                    closeAfterCreating(blank, provider);
+                } else if (!"azure-openai".equals(provider) && !"custom-api-content-type".equals(field.key())) {
+                    // Those only find out from the service that something is absent.
+                    try {
+                        closeAfterCreating(blank, provider);
+                    } catch (IllegalArgumentException expected) {
+                        continue;
+                    }
+                    throw new AssertionError(provider + " starts without " + field.key());
+                }
+            }
+        }
+        assertTrue(ServiceField.of("unknown").isEmpty());
+        assertTrue(ServiceField.of(null).isEmpty());
+    }
+
+    private static void createsTheServicesThePlayerAdds() throws Exception {
+        Properties values = new Properties();
+        values.setProperty("custom-service-2-name", "Private relay");
+        values.setProperty("custom-service-2-protocol", "anthropic");
+        values.setProperty("custom-service-2-endpoint", "https://relay.example.com");
+        values.setProperty("custom-service-2-api-key", "key");
+        values.setProperty("custom-service-2-model", "model");
+        values.setProperty("custom-service-10-protocol", "gemini");
+        values.setProperty("custom-service-10-api-key", "key");
+        values.setProperty("custom-service-10-model", "model");
+        values.setProperty("custom-service-11-endpoint", "http://127.0.0.1:11434/v1");
+        values.setProperty("custom-service-11-model", "model");
+        // Emptied values are how a service is deleted, and anything else of that name is not ours.
+        values.setProperty("custom-service-3-name", " ");
+        values.setProperty("custom-service-0-name", "zero");
+        values.setProperty("custom-service-4-other", "value");
+        OnlineProviderConfig config = OnlineProviderConfig.from(values);
+        Properties written = new Properties();
+        config.writeTo(written);
+        assertEquals(Arrays.asList("custom-service-2", "custom-service-10", "custom-service-11"),
+                CustomService.ids(written.stringPropertyNames()));
+        assertEquals("Private relay", config.serviceValues().get("custom-service-2-name"));
+        for (String key : new String[] {"custom-service-3-name", "custom-service-0-name", "custom-service-4-other"}) {
+            assertTrue(!written.containsKey(key));
+        }
+        String[][] expected = {{"custom-service-2", "claude"}, {"custom-service-10", "gemini"},
+                {"custom-service-11", "openai-compatible"}};
+        for (String[] service : expected) {
+            TranslationProvider provider = config.create(service[0]);
+            assertTrue(provider.id().startsWith(service[1]));
+            assertTrue(!provider.id().contains("Private relay"));
+            if (provider instanceof AutoCloseable) {
+                ((AutoCloseable) provider).close();
+            }
+        }
+        assertThrows(() -> config.create("custom-service-3"));
+        assertEquals("custom-service-1", CustomService.free(Arrays.asList("custom-service-2")));
+        assertEquals("custom-service-3", CustomService.free(Arrays.asList("custom-service-1", "custom-service-2")));
+        assertEquals(12, CustomService.number(" Custom-Service-12 "));
+        assertEquals(0, CustomService.number("custom-http-json"));
+        assertTrue(!CustomService.isId("custom-service-01") && !CustomService.isId("custom-service-1-name"));
+        assertTrue(TranslationProviderCatalog.usesPrompt("custom-service-1"));
+        assertEquals(CustomService.Protocol.OPENAI, CustomService.Protocol.fromConfig("unknown"));
+    }
+
+    private static void completesTheAddressesOfRelays() {
+        assertEquals(ClaudeTranslationProvider.DEFAULT_ENDPOINT, ClaudeTranslationProvider.normalizeEndpoint(" "));
+        for (String address : new String[] {"https://relay.example.com", "https://relay.example.com/",
+                "https://relay.example.com/v1", "https://relay.example.com/v1/messages"}) {
+            assertEquals("https://relay.example.com/v1/messages", ClaudeTranslationProvider.normalizeEndpoint(address));
+        }
+        assertEquals("https://relay.example.com/claude",
+                ClaudeTranslationProvider.normalizeEndpoint("https://relay.example.com/claude"));
+    }
+
+    private static void managesTheOfflineModelsOnDisk() throws Exception {
+        Path root = Files.createTempDirectory("offline-model-files");
+        final OfflineModel model = OfflineModel.QUALITY;
+        final Path partial = model.file(root).resolveSibling(model.modelFile() + ".part");
+        final java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+        final AtomicInteger runs = new AtomicInteger();
+        OfflineModelFiles files = new OfflineModelFiles(root, (wanted, progress, cancelled) -> {
+            assertEquals(model, wanted);
+            if (runs.incrementAndGet() > 1) {
+                throw new IOException("mirror down");
+            }
+            Files.createDirectories(partial.getParent());
+            Files.write(partial, new byte[] {1, 2, 3});
+            progress.onProgress(3L, model.expectedBytes());
+            started.countDown();
+            while (!cancelled.isCancelled()) {
+                Thread.sleep(5L);
+            }
+            throw new InterruptedException();
+        });
+        try {
+            assertEquals(OfflineModelFiles.State.ABSENT, files.state(model));
+            files.download(model);
+            files.download(model);
+            assertTrue(started.await(10L, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(OfflineModelFiles.State.DOWNLOADING, files.state(model));
+            assertEquals(3L, files.bytes(model));
+            assertEquals(OfflineModelFiles.State.ABSENT, files.state(OfflineModel.LITE));
+            assertTrue(!files.delete(model));
+            // Whoever opens the screen next, and the engine, see the same download.
+            assertEquals(OfflineModelFiles.State.DOWNLOADING, new OfflineModelFiles(root).state(model));
+            assertTrue(OfflineModelFiles.downloading(model.file(root.toAbsolutePath().normalize())));
+            files.cancel(model);
+            waitForTheDownload(files, model);
+            assertEquals(1, runs.get());
+            assertEquals("", files.failure(model));
+            assertEquals(OfflineModelFiles.State.PARTIAL, files.state(model));
+            assertEquals(3L, files.bytes(model));
+
+            files.download(model);
+            waitForTheDownload(files, model);
+            assertEquals("mirror down", files.failure(model));
+            assertTrue(files.delete(model));
+            assertEquals("", files.failure(model));
+            assertEquals(OfflineModelFiles.State.ABSENT, files.state(model));
+            assertTrue(!Files.exists(partial));
+            assertTrue(Files.isDirectory(files.folder()));
+            sharesTheDownloadOfTheEngine(files, model, model.file(root.toAbsolutePath().normalize()));
+        } finally {
+            Files.deleteIfExists(partial);
+            Files.deleteIfExists(partial.getParent());
+            Files.deleteIfExists(root.resolve(OfflineModel.DIRECTORY));
+            Files.deleteIfExists(root);
+        }
+    }
+
+    private static void measuresTheSpeedOfADownload() {
+        final long second = 1_000_000_000L;
+        // An arbitrary origin that may be negative, and a part an earlier download left.
+        long start = -3L * second;
+        TransferRate rate = new TransferRate();
+        assertEquals(TransferRate.UNKNOWN, rate.bytesPerSecond(start));
+        for (int tenth = 0; tenth <= 100; tenth++) {
+            rate.record(start + tenth * second / 10L, 500_000_000L + tenth * 200_000L);
+            if (tenth == 5) {
+                assertEquals(TransferRate.UNKNOWN, rate.bytesPerSecond(start + second / 2L));
+            }
+        }
+        long now = start + 10L * second;
+        assertEquals(2_000_000L, rate.bytesPerSecond(now));
+        // Steady for half a second, then falling while nothing arrives.
+        assertEquals(2_000_000L, rate.bytesPerSecond(now + second / 4L));
+        long falling = rate.bytesPerSecond(now + 2L * second);
+        assertTrue(falling > 0L && falling < 2_000_000L);
+        assertEquals(0L, rate.bytesPerSecond(now + 6L * second));
+        // A source that starts over is not a download with a negative speed.
+        rate.record(now + 7L * second, 0L);
+        assertEquals(TransferRate.UNKNOWN, rate.bytesPerSecond(now + 7L * second));
+        rate.record(now + 9L * second, 600_000L);
+        assertEquals(300_000L, rate.bytesPerSecond(now + 9L * second));
+    }
+
+    /** The card used to offer a download while the engine was fetching the same file. */
+    private static void sharesTheDownloadOfTheEngine(final OfflineModelFiles files, final OfflineModel model,
+            Path file) throws Exception {
+        final AtomicInteger seen = new AtomicInteger();
+        final OfflineModelFiles.Fetch untilStopped = (progress, cancelled) -> {
+            progress.onProgress(5L, model.expectedBytes());
+            assertEquals(OfflineModelFiles.State.DOWNLOADING, files.state(model));
+            assertEquals(5L, files.bytes(model));
+            // A second one would only be refused by the lock on the file.
+            files.download(model);
+            assertEquals("", files.failure(model));
+            files.cancel(model);
+            assertTrue(files.stopping(model));
+            assertTrue(cancelled.isCancelled());
+            throw new InterruptedException();
+        };
+        assertTrue(!OfflineModelFiles.downloadForEngine(file, (done, total) -> seen.addAndGet((int) done),
+                () -> false, untilStopped));
+        assertEquals(5, seen.get());
+        assertTrue(OfflineModelFiles.stopped(file));
+        assertTrue(!OfflineModelFiles.downloading(file));
+
+        // Going on clears that, and an engine that is closed meanwhile did not stop anything.
+        boolean interrupted = false;
+        try {
+            OfflineModelFiles.downloadForEngine(file, (done, total) -> { }, () -> true, (progress, cancelled) -> {
+                assertTrue(cancelled.isCancelled());
+                throw new InterruptedException();
+            });
+        } catch (InterruptedException superseded) {
+            interrupted = true;
+        }
+        assertTrue(interrupted);
+        assertTrue(!OfflineModelFiles.stopped(file));
+        assertTrue(OfflineModelFiles.downloadForEngine(file, (done, total) -> { }, () -> false,
+                (progress, cancelled) -> { }));
+        assertTrue(!OfflineModelFiles.downloading(file));
+    }
+
+    private static void waitForTheDownload(OfflineModelFiles files, OfflineModel model) throws Exception {
+        for (int attempt = 0; attempt < 2000; attempt++) {
+            if (files.state(model) != OfflineModelFiles.State.DOWNLOADING) {
+                return;
+            }
+            Thread.sleep(5L);
+        }
+        throw new AssertionError("The download did not end");
+    }
+
+    private static void closeAfterCreating(Properties values, String name) throws Exception {
+        TranslationProvider provider = OnlineProviderConfig.from(values).create(name);
+        if (provider instanceof AutoCloseable) {
+            ((AutoCloseable) provider).close();
+        }
     }
 
     private static void cyclesTheCompleteProviderCatalog() {

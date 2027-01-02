@@ -19,6 +19,18 @@ public enum TranslationDisplayMode {
     TRANSLATED_ONLY,
     ORIGINAL_AND_TRANSLATED;
 
+    private static final String SEPARATOR = " \u00a78| \u00a7f";
+
+    static String bilingual(String original, String translated) {
+        return original + SEPARATOR + translated;
+    }
+
+    /** The translation alone out of what either mode shows for {@code original}, where there is no room for both. */
+    public static String withoutOriginal(String original, String shown) {
+        String both = bilingual(original, "");
+        return shown.startsWith(both) ? shown.substring(both.length()) : shown;
+    }
+
     public static TranslationDisplayMode fromConfig(String value) {
         if (value == null || value.trim().isEmpty()) {
             return TRANSLATED_ONLY;

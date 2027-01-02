@@ -18,9 +18,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 FABRIC = ROOT / "platforms" / "fabric"
 CLIENT_ENTRYPOINT = "org.universaltranslator.fabric.UniversalTranslatorFabricClient"
 MODMENU_ENTRYPOINT = "org.universaltranslator.fabric.ModMenuIntegration"
-LEGACY_TEMPLATE = (
-    FABRIC / "legacy" / "shared" / "common" / "src" / "main" / "resources" / "fabric.mod.json"
-)
+CLIENT_ROOT = FABRIC / "shared" / "client"
+CLIENT_TEMPLATE = CLIENT_ROOT / "src" / "main" / "resources" / "fabric.mod.json"
 
 
 @lru_cache(maxsize=1)
@@ -48,10 +47,16 @@ def _declared_entrypoints():
     declared = {}
     for path in _metadata_files():
         text = path.read_text(encoding="utf-8")
-        if path == LEGACY_TEMPLATE:
-            # 這個模板由 legacy/shared.gradle 在 JSON 字串外插入選用的 modmenu 片段；
-            # 移除片段後仍是合法 JSON，client entrypoint 照樣受檢。
-            text = text.replace("${modmenuEntrypoint}", "").replace("${modmenuSuggests}", "")
+        if path == CLIENT_TEMPLATE:
+            # client.gradle 只替 1.16.5 以上插入 modmenu 片段。片段本身寫在建置腳本裡，因此確認那裡
+            # 真的宣告這個類別，再以同樣的宣告補進模板受檢。
+            script = (CLIENT_ROOT / "client.gradle").read_text(encoding="utf-8")
+            if f'"{MODMENU_ENTRYPOINT}"' not in script:
+                raise AssertionError("client.gradle 沒有宣告 modmenu entrypoint")
+            text = text.replace("${modmenuEntrypoint}", f', "modmenu": ["{MODMENU_ENTRYPOINT}"]')
+            text = text.replace("${modmenuSuggestion}", "")
+            # 1.16 以上才有這一段，片段同樣寫在 client.gradle。
+            text = text.replace("${fabricApiDependency}", "")
         metadata = json.loads(text)
         for kind, values in metadata.get("entrypoints", {}).items():
             if not isinstance(values, list):

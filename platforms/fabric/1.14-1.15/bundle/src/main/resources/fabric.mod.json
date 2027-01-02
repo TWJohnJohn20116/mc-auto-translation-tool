@@ -3,7 +3,7 @@
   "id": "universal_translator_1_14_1_15_x_bundle",
   "version": "${version}",
   "name": "MC Auto Translation Tool - Fabric 1.14/1.15 Bundle",
-  "description": "Selects the exact compatible Universal Translator implementation for every Minecraft 1.14 and 1.15 release. Full translation, the HUD indicator and the settings screens ship from 1.14.3 onward: the 1.14, 1.14.1 and 1.14.2 entries load a bootstrap-only jar that logs a notice instead of translating.",
+  "description": "Selects the exact compatible Universal Translator implementation for every Minecraft 1.14 and 1.15 release.",
   "authors": ["我小张7272635"],
   "icon": "assets/universal_translator/icon.png",
   "contact": {
@@ -26,7 +26,6 @@
     "fabricloader": ">=${loaderFloor}",
     "minecraft": ["1.14", "1.14.1", "1.14.2", "1.14.3", "1.14.4", "1.15", "1.15.1", "1.15.2"],
     "java": ">=${javaFloor}",
-    "${fabricDependency}": "*",
     "universal_translator": ">=${version}"
   }
 }

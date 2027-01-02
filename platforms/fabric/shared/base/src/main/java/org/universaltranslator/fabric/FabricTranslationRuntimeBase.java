@@ -6,6 +6,7 @@ import org.universaltranslator.core.HomeQuickSettingsState;
 import org.universaltranslator.core.TargetLanguage;
 import org.universaltranslator.core.PersistentTranslationCache;
 import org.universaltranslator.core.TextKind;
+import org.universaltranslator.core.TextProgress;
 import org.universaltranslator.core.TranslationCache;
 import org.universaltranslator.core.TranslationProvider;
 import org.universaltranslator.core.TranslationProviderStatus;
@@ -14,10 +15,12 @@ import org.universaltranslator.core.TranslationStore;
 import org.universaltranslator.core.TranslationTextColor;
 import org.universaltranslator.core.RecentUserText;
 import org.universaltranslator.core.ShutdownBudget;
+import org.universaltranslator.core.StoredTranslations;
 import org.universaltranslator.core.TranslationResult;
 import org.universaltranslator.core.TranslationStatusLocalizer;
 import org.universaltranslator.core.DiagnosticsLogExporter;
 import org.universaltranslator.core.DebugLog;
+import org.universaltranslator.core.ui.UiAppearance;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -61,6 +64,8 @@ public abstract class FabricTranslationRuntimeBase {
 
     private volatile RenderTranslationSession session;
     private volatile FabricConfig activeConfig;
+    /** Also there while translation is off, because the file can be tidied up then as well. */
+    private volatile StoredTranslations storedTranslations;
     /**
      * Settings snapshot the render hooks read.
      *
@@ -162,6 +167,14 @@ public abstract class FabricTranslationRuntimeBase {
     /** The screen the client is showing, or {@code null}. */
     protected abstract Object currentScreen();
 
+    /**
+     * True for a game screen whose text must stay as it is, such as the language list: each
+     * language is named in itself so that its speakers can find it.
+     */
+    protected boolean keepsOriginalText(Object screen) {
+        return false;
+    }
+
     /** True while the local player is typing in a chat field. */
     protected abstract boolean isLocalChatInput(String text);
 
@@ -210,15 +223,15 @@ public abstract class FabricTranslationRuntimeBase {
         // here throws, the caller still has the previous, fully working session.
         TranslationProvider createdProvider = null;
         RenderTranslationSession created = null;
+        TranslationStore store = config.diskCache
+                ? PersistentTranslationCache.shared(config.cacheFile, 10_000)
+                : new TranslationCache(10_000);
         if (config.enabled) {
             TranslationProvider provider = config.createProvider();
             try {
-                // Record the provider before the store and the session are built around it: a
-                // failure in either must not orphan a provider that may already hold resources.
+                // Record the provider before the session is built around it: a failure must not
+                // orphan a provider that may already hold resources.
                 createdProvider = provider;
-                TranslationStore store = config.diskCache
-                        ? PersistentTranslationCache.shared(config.cacheFile, 10_000)
-                        : new TranslationCache(10_000);
                 // The offline llama.cpp server is single threaded, so it always gets one worker no
                 // matter what the configuration asks for.
                 int workers = provider.id().contains("offline-llama:") ? 1 : config.translationWorkers();
@@ -250,6 +263,7 @@ public abstract class FabricTranslationRuntimeBase {
         activeConfig = config;
         activeProvider = createdProvider;
         session = created;
+        storedTranslations = new StoredTranslations(store, created);
         cachedHome = homeSettingsState(config);
         protectedPlayerNames = Collections.emptyList();
         protectedPlayerNamesExpireAt = 0L;
@@ -333,7 +347,7 @@ public abstract class FabricTranslationRuntimeBase {
     private static boolean isTranslatorScreen(Object screen) {
         return screen instanceof UniversalTranslatorConfigScreen
                 || screen instanceof UniversalTranslatorDiagnosticsScreen
-                || screen instanceof UniversalTranslatorLlmConfigScreen;
+                || screen instanceof TranslatorSubScreen;
     }
 
     /**
@@ -354,6 +368,28 @@ public abstract class FabricTranslationRuntimeBase {
         return runtime.session != null && config != null && config.enabled;
     }
 
+    /** What the provider says about itself, without the failures of single texts {@link #status()} adds. */
+    static String engineStatus() {
+        FabricTranslationRuntimeBase runtime = activeRuntime;
+        TranslationProvider provider = runtime == null ? null : runtime.activeProvider;
+        return provider instanceof TranslationProviderStatus
+                ? ((TranslationProviderStatus) provider).status() : "";
+    }
+
+    /** The translations of the running game, for the settings screen. */
+    static StoredTranslations storedTranslations() {
+        FabricTranslationRuntimeBase runtime = activeRuntime;
+        StoredTranslations stored = runtime == null ? null : runtime.storedTranslations;
+        return stored == null ? new StoredTranslations(new TranslationCache(1), null) : stored;
+    }
+
+    /** What is going on with a text {@link #translateForRender} just handed back unchanged. */
+    static TextProgress renderProgress(String original, TextKind kind) {
+        FabricTranslationRuntimeBase runtime = activeRuntime;
+        RenderTranslationSession active = runtime == null ? null : runtime.session;
+        return active == null ? TextProgress.NONE : active.progress(original, kind);
+    }
+
     String translateForRender(String original, TextKind kind) {
         RenderTranslationSession active = session;
         FabricConfig config = activeConfig;
@@ -366,6 +402,7 @@ public abstract class FabricTranslationRuntimeBase {
         if ((!config.translateVanilla && kind == TextKind.OTHER
                 && MinecraftContentScope.isVanillaScreen(screen))
                 || isTranslatorScreen(screen)
+                || keepsOriginalText(screen)
                 || isLocalChatInput(original)
                 || (recentUserTextPresent && recentUserText.shouldPreserve(original))) {
             return original;
@@ -387,6 +424,7 @@ public abstract class FabricTranslationRuntimeBase {
             // snapshot left behind after this point showed the HUD, the status line and the diagnostics
             // export the state of a translation that is no longer running.
             activeConfig = null;
+            storedTranslations = null;
             cachedHome = null;
             cachedModelFile = null;
             cachedModelBytes = -1L;
@@ -593,8 +631,10 @@ public abstract class FabricTranslationRuntimeBase {
     List<String> translateLinesForRender(List<String> originals, TextKind kind) {
         RenderTranslationSession active = session;
         FabricConfig config = activeConfig;
+        Object screen = currentScreen();
         if (active == null || config == null || !config.allows(kind)
-                || isTranslatorScreen(currentScreen())
+                || isTranslatorScreen(screen)
+                || keepsOriginalText(screen)
                 || TranslationRenderContext.isTextInput()) {
             // The same read-only answer the core hands back. A bridge that renders with translation on
             // and then off must not see the list become editable: the first set/sort/add that works in
@@ -785,6 +825,23 @@ public abstract class FabricTranslationRuntimeBase {
         }
     }
 
+    /**
+     * Applies and stores a new look of the self-drawn screens.
+     *
+     * <p>Only the configuration object is replaced. Going through {@link #initialize} would rebuild
+     * the translation session, which for the offline engine means loading the model again.
+     */
+    static void updateAppearance(UiAppearance appearance) {
+        FabricTranslationRuntimeBase runtime = activeRuntime;
+        FabricConfig current = runtime == null ? null : runtime.activeConfig;
+        if (current == null) {
+            return;
+        }
+        FabricConfig updated = current.withAppearance(appearance);
+        runtime.activeConfig = updated;
+        saveInBackground(updated);
+    }
+
     /** The current writer, rebuilt when a previous {@code shutdown()} closed the one before it. */
     private static ExecutorService saveWriter() {
         ExecutorService writer = saveWriter;
@@ -908,6 +965,6 @@ public abstract class FabricTranslationRuntimeBase {
                 ? new HomeQuickSettingsState(false, true, TargetLanguage.SIMPLIFIED_CHINESE)
                 : new HomeQuickSettingsState(
                         config.enabled, config.translateVanilla, config.targetLanguage,
-                        config.hudIndicatorSettings(), config.provider);
+                        config.hudIndicatorSettings(), config.providerLabel());
     }
 }

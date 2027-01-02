@@ -40,6 +40,7 @@ public final class CoreSelfTest {
         // Saving a configuration creates a master key; keep it out of the real home folder.
         System.setProperty(ConfigSecrets.DIRECTORY_PROPERTY,
                 Files.createTempDirectory("universal-translator-secret").toString());
+        org.universaltranslator.core.ui.UiPanelSelfTest.run();
         protectsDynamicScoreboardValues();
         skipsAlreadyChineseAndNonTextValues();
         skipsModOwnMessagesInEveryLocale();
@@ -54,9 +55,18 @@ public final class CoreSelfTest {
         separatesRequestsWithDifferentProtectedLiterals();
         completesQueuedRequestsWhenClosed();
         fallsBackToOriginalOnFailure();
-        translatesHanTextForATraditionalTarget();
+        convertsHanTextWithoutAProvider();
+        keepsTheTextsOfTheGame();
+        prefersTheTranslationsOfThePlayer();
+        remembersEditsOfUnknownSentences();
+        clearsTheCacheWithoutTheEdits();
+        refusesUnusableEdits();
         writesTraditionalCharactersOnly();
         keepsTheSenderOfAChatLine();
+        translatesALineAsAWhole();
+        fallsBackToThePartsOfALine();
+        keepsNamesAndCommandsWhole();
+        stylesTheWordsOfATranslation();
         enforcesSafeEndpoints();
         handlesJsonStrings();
         updatesRenderLookupsWithoutBlocking();
@@ -72,6 +82,10 @@ public final class CoreSelfTest {
         publishesOutgoingTranslationWhileItIsGenerated();
         boundsOutgoingPreviewState();
         exposesRenderTranslationFailures();
+        tellsWhatBecameOfAText();
+        announcesOnlyWorkThatLasts();
+        keepsProblemsReadable();
+        saysWhatTheEngineIsWaitingFor();
         stopsRetryingAProviderThatRepeatsTheSource();
         sanitizesProviderLabelsForLogs();
         protectsLiteralsOffTheRenderThread();
@@ -80,6 +94,7 @@ public final class CoreSelfTest {
         doesNotTranslateCompletedOutputAgain();
         persistsOnlyHashedCacheKeys();
         flushesDespiteAnUnfinishedLoad();
+        flushesAfterAWriteInFlight();
         ignoresMalformedPersistentCache();
         protectsPlayerNames();
         protectsNetworkAddresses();
@@ -99,6 +114,9 @@ public final class CoreSelfTest {
         keepsSettingsActionsReachable();
         keepsSettingsDraftRulesInCore();
         keepsSharedConfigRulesInCore();
+        savesTheFieldsOfEveryService();
+        savesTheServicesThePlayerAdds();
+        findsTheOfflineModelWhereItIsDownloaded();
         roundTripsHotkeyNames();
         exportsSecretFreeDiagnostics();
         reportsOfflineStartupDiagnostics();
@@ -372,9 +390,9 @@ public final class CoreSelfTest {
         assertEquals("zh", TargetLanguage.libreTranslateCode("zh-CN"));
         assertTrue(TargetLanguage.translationInstruction("zh-TW")
                 .contains("Traditional Chinese characters"));
-        // A Traditional Chinese target must still translate Simplified input: the Han shortcut only
-        // applies when the target itself is Simplified, otherwise Simplified-to-Traditional never happens.
-        assertTrue(LanguageHeuristics.shouldTranslate("金幣：123", "zh-TW"));
+        // A Traditional Chinese target still converts Simplified input, and only that.
+        assertTrue(LanguageHeuristics.shouldTranslate("金币：123", "zh-TW"));
+        assertFalse(LanguageHeuristics.shouldTranslate("金幣：123", "zh-TW"));
         assertFalse(LanguageHeuristics.shouldTranslate("金幣：123", "zh-CN"));
         assertTrue(LanguageHeuristics.shouldTranslate("Coins: 123", "zh-TW"));
     }
@@ -514,6 +532,9 @@ public final class CoreSelfTest {
                 translated = session.lookup("Coins: 42", TextKind.SCOREBOARD_LINE);
             } while ("Coins: 42".equals(translated) && System.currentTimeMillis() < deadline);
             assertEquals("Coins: 42 \u00a78| \u00a7f\u91d1\u5e01: 42", translated);
+            // The page of a book has room for one language only.
+            assertEquals("\u91d1\u5e01: 42", TranslationDisplayMode.withoutOriginal("Coins: 42", translated));
+            assertEquals("\u91d1\u5e01", TranslationDisplayMode.withoutOriginal("Coins", "\u91d1\u5e01"));
         }
     }
 
@@ -928,6 +949,161 @@ public final class CoreSelfTest {
         }
     }
 
+    /** Fragments between the values of a line gave translations that did not make a sentence. */
+    private static void translatesALineAsAWhole() throws Exception {
+        final java.util.List<String> asked =
+                Collections.synchronizedList(new java.util.ArrayList<String>());
+        TranslationProvider provider = new TranslationProvider() {
+            @Override
+            public String id() {
+                return "sentence-test";
+            }
+
+            @Override
+            public String translate(TranslationRequest request) {
+                asked.add(request.getText());
+                return request.getText().startsWith("Ask")
+                        ? "到 n72.example 向 N71 索取 74 把鑰匙中的 73 把"
+                        : "競技場將在 71 秒後關閉。立即離開";
+            }
+        };
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                provider, "auto", "zh-TW", 20, 1)) {
+            assertEquals("到 play.example.net 向 DragonSlayer_99 索取 12 把鑰匙中的 3 把",
+                    lookupUntilTranslated(session,
+                            "Ask DragonSlayer_99 at play.example.net for 3 of 12 keys", TextKind.CHAT));
+            // Names, addresses and numbers stay on the player's computer, as the guide promises.
+            assertEquals("Ask N71 at n72.example for 73 of 74 keys", asked.get(0));
+
+            assertEquals("<Steve> 競技場將在 30 秒後關閉。立即離開", lookupUntilTranslated(session,
+                    "<Steve> The arena closes in 30 seconds. Leave now", TextKind.CHAT));
+            assertEquals("The arena closes in 71 seconds. Leave now", asked.get(1));
+            // The next second is the same sentence and needs neither a request nor a worker.
+            assertEquals("<Steve> 競技場將在 29 秒後關閉。立即離開", session.lookup(
+                    "<Steve> The arena closes in 29 seconds. Leave now", TextKind.CHAT));
+            assertEquals(2, asked.size());
+        }
+
+        // A label with its value has nothing to gain, and neither has text around a formatting code.
+        assertTrue(null == frameOf("Coins: 1,250"));
+        assertTrue(null == frameOf("\u00a7aWins today \u00a7c5 \u00a7aand losses"));
+        assertTrue(null == frameOf("First 5 lines\nof two pages"));
+        SentenceFrame frame = frameOf("Pay 5 of 5 coins (5% tax) to Steve_1 at https://a.example/x now");
+        assertEquals("Pay 71 of 72 coins (73% tax) to N74 at https://n75.example now", frame.request());
+        String template = frame.templateOf("到 https://n75.example 付 N74 72 枚中的 71 枚（稅 73%）");
+        assertEquals("到 {4} 付 {3} {1} 枚中的 {0} 枚（稅 {2}）", template);
+        assertEquals("到 https://a.example/x 付 Steve_1 5 枚中的 5 枚（稅 5%）", frame.fill(template));
+        assertTrue(null == frame.templateOf("到 https://n75.example 付 N74 72 枚（稅 73%）"));
+        assertTrue(null == frame.templateOf("到 https://n75.example 付 N74 72 枚中的 710 枚（稅 73%）"));
+        assertTrue(null == frame.fill("{0} {1} {2} {3}"));
+    }
+
+    private static SentenceFrame frameOf(String text) {
+        return SentenceFrame.of(ProtectedText.parse(text), true, true);
+    }
+
+    private static void fallsBackToThePartsOfALine() throws Exception {
+        final java.util.concurrent.atomic.AtomicInteger wholes =
+                new java.util.concurrent.atomic.AtomicInteger();
+        TranslationProvider forgetful = new TranslationProvider() {
+            @Override
+            public String id() {
+                return "forgetful-test";
+            }
+
+            @Override
+            public String translate(TranslationRequest request) {
+                if (request.getText().contains("71")) {
+                    wholes.incrementAndGet();
+                    return "競技場即將關閉";
+                }
+                return request.getText().startsWith("The arena") ? "競技場關閉倒數" : "秒，請離開";
+            }
+        };
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                forgetful, "auto", "zh-TW", 20, 1)) {
+            assertEquals("競技場關閉倒數 30 秒，請離開", lookupUntilTranslated(session,
+                    "The arena closes in 30 seconds. Leave now", TextKind.CHAT));
+            assertEquals("競技場關閉倒數 29 秒，請離開", session.lookup(
+                    "The arena closes in 29 seconds. Leave now", TextKind.CHAT));
+            assertEquals(1, wholes.get());
+        }
+    }
+
+    private static void keepsNamesAndCommandsWhole() {
+        assertEquals("Player __UT_0__ joined", ProtectedText.parse("Player DragonSlayer_99 joined").getTemplate());
+        assertEquals("Player __UT_0__ joined",
+                ProtectedText.parse("Player \u00a7bDragonSlayer_99 joined").getTemplate());
+        assertEquals("Give __UT_0__ now", ProtectedText.parse("Give minecraft:diamond_sword now").getTemplate());
+        assertEquals("Type __UT_0__ to return", ProtectedText.parse("Type /spawn to return").getTemplate());
+        assertEquals("yes and/or no", ProtectedText.parse("yes and/or no").getTemplate());
+        assertEquals("a _single_ word", ProtectedText.parse("a _single_ word").getTemplate());
+    }
+
+    private static void stylesTheWordsOfATranslation() {
+        String original = "WARNING! The arena closes in 30 seconds. Leave now";
+        int[] styles = new int[original.length()];
+        paint(original, styles, "WARNING!", 1);
+        paint(original, styles, " The arena closes in ", 2);
+        paint(original, styles, "30 seconds", 3);
+        paint(original, styles, ". ", 2);
+        paint(original, styles, "Leave now", 4);
+        String translated = "警告！競技場將在 30 秒後關閉。立即離開";
+        int[] mapped = StyledTranslation.map(original, styles, translated, null);
+        assertStyle(1, translated, mapped, "警告！");
+        assertStyle(2, translated, mapped, "競技場將在");
+        assertStyle(3, translated, mapped, "30 秒");
+        assertStyle(4, translated, mapped, "立即離開");
+
+        // Both languages in one line: the first half is the original, character by character.
+        String both = original + " \u00a78| \u00a7f" + translated;
+        mapped = StyledTranslation.map(original, styles, both, null);
+        assertStyle(3, both, mapped, "30 seconds");
+        assertStyle(1, both, mapped, "警告！");
+
+        // A highlighted phrase is found by its own translation, or the part of it that is there.
+        original = "You received a Legendary reward from the Frozen Chest!";
+        styles = new int[original.length()];
+        paint(original, styles, "Legendary", 1);
+        paint(original, styles, "Frozen Chest", 2);
+        translated = "你從冰凍寶箱獲得了傳說獎勵！";
+        mapped = StyledTranslation.map(original, styles, translated, new StyledTranslation.Phrases() {
+            @Override
+            public String translate(String phrase) {
+                return "Legendary".equals(phrase) ? "傳說" : "Frozen Chest".equals(phrase) ? "冰凍箱子" : phrase;
+            }
+        });
+        assertStyle(1, translated, mapped, "傳說");
+        assertStyle(2, translated, mapped, "冰凍");
+        assertStyle(0, translated, mapped, "獲得了");
+        mapped = StyledTranslation.map(original, styles, translated, null);
+        assertStyle(0, translated, mapped, "傳說");
+
+        // A name or a link keeps its style wherever the translation puts it.
+        original = "Vote with DragonSlayer_99 at https://example.com/vote?id=42 today.";
+        styles = new int[original.length()];
+        paint(original, styles, "DragonSlayer_99", 1);
+        paint(original, styles, "https://example.com/vote?id=42", 2);
+        translated = "今天就到 https://example.com/vote?id=42 和 DragonSlayer_99 一起投票。";
+        mapped = StyledTranslation.map(original, styles, translated, null);
+        assertStyle(1, translated, mapped, "DragonSlayer_99");
+        assertStyle(2, translated, mapped, "https://example.com/vote?id=42");
+        assertStyle(0, translated, mapped, "一起投票。");
+        assertEquals(0, StyledTranslation.map("", new int[0], "", null).length);
+    }
+
+    private static void paint(String text, int[] styles, String part, int style) {
+        java.util.Arrays.fill(styles, text.indexOf(part), text.indexOf(part) + part.length(), style);
+    }
+
+    private static void assertStyle(int expected, String text, int[] styles, String part) {
+        int from = text.lastIndexOf(part);
+        assertTrue(from >= 0);
+        for (int index = from; index < from + part.length(); index++) {
+            assertEquals(expected, styles[index]);
+        }
+    }
+
     /** The small offline models rewrote "<Steve>" to "Steve:" and left other senders out. */
     private static void keepsTheSenderOfAChatLine() throws Exception {
         assertEquals("__UT_0__ does anyone want to trade?",
@@ -1190,6 +1366,131 @@ public final class CoreSelfTest {
         }
     }
 
+    private static void tellsWhatBecameOfAText() throws Exception {
+        long failed = TranslationActivity.failed();
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                new CountingProvider(true), "auto", "zh-CN", 100, 1)) {
+            assertEquals(TextProgress.NONE, session.progress("Server restarting", TextKind.CHAT));
+            session.lookup("Server restarting", TextKind.CHAT);
+            waitUntil(() -> session.progress("Server restarting", TextKind.CHAT) == TextProgress.FAILED
+                    && TranslationActivity.failed() > failed);
+            assertEquals(TranslationStats.REASON_OTHER, TranslationActivity.lastFailureReason());
+        }
+        long translated = TranslationActivity.translated();
+        BlockingProvider slow = new BlockingProvider();
+        try (RenderTranslationSession session = new RenderTranslationSession(slow, "auto", "zh-CN", 100, 1)) {
+            session.lookup("Coins: 8", TextKind.CHAT);
+            assertEquals(TextProgress.TRANSLATING, session.progress("Coins: 8", TextKind.CHAT));
+            slow.release.countDown();
+            waitUntil(() -> session.progress("Coins: 8", TextKind.CHAT) == TextProgress.NONE);
+            assertEquals(TextProgress.NONE, session.progress("", TextKind.CHAT));
+        }
+        assertTrue(TranslationActivity.translated() >= translated);
+    }
+
+    private static void waitUntil(java.util.function.BooleanSupplier condition) throws Exception {
+        long deadline = System.currentTimeMillis() + 5_000L;
+        while (!condition.getAsBoolean() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(5L);
+        }
+        assertTrue(condition.getAsBoolean());
+    }
+
+    /** Resolves a phrase to its key without the common beginning, followed by what is filled in. */
+    private static String said(HudStatus.View view) {
+        return view.text((key, arguments) -> {
+            StringBuilder text = new StringBuilder(key.substring(HudStatus.PREFIX.length()));
+            for (Object argument : arguments) {
+                text.append(' ').append(argument);
+            }
+            return text.toString();
+        }, "U", "F8");
+    }
+
+    private static void announcesOnlyWorkThatLasts() {
+        HudStatus status = new HudStatus();
+        Object session = new Object();
+        assertEquals(HudStatus.State.IDLE, status.update(0L, session, true, "", 0, 7L, 0L, "").state());
+        assertEquals("", said(status.update(0L, session, true, "", 0, 7L, 0L, "")));
+
+        // Over within a moment: nothing is announced, not even the result.
+        assertEquals(HudStatus.State.IDLE, status.update(100L, session, true, "", 2, 7L, 0L, "").state());
+        assertEquals(HudStatus.State.IDLE, status.update(300L, session, true, "", 0, 9L, 0L, "").state());
+        assertEquals(HudStatus.State.IDLE, status.update(2_000L, session, true, "", 0, 9L, 0L, "").state());
+
+        assertEquals(HudStatus.State.IDLE, status.update(3_000L, session, true, "", 5, 9L, 0L, "").state());
+        HudStatus.View working = status.update(3_400L, session, true, "", 5, 9L, 0L, "");
+        assertEquals("working 5", said(working));
+        assertTrue(working == status.update(3_410L, session, true, "", 5, 9L, 0L, ""));
+        assertEquals("working 2", said(status.update(3_500L, session, true, "", 2, 12L, 0L, "")));
+        // A short pause belongs to the same work and keeps the last number instead of showing none.
+        assertEquals("working 2", said(status.update(3_600L, session, true, "", 0, 14L, 0L, "")));
+        assertEquals("working 1", said(status.update(4_000L, session, true, "", 1, 14L, 0L, "")));
+        assertEquals("working 1", said(status.update(4_100L, session, true, "", 0, 15L, 0L, "")));
+        assertEquals("done 6", said(status.update(4_700L, session, true, "", 0, 15L, 0L, "")));
+        assertEquals("done 6", said(status.update(6_600L, session, true, "", 0, 15L, 0L, "")));
+        assertEquals(HudStatus.State.IDLE, status.update(6_700L, session, true, "", 0, 15L, 0L, "").state());
+
+        // Work that brought no translation has no result to announce.
+        status.update(7_000L, session, true, "", 1, 15L, 0L, "");
+        assertEquals("working 1", said(status.update(7_500L, session, true, "", 1, 15L, 0L, "")));
+        status.update(7_600L, session, true, "", 0, 15L, 0L, "");
+        assertEquals(HudStatus.State.IDLE, status.update(8_200L, session, true, "", 0, 15L, 0L, "").state());
+
+        assertTrue(!status.hasNews());
+
+        // Being off is news at first; saving the settings again meanwhile does not make it new.
+        assertEquals("off_key F8", said(status.update(8_300L, new Object(), false, "", 0, 15L, 0L, "")));
+        assertTrue(status.hasNews());
+        status.update(12_299L, new Object(), false, "", 0, 15L, 0L, "");
+        assertTrue(status.hasNews());
+        assertEquals(HudStatus.State.OFF, status.update(12_300L, session, false, "", 0, 15L, 0L, "").state());
+        assertTrue(!status.hasNews());
+    }
+
+    private static void keepsProblemsReadable() {
+        HudStatus status = new HudStatus();
+        Object session = new Object();
+        // What failed before this game or before these settings is not news.
+        assertEquals(HudStatus.State.IDLE, status.update(0L, session, true, "", 0, 0L, 3L, "auth").state());
+        assertEquals("fix_key failed.auth U", said(status.update(10L, session, true, "", 1, 0L, 4L, "auth")));
+        assertEquals("fix_key failed.auth U", said(status.update(90_000L, session, true, "", 0, 0L, 4L, "auth")));
+        assertEquals("failed.rate_limit",
+                said(status.update(100_000L, session, true, "", 0, 0L, 5L, "rate-limit")));
+        // Works again, but the reason can still be read.
+        assertEquals(HudStatus.State.FAILED,
+                status.update(100_100L, session, true, "", 0, 1L, 5L, "rate-limit").state());
+        assertEquals(HudStatus.State.IDLE,
+                status.update(103_000L, session, true, "", 0, 1L, 5L, "rate-limit").state());
+
+        // One text that could not be translated passes by itself.
+        assertEquals("failed.invalid_output",
+                said(status.update(110_000L, session, true, "", 0, 1L, 6L, "invalid-output")));
+        assertEquals(HudStatus.State.IDLE,
+                status.update(116_000L, session, true, "", 0, 1L, 6L, "invalid-output").state());
+
+        status.update(120_000L, session, true, "", 0, 1L, 7L, "network");
+        assertEquals(HudStatus.State.IDLE,
+                status.update(120_010L, new Object(), true, "", 0, 1L, 7L, "network").state());
+    }
+
+    private static void saysWhatTheEngineIsWaitingFor() {
+        HudStatus status = new HudStatus();
+        Object session = new Object();
+        String[][] expected = {
+                {"正在下载离线模型（国内源优先，约 491 MB）", "model"},
+                {"正在下载离线模型：43%（211/491 MB）", "model_percent 43%"},
+                {"正在下载离线引擎：5%（1/20 MB）", "engine_percent 5%"},
+                {"正在安装离线引擎", "starting"},
+                {"正在启动离线模型", "starting"},
+                {"离线引擎启动失败，正在使用兼容模式重试", "starting"},
+                {"离线翻译失败：正在", "fix_key failed.offline U"},
+                {"离线模型运行中", ""}};
+        for (String[] line : expected) {
+            assertEquals(line[1], said(status.update(0L, session, true, line[0], 1, 0L, 0L, "")));
+        }
+    }
+
     private static void sanitizesProviderLabelsForLogs() {
         assertEquals("libretranslate", RenderTranslationSession.safeProviderCategoryForLog(
                 "libretranslate:http://127.0.0.1:5000/translate?api_key=secret"));
@@ -1295,6 +1596,23 @@ public final class CoreSelfTest {
         PersistentTranslationCache third = new PersistentTranslationCache(file, 10);
         assertEquals("\u7a81\u53d1\u6587\u672c", third.get("Burst text"));
         assertEquals("\u670d\u52a1\u5668\u6587\u672c", third.get("Server secret text"));
+    }
+
+    /** A write that began earlier misses the last changes, so a shutdown flush may not leave them to it. */
+    private static void flushesAfterAWriteInFlight() throws Exception {
+        Path file = Files.createTempDirectory("universal-translator-flush-").resolve("cache.properties");
+        PersistentTranslationCache closing = new PersistentTranslationCache(file, 10);
+        closing.put("First text", "\u7b2c\u4e00");
+        closing.simulateWriteInFlightForTest(true);
+        closing.put("Last text", "\u6700\u540e");
+        Thread flush = new Thread(closing::flush, "flush-while-writing");
+        flush.start();
+        flush.join(50L);
+        assertTrue(flush.isAlive());
+        closing.simulateWriteInFlightForTest(false);
+        flush.join(5_000L);
+        assertFalse(flush.isAlive());
+        assertEquals("\u6700\u540e", new PersistentTranslationCache(file, 10).get("Last text"));
     }
 
     private static void protectsPlayerNames() {
@@ -1702,6 +2020,10 @@ public final class CoreSelfTest {
         assertEquals(HudIndicatorColor.YELLOW, draft.hudIndicatorColor());
         draft.nextHudIndicatorContent();
         assertEquals(HudIndicatorContent.PROVIDER, draft.hudIndicatorContent());
+        // Screens that cycle have no key to hold, so they never offer the choice that needs one.
+        draft.nextHudIndicatorVisibility();
+        assertEquals(HudIndicatorVisibility.ALWAYS, draft.hudIndicatorVisibility());
+        draft.setHudIndicatorVisibility(HudIndicatorVisibility.WHILE_HOLDING);
         draft.nextHudIndicatorVisibility();
         assertEquals(HudIndicatorVisibility.ALWAYS, draft.hudIndicatorVisibility());
 
@@ -1969,6 +2291,23 @@ public final class CoreSelfTest {
         assertFalse(LanguageHeuristics.shouldTranslate("123 / 456", "zh-CN"));
         assertTrue(LanguageHeuristics.shouldTranslate("Coins: 123", "zh-CN"));
         assertTrue(LanguageHeuristics.shouldTranslate("欢迎 VIP", "zh-CN"));
+        // The O and X on a command block's output button came back as an exclamation.
+        assertFalse(LanguageHeuristics.shouldTranslate("O", "zh-TW"));
+        assertFalse(LanguageHeuristics.shouldTranslate("[X]", "zh-CN"));
+        assertFalse(LanguageHeuristics.shouldTranslate("64 x", "zh-TW"));
+        // The corner of the title screen came back as "minecraft" and "(修改版)".
+        for (String own : new String[] {"Minecraft", "Minecraft 26.4.1", "Minecraft 26.4.1 (Modded)",
+                "Minecraft 1.21.4/Fabric (Modded)", "Minecraft 26.5 Snapshot 2 Demo"}) {
+            assertFalse(LanguageHeuristics.shouldTranslate(own, "zh-TW"));
+        }
+        assertFalse(LanguageHeuristics.needsProvider("Minecraft", true));
+        assertTrue(LanguageHeuristics.shouldTranslate("Minecraft 1.21 survival server", "zh-TW"));
+        assertTrue(LanguageHeuristics.shouldTranslate("Welcome to Minecraft", "zh-TW"));
+        assertTrue(LanguageHeuristics.shouldTranslate("(Modded)", "zh-TW"));
+        assertFalse(LanguageHeuristics.shouldTranslate("XIV", "zh-TW"));
+        assertTrue(LanguageHeuristics.shouldTranslate("I'm", "zh-TW"));
+        assertTrue(LanguageHeuristics.shouldTranslate("OK", "zh-TW"));
+        assertTrue(LanguageHeuristics.shouldTranslate("\u0438", "zh-TW"));
     }
 
     private static void skipsModOwnMessagesInEveryLocale() {
@@ -2390,31 +2729,266 @@ public final class CoreSelfTest {
     }
 
     /**
-     * A Traditional Chinese target has to convert Simplified input, so with Han protection on the Han
-     * text is the content to translate there and not a value to carry over. Protecting it as well left
-     * the template without a single letter, so the line was answered "nothing to translate" and the
-     * preset never converted anything on a default installation.
+     * Simplified text is converted for a Traditional Chinese target without asking a provider. Models
+     * reworded every text of a game that was Traditional to begin with.
      */
-    private static void translatesHanTextForATraditionalTarget() throws Exception {
-        KindRecordingProvider converter = new KindRecordingProvider();
+    private static void convertsHanTextWithoutAProvider() throws Exception {
+        java.util.List<String> nobody = Collections.<String>emptyList();
+        KindRecordingProvider provider = new KindRecordingProvider();
         try (TranslationCoordinator coordinator = new TranslationCoordinator(
-                converter, new TranslationCache(100), 1)) {
-            TranslationResult converted = coordinator.translate(
-                    "\u91d1\u5e63\uff1a123", "auto", "zh-TW", TextKind.SCOREBOARD_LINE,
-                    Collections.<String>emptyList(), true).get(2, TimeUnit.SECONDS);
-            assertTrue(converted.isTranslated());
-            assertEquals(1, converter.calls.get());
+                provider, new TranslationCache(100), 1)) {
+            for (boolean onlyEnglish : new boolean[] {true, false}) {
+                assertEquals("金幣：123", coordinator.translate("金币：123", "auto", "zh-TW",
+                        TextKind.SCOREBOARD_LINE, nobody, onlyEnglish).get(2, TimeUnit.SECONDS)
+                        .getTranslatedText());
+                for (String own : new String[] {"控制台指令", "\u00a7a\u00a7l物品欄", "鋒利 II", "金幣：123"}) {
+                    assertFalse(coordinator.translate(own, "auto", "zh-TW", TextKind.OTHER, nobody,
+                            onlyEnglish).get(2, TimeUnit.SECONDS).isTranslated());
+                }
+            }
+            assertFalse(coordinator.translate("金币：123", "auto", "zh-CN", TextKind.SCOREBOARD_LINE,
+                    nobody, true).get(2, TimeUnit.SECONDS).isTranslated());
+            // The name of a player stays the way it is written.
+            assertFalse(coordinator.translate("张三", "auto", "zh-TW", TextKind.OTHER,
+                    Arrays.asList("张三"), true).get(2, TimeUnit.SECONDS).isTranslated());
+            assertEquals(0, provider.calls.get());
+
+            assertEquals("點擊 譯文 開始", coordinator.translate("点击 Play 开始", "auto", "zh-TW",
+                    TextKind.OTHER, nobody, true).get(2, TimeUnit.SECONDS).getTranslatedText());
+            assertEquals(1, provider.calls.get());
+            // Japanese is one sentence, not Chinese words with something in between.
+            assertEquals("譯文", coordinator.translate("今日は良い天気", "auto", "zh-TW",
+                    TextKind.OTHER, nobody, true).get(2, TimeUnit.SECONDS).getTranslatedText());
+            assertEquals(2, provider.calls.get());
         }
-        // The same line towards the Simplified preset already holds the script it asks for, so it must
-        // still cost no request at all.
-        KindRecordingProvider skipped = new KindRecordingProvider();
+    }
+
+    /** "TNT" and the titles of music discs are the same in the Chinese versions of the game. */
+    private static void keepsTheTextsOfTheGame() throws Exception {
+        java.util.Map<String, String> english = new java.util.HashMap<String, String>();
+        english.put("tnt", "TNT");
+        english.put("disc", "C418 - cat");
+        english.put("painting", "Skeleton");
+        english.put("cart", "Minecart with TNT");
+        java.util.Map<String, String> own = new java.util.HashMap<String, String>(english);
+        own.put("cart", "TNT 礦車");
+        GameTexts.publish("zh_tw", english, own);
+        KindRecordingProvider provider = new KindRecordingProvider();
+        try (RenderTranslationSession session = new RenderTranslationSession(
+                provider, "auto", "zh-TW", 20, 1)) {
+            for (String text : new String[] {"TNT", "C418 - cat", "TNT 礦車"}) {
+                assertTrue(GameTexts.contains(text, "zh-TW"));
+                assertFalse(GameTexts.contains(text, "zh-CN"));
+                assertEquals(text, session.lookup(text, TextKind.OTHER));
+            }
+            // A server has skeletons as well, and there the word is not the title of a painting.
+            assertFalse(GameTexts.contains("Skeleton", "zh-TW"));
+            assertEquals(Arrays.asList("譯文", "C418 - cat", "譯文"), lookupUntilTranslated(session,
+                    Arrays.asList("Rare find", "C418 - cat", "Sold by the smith")));
+        } finally {
+            GameTexts.publish("", Collections.<String, String>emptyMap(),
+                    Collections.<String, String>emptyMap());
+        }
+    }
+
+    /** An edit belongs to the sentence: not to a surface, a service, a value in it or a game session. */
+    private static void prefersTheTranslationsOfThePlayer() throws Exception {
+        Path file = Files.createTempDirectory("universal-translator-edits-").resolve("cache.properties");
+        PersistentTranslationCache store = new PersistentTranslationCache(file, 3);
+        TranslationNotebook notebook = new TranslationNotebook();
+        StoredTranslations stored = new StoredTranslations(store, null, notebook);
+        WordsProvider provider = new WordsProvider("first");
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(provider, store, 1, notebook)) {
+            assertEquals("打开大门", translated(coordinator, "Open the gate", TextKind.CHAT));
+            assertEquals("等待 30 秒", translated(coordinator, "Wait 30 seconds now", TextKind.CHAT));
+            List<TranslationNotebook.Note> notes = notesOf(stored);
+            assertEquals(2, notes.size());
+            assertEquals("Wait {0} seconds now", notes.get(0).original);
+            assertEquals("等待 {0} 秒", notes.get(0).translation);
+            assertEquals("Open the gate", notes.get(1).original);
+            assertEquals(TextKind.CHAT, notes.get(1).kind);
+            assertTrue(notes.get(1).recent && !notes.get(1).edited);
+
+            stored.edit(notes.get(1), " 开门 ");
+            stored.edit(notes.get(0), "再等 {0} 秒");
+            assertEquals("开门", translated(coordinator, "Open the gate", TextKind.TOOLTIP));
+            assertEquals("再等 5 秒", translated(coordinator, "Wait 5 seconds now", TextKind.TITLE));
+            assertEquals(2, provider.calls.get());
+            assertEquals(2, notesOf(stored).size());
+            assertTrue(notesOf(stored).get(0).edited);
+        }
+        // The bound of the store counts what can be translated again, which these cannot.
+        for (int index = 0; index < 10; index++) {
+            store.put("key-" + index, "值" + index);
+        }
+        store.flush();
+        String persisted = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+        assertFalse(persisted.contains("gate") || persisted.contains("seconds"));
+
+        // The game was closed, and another service is used now.
+        PersistentTranslationCache reopened = new PersistentTranslationCache(file, 3);
+        TranslationNotebook empty = new TranslationNotebook();
+        StoredTranslations later = new StoredTranslations(reopened, null, empty);
+        int unknownEdits = 0;
+        for (TranslationNotebook.Note note : notesOf(later)) {
+            assertTrue(note.original == null && !note.recent);
+            unknownEdits += note.edited ? 1 : 0;
+        }
+        assertEquals(2, unknownEdits);
+        WordsProvider other = new WordsProvider("second");
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(other, reopened, 1, empty)) {
+            assertEquals("开门", translated(coordinator, "Open the gate", TextKind.CHAT));
+            assertEquals("再等 7 秒", translated(coordinator, "Wait 7 seconds now", TextKind.CHAT));
+            assertEquals(0, other.calls.get());
+            TranslationNotebook.Note gate = notesOf(later).get(1);
+            assertEquals("Open the gate", gate.original);
+            later.delete(gate);
+            assertEquals("打开大门", translated(coordinator, "Open the gate", TextKind.CHAT));
+            assertEquals(1, other.calls.get());
+        }
+        reopened.flush();
+        assertEquals(1, editsIn(new PersistentTranslationCache(file, 3)));
+    }
+
+    /** Without its sentence an edit belongs to one entry, until the sentence shows up. */
+    private static void remembersEditsOfUnknownSentences() throws Exception {
+        TranslationCache store = new TranslationCache(100);
         try (TranslationCoordinator coordinator = new TranslationCoordinator(
-                skipped, new TranslationCache(100), 1)) {
-            TranslationResult unchanged = coordinator.translate(
-                    "\u91d1\u5e63\uff1a123", "auto", "zh-CN", TextKind.SCOREBOARD_LINE,
-                    Collections.<String>emptyList(), true).get(2, TimeUnit.SECONDS);
-            assertFalse(unchanged.isTranslated());
-            assertEquals(0, skipped.calls.get());
+                new WordsProvider("first"), store, 1, new TranslationNotebook())) {
+            assertEquals("打开大门", translated(coordinator, "Open the gate", TextKind.CHAT));
+        }
+        TranslationNotebook notebook = new TranslationNotebook();
+        StoredTranslations stored = new StoredTranslations(store, null, notebook);
+        TranslationNotebook.Note unknown = notesOf(stored).get(0);
+        assertTrue(unknown.original == null);
+        assertFalse(stored.canTranslateAgain(unknown));
+        stored.edit(unknown, "开门");
+        assertEquals(1, notesOf(stored).size());
+        WordsProvider other = new WordsProvider("second");
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(other, store, 1, notebook)) {
+            assertEquals("打开大门", translated(coordinator, "Open the gate", TextKind.CHAT));
+            assertEquals(1, other.calls.get());
+        }
+        WordsProvider first = new WordsProvider("first");
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(first, store, 1, notebook)) {
+            assertEquals("开门", translated(coordinator, "Open the gate", TextKind.CHAT));
+            assertEquals(0, first.calls.get());
+        }
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(other, store, 1, notebook)) {
+            assertEquals("开门", translated(coordinator, "Open the gate", TextKind.TITLE));
+            assertEquals(1, other.calls.get());
+        }
+    }
+
+    private static void clearsTheCacheWithoutTheEdits() throws Exception {
+        Path file = Files.createTempDirectory("universal-translator-clear-").resolve("cache.properties");
+        PersistentTranslationCache store = new PersistentTranslationCache(file, 100);
+        TranslationNotebook notebook = new TranslationNotebook();
+        StoredTranslations stored = new StoredTranslations(store, null, notebook);
+        WordsProvider provider = new WordsProvider("first");
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(provider, store, 1, notebook)) {
+            translated(coordinator, "Open the gate", TextKind.CHAT);
+            translated(coordinator, "Wait 30 seconds now", TextKind.CHAT);
+            stored.edit(notesOf(stored).get(1), "开门");
+            stored.clear(true);
+            assertEquals(1, notesOf(stored).size());
+            assertEquals("开门", translated(coordinator, "Open the gate", TextKind.CHAT));
+            assertEquals(2, provider.calls.get());
+            assertEquals("等待 30 秒", translated(coordinator, "Wait 30 seconds now", TextKind.CHAT));
+            assertEquals(3, provider.calls.get());
+            store.flush();
+            assertEquals(1, editsIn(new PersistentTranslationCache(file, 100)));
+
+            stored.clear(false);
+            assertEquals(0, notesOf(stored).size());
+            store.flush();
+            assertEquals(0, editsIn(new PersistentTranslationCache(file, 100)));
+            assertEquals("打开大门", translated(coordinator, "Open the gate", TextKind.CHAT));
+        }
+
+        // An edit made while nothing was written to disk goes to the file once there is one.
+        TranslationCache memory = new TranslationCache(100);
+        StoredTranslations inMemory = new StoredTranslations(memory, null, notebook);
+        inMemory.edit(notesOf(inMemory).get(0), "开门");
+        Path another = file.resolveSibling("another.properties");
+        // While another thread still reads the file its edits are not known yet.
+        PersistentTranslationCache reading = new PersistentTranslationCache(another, 100);
+        reading.simulateLoadInFlightForTest(5L);
+        notebook.attach(reading);
+        assertFalse(notebook.isAttached(reading));
+        PersistentTranslationCache next = new PersistentTranslationCache(another, 100);
+        notebook.attach(next);
+        next.flush();
+        assertEquals(1, editsIn(new PersistentTranslationCache(another, 100)));
+    }
+
+    private static void refusesUnusableEdits() throws Exception {
+        TranslationCache store = new TranslationCache(100);
+        TranslationNotebook notebook = new TranslationNotebook();
+        StoredTranslations stored = new StoredTranslations(store, null, notebook);
+        try (TranslationCoordinator coordinator = new TranslationCoordinator(
+                new WordsProvider("first"), store, 1, notebook)) {
+            translated(coordinator, "Open the gate", TextKind.CHAT);
+            translated(coordinator, "Wait 30 seconds now", TextKind.CHAT);
+            TranslationNotebook.Note wait = notesOf(stored).get(0);
+            TranslationNotebook.Note gate = notesOf(stored).get(1);
+            assertEquals(StoredTranslations.Flaw.EMPTY, StoredTranslations.flaw(gate, " "));
+            assertEquals(StoredTranslations.Flaw.LINES, StoredTranslations.flaw(gate, "开\n门"));
+            // Only a sentence with values has something behind a number in braces.
+            assertEquals(StoredTranslations.Flaw.NONE, StoredTranslations.flaw(gate, "开门 {0}"));
+            assertEquals(StoredTranslations.Flaw.VALUES, StoredTranslations.flaw(wait, "等一下"));
+            assertEquals(StoredTranslations.Flaw.VALUES, StoredTranslations.flaw(wait, "{0} {0}"));
+            assertEquals(StoredTranslations.Flaw.NONE, StoredTranslations.flaw(wait, "{0} 秒"));
+            assertThrows(IllegalArgumentException.class, () -> stored.edit(wait, "等一下"));
+            // A text the player wants to stay as it is counts as an edit, not as a failure.
+            stored.edit(gate, "Open the gate");
+            assertFalse(coordinator.translate("Open the gate", "auto", "zh-CN", TextKind.CHAT)
+                    .get(2, TimeUnit.SECONDS).isTranslated());
+            assertTrue(notesOf(stored).get(0).edited);
+        }
+    }
+
+    private static String translated(TranslationCoordinator coordinator, String text, TextKind kind)
+            throws Exception {
+        return coordinator.translate(text, "auto", "zh-CN", kind).get(2, TimeUnit.SECONDS).getTranslatedText();
+    }
+
+    /** The notes once the file has been read, which the first look at them starts. */
+    private static List<TranslationNotebook.Note> notesOf(StoredTranslations stored) throws Exception {
+        long deadline = System.currentTimeMillis() + 5000L;
+        while (!stored.isReady() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(5L);
+        }
+        assertTrue(stored.isReady());
+        return stored.notes();
+    }
+
+    private static int editsIn(TranslationStore store) {
+        int edits = 0;
+        for (String name : store.records().keySet()) {
+            edits += name.startsWith("\u0001edit-") ? 1 : 0;
+        }
+        return edits;
+    }
+
+    private static final class WordsProvider implements TranslationProvider {
+        private final AtomicInteger calls = new AtomicInteger();
+        private final String id;
+
+        private WordsProvider(String id) {
+            this.id = id;
+        }
+
+        @Override
+        public String id() {
+            return id;
+        }
+
+        @Override
+        public String translate(TranslationRequest request) {
+            calls.incrementAndGet();
+            String text = request.getText();
+            return text.contains("gate") ? "打开大门" : "等待 " + text.replaceAll("\\D", "") + " 秒";
         }
     }
 
@@ -2869,6 +3443,7 @@ public final class CoreSelfTest {
         try {
             String genericKey = "0123456789abcdef0123456789abcdef";
             Files.write(configFile, ("llm-api-key=" + genericKey
+                    + "\ncustom-service-1-api-key=" + genericKey
                     + "\nllm-api-endpoint=https://api.example.com/v1\n")
                     .getBytes(StandardCharsets.UTF_8));
             Files.write(logFile, ("Authorization: Bearer sk-abcdefghijklmnopqrstuvwxyz012345\n")
@@ -2927,6 +3502,23 @@ public final class CoreSelfTest {
         assertTrue(ConfigSecrets.isSecretKey("custom-api-header.Authorization"));
         assertFalse(ConfigSecrets.isSecretKey("custom-api-header.Accept"));
         assertFalse(ConfigSecrets.isSecretKey("hotkey-toggle"));
+        // The settings screen never shows a SECRET field again; the file must treat the same ones.
+        for (org.universaltranslator.core.provider.ServiceField field
+                : org.universaltranslator.core.provider.ServiceField.all()) {
+            boolean secret = field.kind()
+                    == org.universaltranslator.core.provider.ServiceField.Kind.SECRET;
+            assertTrue(ConfigSecrets.isSecretKey(field.key()) == secret, field.key());
+        }
+        // Deleting a service the player added must not bring back a key that cannot be decrypted.
+        Properties onDisk = new Properties();
+        onDisk.setProperty("custom-service-1-api-key", "enc:v1:unreadable");
+        Properties removed = new Properties();
+        ConfigSecrets.protect(removed, onDisk);
+        assertTrue(removed.getProperty("custom-service-1-api-key") == null);
+        Properties kept = new Properties();
+        kept.setProperty("custom-service-1-name", "relay");
+        ConfigSecrets.protect(kept, onDisk);
+        assertEquals("enc:v1:unreadable", kept.getProperty("custom-service-1-api-key"));
     }
 
     private static void encryptsStoredCredentials() throws Exception {
@@ -3084,6 +3676,133 @@ public final class CoreSelfTest {
         }
     }
 
+    private static void savesTheFieldsOfEveryService() {
+        Properties stored = ConfigSnapshot.defaults();
+        stored.setProperty("provider", "deepseek");
+        stored.setProperty("deepseek-api-key", "old-key");
+        stored.setProperty("tencent-secret-id", "kept");
+        Path file = java.nio.file.Paths.get("services", ConfigSnapshot.FILE_NAME);
+        ConfigSnapshot before = ConfigSnapshot.of(stored, file, file, null);
+
+        // Nothing edited, nothing changed.
+        assertEquals(before.properties(), before.withDraft(before.toDraft()).properties());
+
+        SettingsDraft draft = before.toDraft();
+        draft.selectService("dashscope");
+        draft.setTypedSecret("dashscope-api-key", " new-key ");
+        draft.selectService("custom-http-json");
+        draft.setServiceValue("custom-api-auth-prefix", "Token ");
+        draft.selectService("libretranslate");
+        draft.setServiceValue("libretranslate-endpoint", "http://127.0.0.1:5001/translate");
+        draft.selectService("tencent-hunyuan");
+        draft.setTypedSecret("tencent-secret-key", "typed");
+        Properties after = before.withDraft(draft).properties();
+        assertEquals("tencent-hunyuan", after.getProperty("provider"));
+        assertEquals("new-key", after.getProperty("dashscope-api-key"));
+        assertEquals("Token ", after.getProperty("custom-api-auth-prefix"));
+        assertEquals("http://127.0.0.1:5001/translate", after.getProperty("libretranslate-endpoint"));
+        assertEquals("kept", after.getProperty("tencent-secret-id"));
+        assertEquals("typed", after.getProperty("tencent-secret-key"));
+        assertEquals("old-key", after.getProperty("deepseek-api-key"));
+        assertEquals("", after.getProperty("llm-api-key"));
+
+        // The address and the key of one AI service must not end up in another.
+        draft = before.toDraft();
+        draft.selectService("zhipu");
+        after = before.withDraft(draft).properties();
+        assertEquals("zhipu", after.getProperty("provider"));
+        assertEquals("", after.getProperty("zhipu-api-key"));
+        assertEquals(stored.getProperty("zhipu-endpoint"), after.getProperty("zhipu-endpoint"));
+        assertEquals("old-key", after.getProperty("deepseek-api-key"));
+
+        // An edit that was taken back after looking at another service is not saved either.
+        draft = before.toDraft();
+        String model = draft.serviceValue("deepseek-model");
+        draft.setServiceValue("deepseek-model", "tried");
+        draft.setTypedSecret("deepseek-api-key", "tried");
+        draft.selectService("zhipu");
+        draft.selectService("deepseek");
+        draft.setServiceValue("deepseek-model", model);
+        draft.setTypedSecret("deepseek-api-key", "");
+        assertTrue(draft.serviceEdits().isEmpty());
+        assertEquals(before.properties(), before.withDraft(draft).properties());
+
+        draft.clearSecret("deepseek-api-key");
+        assertEquals("", before.withDraft(draft).properties().getProperty("deepseek-api-key"));
+    }
+
+    private static void savesTheServicesThePlayerAdds() {
+        Properties stored = ConfigSnapshot.defaults();
+        stored.setProperty("provider", "openai-compatible");
+        stored.setProperty("api-fallback-provider", "openai-compatible");
+        stored.setProperty("llm-api-endpoint", "https://relay.example.com/v1");
+        stored.setProperty("llm-api-key", "old-key");
+        stored.setProperty("llm-api-model", "old-model");
+        Path file = java.nio.file.Paths.get("services", ConfigSnapshot.FILE_NAME);
+        ConfigSnapshot before = ConfigSnapshot.of(stored, file, file, null);
+        assertEquals("openai-compatible", before.providerLabel());
+
+        // The one service of the older screens becomes an added one, once.
+        SettingsDraft draft = before.toDraft();
+        draft.convertOpenAiCompatible("Relay");
+        ConfigSnapshot converted = before.withDraft(draft);
+        Properties after = converted.properties();
+        assertEquals("custom-service-1", after.getProperty("provider"));
+        assertEquals("custom-service-1", after.getProperty("api-fallback-provider"));
+        assertEquals("Relay", converted.providerLabel());
+        assertEquals("https://relay.example.com/v1", after.getProperty("custom-service-1-endpoint"));
+        assertEquals("old-key", after.getProperty("custom-service-1-api-key"));
+        assertEquals("old-model", after.getProperty("custom-service-1-model"));
+        assertEquals("", after.getProperty("llm-api-key"));
+        draft = converted.toDraft();
+        draft.convertOpenAiCompatible("Relay");
+        assertEquals(1, draft.customServices().size());
+        assertTrue(draft.serviceEdits().isEmpty());
+
+        String second = draft.addCustomService(org.universaltranslator.core.provider.CustomService.Protocol.GEMINI,
+                "Second");
+        assertEquals("custom-service-2", second);
+        assertEquals("custom-service-1", draft.provider());
+        draft.selectService(second);
+        draft.setTypedSecret("custom-service-2-api-key", "second-key");
+        draft.removeCustomService("custom-service-1");
+        assertEquals("gemini", draft.providerProtocol());
+        after = converted.withDraft(draft).properties();
+        assertEquals("custom-service-2", after.getProperty("provider"));
+        assertEquals("second-key", after.getProperty("custom-service-2-api-key"));
+        assertEquals("libretranslate", after.getProperty("api-fallback-provider"));
+        for (String key : after.stringPropertyNames()) {
+            assertTrue(!key.startsWith("custom-service-1-"), key);
+        }
+    }
+
+    private static void findsTheOfflineModelWhereItIsDownloaded() throws Exception {
+        Path directory = Files.createTempDirectory("offline-model-check");
+        Path file = directory.resolve(ConfigSnapshot.FILE_NAME);
+        Properties stored = ConfigSnapshot.defaults();
+        stored.setProperty("provider", "offline");
+        stored.setProperty("offline-auto-download", "false");
+        ConfigSnapshot config = ConfigSnapshot.of(stored, file, file, null);
+        Path model = config.offlineModel.file(config.offlineDirectory);
+        try {
+            boolean refused = false;
+            try {
+                config.validateProviderConfiguration();
+            } catch (java.io.IOException missing) {
+                refused = true;
+            }
+            assertTrue(refused);
+            Files.createDirectories(model.getParent());
+            Files.write(model, new byte[] {1});
+            config.validateProviderConfiguration();
+        } finally {
+            Files.deleteIfExists(model);
+            for (Path parent = model.getParent(); !parent.equals(directory.getParent()); parent = parent.getParent()) {
+                Files.deleteIfExists(parent);
+            }
+        }
+    }
+
     private static void keepsSharedConfigRulesInCore() throws Exception {
         Properties defaults = ConfigSnapshot.defaults();
         assertEquals("6", defaults.getProperty("config-version"));
@@ -3092,6 +3811,30 @@ public final class CoreSelfTest {
         assertEquals(ConfigSnapshot.DEFAULT_SETTINGS_KEY, defaults.getProperty("settings-key"));
         assertEquals(ConfigSnapshot.DEFAULT_TOGGLE_KEY, defaults.getProperty("toggle-key"));
         assertEquals("translated-only", defaults.getProperty("display-mode"));
+        assertEquals("dark", defaults.getProperty("ui-theme"));
+        assertEquals("cyan", defaults.getProperty("ui-accent"));
+
+        Path appearanceFile = java.nio.file.Paths.get("appearance", ConfigSnapshot.FILE_NAME);
+        ConfigSnapshot plain = ConfigSnapshot.of(
+                ConfigSnapshot.defaults(), appearanceFile, appearanceFile, null);
+        ConfigSnapshot styled = plain.withAppearance(new org.universaltranslator.core.ui.UiAppearance(
+                true, org.universaltranslator.core.ui.UiAccent.PINK));
+        assertEquals("light", styled.properties().getProperty("ui-theme"));
+        assertEquals("pink", styled.properties().getProperty("ui-accent"));
+        // Saving the form must keep the look, which is stored without waiting for Save.
+        ConfigSnapshot savedForm = styled.withDraft(plain.toDraft());
+        assertTrue(savedForm.uiAppearance.light());
+        assertEquals("pink", savedForm.uiAppearance.accent().configName());
+
+        SettingsDraft held = plain.toDraft();
+        assertTrue(held.hudChatMarks());
+        held.toggleHudChatMarks();
+        held.setHudIndicatorVisibility(HudIndicatorVisibility.WHILE_HOLDING);
+        ConfigSnapshot stored = plain.withDraft(held);
+        assertEquals("false", stored.properties().getProperty("hud-chat-marks"));
+        ConfigSnapshot reread = ConfigSnapshot.of(stored.properties(), appearanceFile, appearanceFile, null);
+        assertFalse(reread.hudIndicatorSettings().isChatMarks());
+        assertEquals(HudIndicatorVisibility.WHILE_HOLDING, reread.hudIndicatorVisibility);
 
         Properties handWritten = new Properties();
         handWritten.setProperty("display-mode", "bilingual");

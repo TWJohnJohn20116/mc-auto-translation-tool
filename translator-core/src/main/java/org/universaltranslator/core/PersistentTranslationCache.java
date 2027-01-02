@@ -14,6 +14,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFileAttributeView;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -123,8 +124,8 @@ public final class PersistentTranslationCache implements TranslationStore {
     /**
      * Hashed keys this instance removed on purpose -- a rollback of a value that failed the display
      * check, or a user pressing "clear". A merge with the file must not bring them back, so they are
-     * remembered here. Concurrent because the merge runs under the path monitor while the removal
-     * happens under the instance monitor.
+     * remembered here, and so are the names of removed store records. Concurrent because the merge
+     * runs under the path monitor while the removal happens under the instance monitor.
      */
     private final Set<String> revokedKeys =
             Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
@@ -175,6 +176,11 @@ public final class PersistentTranslationCache implements TranslationStore {
     private boolean flushing;
     /** Guarded by {@code this}. True when a mutation arrived while a flush was running. */
     private boolean dirty;
+    /**
+     * Guarded by {@code this}. True when a {@link #flush()} gave up waiting for the running write, which
+     * then has to make another pass however soon it comes: nobody else writes what that caller left.
+     */
+    private boolean flushAsked;
     /** Guarded by {@code this}. Entries written to memory but not yet to the file. */
     private int unsaved;
     /** Guarded by {@code this}. When the file was last rewritten, in wall-clock milliseconds. */
@@ -337,6 +343,7 @@ public final class PersistentTranslationCache implements TranslationStore {
                 return;
             }
             storeState.put(key, value);
+            revokedKeys.remove(key);
             snapshotRevision = ++revision;
             unsaved++;
             if (loading) {
@@ -617,9 +624,9 @@ public final class PersistentTranslationCache implements TranslationStore {
             if (revision == 0L) {
                 return;
             }
-            if (flushing) {
-                // The running writer re-reads the map once it finishes, so it will carry this state.
+            if (waitForWriteToFinish()) {
                 dirty = true;
+                flushAsked = true;
                 return;
             }
             if (revision == persistedRevision && !mergeWithFile) {
@@ -669,6 +676,32 @@ public final class PersistentTranslationCache implements TranslationStore {
     }
 
     /**
+     * Waits for a write another thread is in the middle of.
+     *
+     * <p>That write began before the caller's last changes, and a pass soon after it is put off for the
+     * sake of a busy session. A session that ends has no later pass, so {@link #flush()} used to lose
+     * them by leaving them to that thread. The caller holds this monitor.
+     *
+     * @return {@code true} when the write did not finish in time (or this thread was interrupted)
+     */
+    private boolean waitForWriteToFinish() {
+        long deadline = System.currentTimeMillis() + ShutdownBudget.CACHE_WRITE_MILLIS;
+        while (flushing) {
+            long remaining = deadline - System.currentTimeMillis();
+            if (remaining <= 0L) {
+                return true;
+            }
+            try {
+                wait(remaining);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Puts this instance in the state {@link #flush()} sees while the deferred read is still running,
      * so the self test can reach that window without a file slow enough to produce it.
      *
@@ -683,6 +716,108 @@ public final class PersistentTranslationCache implements TranslationStore {
             loading = true;
             loadWaitMillis = waitMillis;
         }
+    }
+
+    /** Test hook: what {@link #flush()} sees while another thread writes, and the end of that write. */
+    synchronized void simulateWriteInFlightForTest(boolean running) {
+        flushing = running;
+        notifyAll();
+    }
+
+    @Override
+    public boolean isPersistent() {
+        return true;
+    }
+
+    @Override
+    public synchronized boolean isLoaded() {
+        return loaded && !loading;
+    }
+
+    @Override
+    public long bytes() {
+        try {
+            return Files.isRegularFile(file) ? Files.size(file) : 0L;
+        } catch (IOException unreadable) {
+            return 0L;
+        }
+    }
+
+    @Override
+    public Map<String, String> stored() {
+        ensureLoaded();
+        synchronized (this) {
+            return new LinkedHashMap<String, String>(entries);
+        }
+    }
+
+    @Override
+    public void forget(Collection<String> digests) {
+        ensureLoaded();
+        synchronized (this) {
+            for (String digest : digests) {
+                if (entries.remove(digest) != null) {
+                    if (revokedKeys.size() < maximumEntries) {
+                        revokedKeys.add(digest);
+                    }
+                    changedByOwner();
+                }
+            }
+        }
+    }
+
+    @Override
+    public void restore(Map<String, String> restored) {
+        ensureLoaded();
+        synchronized (this) {
+            for (Map.Entry<String, String> entry : restored.entrySet()) {
+                if (!entries.containsKey(entry.getKey())) {
+                    entries.put(entry.getKey(), entry.getValue());
+                    revokedKeys.remove(entry.getKey());
+                    changedByOwner();
+                }
+            }
+        }
+    }
+
+    @Override
+    public Map<String, String> records() {
+        ensureLoaded();
+        synchronized (this) {
+            // Another thread may be the one that reads the file, and then this one got here first.
+            waitForLoadToFinish();
+            return new LinkedHashMap<String, String>(storeState);
+        }
+    }
+
+    @Override
+    public void keep(Map<String, String> records) {
+        ensureLoaded();
+        synchronized (this) {
+            for (Map.Entry<String, String> record : records.entrySet()) {
+                if (!isStoreStateKey(record.getKey())) {
+                    throw new IllegalArgumentException("Not the name of a store record");
+                }
+                if (record.getValue() == null) {
+                    storeState.remove(record.getKey());
+                    revokedKeys.add(record.getKey());
+                } else {
+                    storeState.put(record.getKey(), record.getValue());
+                    revokedKeys.remove(record.getKey());
+                }
+                changedByOwner();
+            }
+        }
+    }
+
+    /**
+     * Marks a change the next {@link #flush()} writes. Not written here, because these changes come
+     * from the settings screen, which draws while it waits. Called with the monitor held.
+     */
+    private void changedByOwner() {
+        revision++;
+        unsaved++;
+        dirty |= flushing;
     }
 
     public int size() {
@@ -705,6 +840,7 @@ public final class PersistentTranslationCache implements TranslationStore {
                         // Clearing the flag and releasing ownership in one critical section means a
                         // concurrent put either marks this loop dirty or becomes the next writer.
                         flushing = false;
+                        notifyAll();
                         return;
                     }
                     // A mutation that lands inside the write window used to force an immediate second
@@ -713,13 +849,15 @@ public final class PersistentTranslationCache implements TranslationStore {
                     // bounds allow. The next pass waits for those same bounds; the deferred entry
                     // stays in the map, which every writer snapshots as a whole.
                     long now = System.currentTimeMillis();
-                    if (unsaved < UNSAVED_ENTRIES_BEFORE_FLUSH
+                    if (!flushAsked && unsaved < UNSAVED_ENTRIES_BEFORE_FLUSH
                             && now - lastFlushMillis < FLUSH_INTERVAL_MILLIS) {
                         dirty = false;
                         flushing = false;
+                        notifyAll();
                         return;
                     }
                     dirty = false;
+                    flushAsked = false;
                     unsaved = 0;
                     lastFlushMillis = now;
                     snapshot = snapshot();
@@ -731,6 +869,8 @@ public final class PersistentTranslationCache implements TranslationStore {
             // stop all further persistence for the lifetime of this cache.
             synchronized (this) {
                 flushing = false;
+                flushAsked = false;
+                notifyAll();
             }
             throw failure;
         }
@@ -781,32 +921,40 @@ public final class PersistentTranslationCache implements TranslationStore {
             // life of the instance. Every later flush() then sat out its whole deadline and dropped the
             // session's burst, so the flag is released here whatever the read did; the throwable still
             // reaches the caller.
+            //
+            // The entries are published in the same step. Between two steps the file counted as read
+            // while memory did not have its entries yet, and whoever looked then took the store for
+            // an empty one.
             synchronized (this) {
                 loading = false;
+                if (fromFile != null && clearGeneration == readingGeneration) {
+                    publish(fromFile);
+                }
                 // A flush() that arrived while this read was in flight waits on this monitor; without
                 // the wake-up it would sit out its whole deadline and then drop the session's burst
                 // anyway.
                 notifyAll();
             }
         }
-        synchronized (this) {
-            if (fromFile == null || clearGeneration != readingGeneration) {
-                // The read failed, or the entries were cleared while it was in flight. Publishing
-                // now would put back everything the user deleted, which is the one thing the flag
-                // behind "a cleared cache cannot read the deleted entries back" has to prevent.
-                return;
+    }
+
+    /**
+     * Adds what the file held. Called with the monitor held, and neither after a failed read nor when
+     * the entries were cleared while it was in flight: that would put back everything the user
+     * deleted, which is the one thing the flag behind "a cleared cache cannot read the deleted
+     * entries back" has to prevent.
+     */
+    private void publish(Map<String, String> fromFile) {
+        for (Map.Entry<String, String> entry : fromFile.entrySet()) {
+            if (isStoreStateKey(entry.getKey())) {
+                if (!storeState.containsKey(entry.getKey())) {
+                    storeState.put(entry.getKey(), entry.getValue());
+                }
+                continue;
             }
-            for (Map.Entry<String, String> entry : fromFile.entrySet()) {
-                if (isStoreStateKey(entry.getKey())) {
-                    if (!storeState.containsKey(entry.getKey())) {
-                        storeState.put(entry.getKey(), entry.getValue());
-                    }
-                    continue;
-                }
-                // A value translated while the file was being read is newer than the stored one.
-                if (!entries.containsKey(entry.getKey())) {
-                    entries.put(entry.getKey(), entry.getValue());
-                }
+            // A value translated while the file was being read is newer than the stored one.
+            if (!entries.containsKey(entry.getKey())) {
+                entries.put(entry.getKey(), entry.getValue());
             }
         }
     }
@@ -985,7 +1133,8 @@ public final class PersistentTranslationCache implements TranslationStore {
                         // A store record from the file is adopted whenever this snapshot has none:
                         // it decides whether the merged entries survive the next launch, so dropping
                         // it here empties the file one session later.
-                        if (!contents.containsKey(entry.getKey())) {
+                        if (!contents.containsKey(entry.getKey())
+                                && !revokedKeys.contains(entry.getKey())) {
                             contents.put(entry.getKey(), entry.getValue());
                         }
                         continue;

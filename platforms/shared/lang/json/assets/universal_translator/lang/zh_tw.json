@@ -31,6 +31,76 @@
   "screen.universal_translator.option.hud_content": "HUD 內容：%s",
   "screen.universal_translator.option.hud_visibility": "HUD 顯示時機：%s",
   "screen.universal_translator.option.hud_drag_hint": "拖曳方塊來移動指示器",
+  "screen.universal_translator.hud.color": "顏色",
+  "screen.universal_translator.hud.size": "大小",
+  "screen.universal_translator.hud.margin": "離畫面邊緣",
+  "screen.universal_translator.engine.change": "更換",
+  "screen.universal_translator.engine.sections": "分頁",
+  "screen.universal_translator.engine.privacy_local": "文字只留在這台電腦",
+  "screen.universal_translator.engine.privacy_online": "選取的遊戲文字會傳送到這個服務",
+  "screen.universal_translator.engine.status.local": "不需要金鑰",
+  "screen.universal_translator.engine.status.missing": "缺少：%s",
+  "screen.universal_translator.engine.status.ok": "可以使用",
+  "screen.universal_translator.engine.status.failed": "連線失敗",
+  "screen.universal_translator.engine.tab.connection": "連線",
+  "screen.universal_translator.engine.tab.style": "翻譯方式",
+  "screen.universal_translator.engine.tab.speed": "速度",
+  "screen.universal_translator.engine.tab.prompt": "提示詞",
+  "screen.universal_translator.engine.download": "缺少模型時自動下載",
+  "screen.universal_translator.engine.fallback": "離線失敗時改用 API",
+  "screen.universal_translator.engine.model_lite": "約 491 MB，反應較快",
+  "screen.universal_translator.engine.model_quality": "約 1.1 GB，譯文較準確",
+  "screen.universal_translator.engine.test_hint": "會送出一句問候，確認這個服務能翻譯",
+  "screen.universal_translator.engine.test_ok": "可以使用：%s",
+  "screen.universal_translator.engine.clear": "清除",
+  "screen.universal_translator.engine.choose": "選擇",
+  "screen.universal_translator.engine.refresh": "重新取得",
+  "screen.universal_translator.engine.quality_fast": "指令最少，回應最快",
+  "screen.universal_translator.engine.quality_standard": "預設，兼顧速度與準確",
+  "screen.universal_translator.engine.quality_high": "要求語氣一致、術語統一",
+  "screen.universal_translator.engine.quality_unused": "正在使用自己寫的提示詞，品質選項不會生效",
+  "screen.universal_translator.engine.workers": "同時送出的請求",
+  "screen.universal_translator.engine.batch": "每個請求最多合併幾句",
+  "screen.universal_translator.engine.throughput": "同時最多處理 %s 句（一格是一個請求，一點是一句）",
+  "screen.universal_translator.engine.prompt_use": "使用的提示詞",
+  "screen.universal_translator.engine.prompt_builtin": "使用內建",
+  "screen.universal_translator.engine.prompt_own": "自己寫",
+  "screen.universal_translator.engine.prompt_builtin_note": "內建提示詞會依品質、目標語言與文字種類自動調整。",
+  "screen.universal_translator.engine.prompt_lost": "現在儲存會刪除自己寫的提示詞；要保留請切回「自己寫」。",
+  "screen.universal_translator.engine.prompt_placeholder": "例如：翻譯成 {target}，用語簡短自然。",
+  "screen.universal_translator.engine.prompt_insert": "插入",
+  "screen.universal_translator.engine.prompt_target": "目標語言",
+  "screen.universal_translator.engine.prompt_source": "原文語言",
+  "screen.universal_translator.engine.prompt_kind": "文字種類",
+  "screen.universal_translator.engine.prompt_mode": "品質",
+  "screen.universal_translator.engine.prompt_fixed": "固定附加：只輸出譯文、逐行對應、保留名稱與格式碼",
+  "screen.universal_translator.engine.group.local": "本機",
+  "screen.universal_translator.engine.group.ai": "AI 模型",
+  "screen.universal_translator.engine.group.service": "翻譯服務",
+  "screen.universal_translator.engine.services_title": "選擇翻譯服務",
+  "screen.universal_translator.engine.models_title": "選擇模型",
+  "screen.universal_translator.engine.model_search": "搜尋，或直接輸入模型名稱",
+  "screen.universal_translator.engine.model_use": "使用「%s」",
+  "screen.universal_translator.engine.model_count": "共 %s 個模型",
+  "screen.universal_translator.field.endpoint": "位址",
+  "screen.universal_translator.field.key": "金鑰",
+  "screen.universal_translator.field.model": "模型",
+  "screen.universal_translator.field.deployment": "部署名稱",
+  "screen.universal_translator.field.inference": "推理接入點 ID",
+  "screen.universal_translator.field.tier": "模式",
+  "screen.universal_translator.field.tier_auto": "自動",
+  "screen.universal_translator.field.api_version": "API 版本",
+  "screen.universal_translator.field.region": "區域",
+  "screen.universal_translator.field.vocabulary": "用戶詞表 ID",
+  "screen.universal_translator.field.project": "專案 ID",
+  "screen.universal_translator.field.method": "請求方法",
+  "screen.universal_translator.field.auth_header": "金鑰標頭",
+  "screen.universal_translator.field.auth_prefix": "金鑰前綴",
+  "screen.universal_translator.field.template": "請求範本",
+  "screen.universal_translator.field.response_path": "譯文欄位路徑",
+  "screen.universal_translator.field.saved": "已設定，輸入可更換",
+  "screen.universal_translator.field.needed": "尚未填寫",
+  "screen.universal_translator.field.optional": "可留空",
   "screen.universal_translator.llm.title": "LLM API 設定",
   "screen.universal_translator.llm.endpoint": "API 位址",
   "screen.universal_translator.llm.model": "模型名稱",
@@ -226,4 +296,173 @@
   ,"provider.universal_translator.gemini": "Google Gemini"
   ,"provider.universal_translator.claude": "Anthropic Claude"
   ,"provider.universal_translator.custom_http_json": "自訂 HTTP JSON"
+  ,"screen.universal_translator.ui.animation": "介面動畫"
+  ,"screen.universal_translator.ui.unsaved": "%s 項變更尚未儲存"
+  ,"screen.universal_translator.ui.theme.dark": "深色模式"
+  ,"screen.universal_translator.ui.theme.light": "淺色模式"
+  ,"screen.universal_translator.ui.accent": "主題色"
+  ,"value.universal_translator.accent.cyan": "青色"
+  ,"value.universal_translator.accent.blue": "藍色"
+  ,"value.universal_translator.accent.purple": "紫色"
+  ,"value.universal_translator.accent.pink": "粉色"
+  ,"value.universal_translator.accent.orange": "橘色"
+  ,"value.universal_translator.accent.green": "綠色"
+  ,"screen.universal_translator.engine.group.custom": "自訂服務商"
+  ,"screen.universal_translator.engine.delete": "刪除"
+  ,"screen.universal_translator.engine.custom.add": "+ 新增服務商"
+  ,"screen.universal_translator.engine.custom.add_title": "新增服務商"
+  ,"screen.universal_translator.engine.custom.default": "自訂服務商 %s"
+  ,"screen.universal_translator.engine.custom.converted": "OpenAI 相容服務"
+  ,"screen.universal_translator.engine.custom.note": "選擇這個服務商使用的介面。不確定時選 OpenAI 相容，之後還能更改。"
+  ,"screen.universal_translator.engine.custom.openai": "OpenAI 相容"
+  ,"screen.universal_translator.engine.custom.openai_info": "大多數中轉站，以及 Ollama、LM Studio 等本機程式都使用這種介面"
+  ,"screen.universal_translator.engine.custom.anthropic": "Anthropic"
+  ,"screen.universal_translator.engine.custom.anthropic_info": "Claude 使用的介面，可連到 Anthropic 官方或支援它的中轉站"
+  ,"screen.universal_translator.engine.custom.gemini": "Gemini"
+  ,"screen.universal_translator.engine.custom.gemini_info": "Google Gemini 使用的介面，可連到 Google 官方或支援它的中轉站"
+  ,"screen.universal_translator.engine.custom.name": "名稱"
+  ,"screen.universal_translator.engine.custom.protocol": "介面"
+  ,"screen.universal_translator.engine.custom.official": "留空就用官方位址"
+  ,"screen.universal_translator.engine.custom.delete": "刪除這個服務商"
+  ,"screen.universal_translator.engine.custom.delete_title": "要刪除「%s」嗎？"
+  ,"screen.universal_translator.engine.custom.delete_text": "它的位址、金鑰和模型會一起移除，儲存後生效。"
+  ,"screen.universal_translator.engine.offline.needed": "尚未下載模型"
+  ,"screen.universal_translator.engine.offline.absent": "尚未下載"
+  ,"screen.universal_translator.engine.offline.partial": "已下載 %s"
+  ,"screen.universal_translator.engine.offline.downloading": "下載中 %s"
+  ,"screen.universal_translator.engine.offline.checking": "正在檢查檔案"
+  ,"screen.universal_translator.engine.offline.stopping": "正在停止"
+  ,"screen.universal_translator.engine.offline.installed": "已下載"
+  ,"screen.universal_translator.engine.offline.in_use": "%s 正在使用中，要刪除請先換成別的模型並儲存。"
+  ,"screen.universal_translator.engine.offline.get": "下載"
+  ,"screen.universal_translator.engine.offline.resume": "繼續"
+  ,"screen.universal_translator.engine.offline.stop": "停止"
+  ,"screen.universal_translator.engine.offline.delete_title": "要刪除 %s 模型嗎？"
+  ,"screen.universal_translator.engine.offline.delete_text": "會空出 %s。之後要用時需要重新下載。"
+  ,"screen.universal_translator.engine.offline.download_failed": "%s 下載失敗：%s"
+  ,"screen.universal_translator.engine.offline.delete_failed": "無法刪除 %s，檔案可能還在使用中，請稍後再試。"
+  ,"screen.universal_translator.engine.offline.folder": "開啟模型資料夾"
+  ,"screen.universal_translator.general.hotkey": "F8 快速切換"
+  ,"screen.universal_translator.general.before": "翻譯前"
+  ,"screen.universal_translator.general.after": "翻譯後"
+  ,"screen.universal_translator.scopes.question": "要翻譯哪些地方？"
+  ,"screen.universal_translator.scopes.all_on": "全開"
+  ,"screen.universal_translator.scopes.all_off": "全關"
+  ,"screen.universal_translator.scopes.partial": "部分開啟"
+  ,"screen.universal_translator.scopes.note": "點圖卡就能開關，亮起的地方會翻譯；把滑鼠移到圖卡上可以看它包含什麼。"
+  ,"screen.universal_translator.scopes.area.chat": "聊天"
+  ,"screen.universal_translator.scopes.area.scoreboard": "計分板"
+  ,"screen.universal_translator.scopes.area.player_list": "玩家清單"
+  ,"screen.universal_translator.scopes.area.titles": "標題提示"
+  ,"screen.universal_translator.scopes.area.items": "物品"
+  ,"screen.universal_translator.scopes.area.world": "告示牌與書"
+  ,"screen.universal_translator.scopes.area.mods": "模組介面"
+  ,"screen.universal_translator.scopes.area.vanilla": "原版介面"
+  ,"screen.universal_translator.scopes.hint.chat": "玩家的聊天與系統訊息。"
+  ,"screen.universal_translator.scopes.hint.scoreboard": "畫面右側計分板的標題與每一行。"
+  ,"screen.universal_translator.scopes.hint.player_list": "按住 Tab 時，玩家清單上方與下方的文字。"
+  ,"screen.universal_translator.scopes.hint.titles": "畫面中央的大標題、快捷欄上方的提示、Boss 血條與右上角的彈出通知。"
+  ,"screen.universal_translator.scopes.hint.items": "物品名稱、說明，以及箱子與選單的標題。"
+  ,"screen.universal_translator.scopes.hint.world": "告示牌、書本、懸浮文字與生物的名稱。"
+  ,"screen.universal_translator.scopes.hint.mods": "模組與整合包的畫面，以及其他沒有歸類的文字。"
+  ,"screen.universal_translator.scopes.hint.vanilla": "Minecraft 自己的選單與按鈕。關閉「模組介面」時，這裡也會一起關閉。"
+  ,"screen.universal_translator.scopes.keep_names": "保留玩家名稱"
+  ,"screen.universal_translator.scopes.keep_names_hint": "玩家名稱維持原樣，也不會送到翻譯服務。"
+  ,"screen.universal_translator.scopes.mixed": "中英混合時只翻英文"
+  ,"screen.universal_translator.scopes.mixed_hint": "一段文字同時有英文和其他語言時，只翻譯英文的部分。"
+  ,"screen.universal_translator.scopes.words": "不翻譯的詞"
+  ,"screen.universal_translator.scopes.words_hint": "含有這些詞的文字會整段保持原文，也不會送去翻譯。最多 %s 個，每個最長 %s 字。"
+  ,"screen.universal_translator.scopes.word": "輸入一個詞"
+  ,"screen.universal_translator.scopes.add": "加入"
+  ,"screen.universal_translator.scopes.remove": "移除"
+  ,"screen.universal_translator.general.target": "翻譯成"
+  ,"key.universal_translator.show_status": "按住顯示翻譯狀態"
+  ,"screen.universal_translator.option.chat_marks": "標示聊天的翻譯狀態：%s"
+  ,"screen.universal_translator.hud.marks_hint": "聊天訊息還在翻譯時在後面加上「…」，翻譯失敗時加上「!」。"
+  ,"screen.universal_translator.hud.key": "顯示狀態的按鍵"
+  ,"screen.universal_translator.hud.key_hint": "點這個按鍵可以更換，也能在「選項 → 控制」更改。"
+  ,"screen.universal_translator.hud.key_press": "按下按鍵…"
+  ,"value.universal_translator.hud_visibility.while_holding": "按住按鍵時"
+  ,"hud.universal_translator.working": "正在翻譯 %s 段"
+  ,"hud.universal_translator.done": "已翻好 %s 段"
+  ,"hud.universal_translator.off": "翻譯已關閉"
+  ,"hud.universal_translator.off_key": "翻譯已關閉，按 %s 開啟"
+  ,"hud.universal_translator.starting": "正在啟動離線模型"
+  ,"hud.universal_translator.model": "下載離線模型"
+  ,"hud.universal_translator.model_percent": "下載離線模型 %s"
+  ,"hud.universal_translator.engine": "下載離線引擎"
+  ,"hud.universal_translator.engine_percent": "下載離線引擎 %s"
+  ,"hud.universal_translator.fix_key": "%1$s，按 %2$s 設定"
+  ,"hud.universal_translator.failed.auth": "金鑰無效或沒有權限"
+  ,"hud.universal_translator.failed.client": "翻譯服務不接受請求"
+  ,"hud.universal_translator.failed.rate_limit": "翻譯服務用量已滿，稍後重試"
+  ,"hud.universal_translator.failed.server": "翻譯服務暫時出錯，稍後重試"
+  ,"hud.universal_translator.failed.timeout": "翻譯服務沒有回應，稍後重試"
+  ,"hud.universal_translator.failed.network": "連不上翻譯服務，稍後重試"
+  ,"hud.universal_translator.failed.invalid_output": "有一段沒翻好，稍後重試"
+  ,"hud.universal_translator.failed.other": "翻譯失敗，稍後重試"
+  ,"hud.universal_translator.failed.offline": "離線翻譯失敗"
+  ,"hud.universal_translator.mark_working": "正在翻譯"
+  ,"hud.universal_translator.mark_failed": "翻譯失敗，會自動重試"
+  ,"hud.universal_translator.on": "翻譯已開啟"
+  ,"screen.universal_translator.hud.tab_when": "顯示時機"
+  ,"screen.universal_translator.hud.tab_look": "外觀"
+  ,"screen.universal_translator.hud.mode_always": "一直顯示"
+  ,"screen.universal_translator.hud.mode_always_hint": "沒事時只留一個小打勾"
+  ,"screen.universal_translator.hud.mode_active": "有動靜才出現"
+  ,"screen.universal_translator.hud.mode_active_hint": "翻譯、下載、失敗時才出現"
+  ,"screen.universal_translator.hud.mode_hold": "按住按鍵才出現"
+  ,"screen.universal_translator.hud.mode_hold_hint": "平常完全不顯示"
+  ,"screen.universal_translator.hud.mode_none": "不顯示"
+  ,"screen.universal_translator.hud.mode_none_hint": "畫面上不會出現狀態"
+  ,"screen.universal_translator.hud.state": "預覽的狀態"
+  ,"screen.universal_translator.hud.state_idle": "沒事"
+  ,"screen.universal_translator.hud.state_working": "翻譯中"
+  ,"screen.universal_translator.hud.state_done": "翻好了"
+  ,"screen.universal_translator.hud.state_failed": "失敗"
+  ,"screen.universal_translator.hud.state_off": "已關閉"
+  ,"screen.universal_translator.hud.actual": "實際大小"
+  ,"screen.universal_translator.hud.while_key": "按住 %s 時"
+  ,"screen.universal_translator.hud.quiet": "沒事時不顯示"
+  ,"screen.universal_translator.hud.hidden": "不會出現在畫面上"
+  ,"screen.universal_translator.hud.small": "小"
+  ,"screen.universal_translator.hud.medium": "中"
+  ,"screen.universal_translator.hud.large": "大"
+  ,"screen.universal_translator.hud.near": "貼邊"
+  ,"screen.universal_translator.hud.normal": "一般"
+  ,"screen.universal_translator.hud.far": "遠一點"
+  ,"screen.universal_translator.hud.show_text": "顯示文字說明"
+  ,"screen.universal_translator.tab.cache": "快取"
+  ,"screen.universal_translator.cache.save_to_disk": "存到電腦"
+  ,"screen.universal_translator.cache.clear": "全部清除"
+  ,"screen.universal_translator.cache.sentences": "%s 句"
+  ,"screen.universal_translator.cache.saved": "省下 %s 的翻譯"
+  ,"screen.universal_translator.cache.tab_recent": "剛出現"
+  ,"screen.universal_translator.cache.tab_all": "全部"
+  ,"screen.universal_translator.cache.tab_edited": "我改過的"
+  ,"screen.universal_translator.cache.search": "搜尋原文或譯文"
+  ,"screen.universal_translator.cache.list": "句子"
+  ,"screen.universal_translator.cache.original": "原文"
+  ,"screen.universal_translator.cache.translation": "譯文"
+  ,"screen.universal_translator.cache.unknown": "原文未保存"
+  ,"screen.universal_translator.cache.unknown_hint": "這句話下次出現時才看得到原文。"
+  ,"screen.universal_translator.cache.edited": "已修改"
+  ,"screen.universal_translator.cache.unsaved": "還沒存"
+  ,"screen.universal_translator.cache.keep_values": "要保留 %s"
+  ,"screen.universal_translator.cache.keep_lines": "要有 %s 行"
+  ,"screen.universal_translator.cache.not_empty": "不能空白"
+  ,"screen.universal_translator.cache.save": "存這句"
+  ,"screen.universal_translator.cache.again": "重新翻譯"
+  ,"screen.universal_translator.cache.asking": "翻譯中…"
+  ,"screen.universal_translator.cache.again_failed": "重新翻譯失敗"
+  ,"screen.universal_translator.cache.none_recent": "還沒有翻譯過任何一句。看到外文時，翻好的句子會出現在這裡。"
+  ,"screen.universal_translator.cache.none_all": "還沒有存下任何譯文。"
+  ,"screen.universal_translator.cache.none_edited": "還沒有改過任何一句。"
+  ,"screen.universal_translator.cache.none_found": "找不到符合的句子。"
+  ,"screen.universal_translator.cache.loading": "正在讀取…"
+  ,"screen.universal_translator.cache.clear_title": "清除所有譯文？"
+  ,"screen.universal_translator.cache.clear_text": "畫面上的文字會重新翻譯，會再用到翻譯服務的額度或離線模型。"
+  ,"screen.universal_translator.cache.keep_edited": "保留我改過的 %s 句"
+  ,"screen.universal_translator.cache.clear_confirm": "清除 %s 句"
+  ,"screen.universal_translator.cache.memory_only": "關掉後，譯文與修改只保留到關閉遊戲為止。"
 }

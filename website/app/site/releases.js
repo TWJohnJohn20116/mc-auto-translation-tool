@@ -24,13 +24,16 @@ export function fabricLoaderFor(version) {
   return compareVersions(version, "26.4") >= 0 ? "0.20.1" : "0.19.3";
 }
 
-const FABRIC_BOOTSTRAP_ONLY = ["1.14", "1.14.1", "1.14.2"];
+// 1.15.2 以前的 Fabric 版本自行處理按鍵與事件，不需要 Fabric API
+export function needsFabricApi(version) {
+  return compareVersions(version, "1.16") >= 0;
+}
 
-/** 檔名下方的需求清單；warn 代表要用警告色。 */
+/** 檔名下方的需求清單。 */
 export function requirements(text, loader, version) {
   const list = [{ text: text.java(javaFor(version)) }];
   if (loader !== "Fabric") return [...list, { text: text.noext }];
-  list.push({ text: text.ldr(fabricLoaderFor(version)) }, { text: text.api(version) });
-  if (FABRIC_BOOTSTRAP_ONLY.includes(version)) list.push({ text: text.boot, warn: true });
+  list.push({ text: text.ldr(fabricLoaderFor(version)) });
+  list.push({ text: needsFabricApi(version) ? text.api(version) : text.noext });
   return list;
 }

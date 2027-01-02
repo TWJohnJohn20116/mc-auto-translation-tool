@@ -7,32 +7,8 @@ if (!project.ext.has("forgeResourcePackFormat")) {
             "Missing forgeResourcePackFormat before applying Forge 26.x shared.gradle for ${project.path}")
 }
 
-// Each version mounts every layer listed here, in order. Adjacent versions whose API
-// adaptations are identical share an api/<range> layer; a version that differs keeps only
-// its genuine overrides in api/<version> instead of copying the whole shared layer.
-def sourceLayers = [
-        "26.1"  : ["api/26.1-26.1.2"],
-        "26.1.1": ["api/26.1-26.1.2"],
-        "26.1.2": ["api/26.1-26.1.2"],
-        // The nine identical API files live once in api/26.2-26.3. 26.2 and 26.3 each keep
-        // only their own UniversalTranslatorForgeClient (GLFW keys vs InputConstants keys).
-        "26.2"  : ["api/26.2-26.3", "api/26.2"],
-        "26.3"  : ["api/26.2-26.3", "api/26.3"],
-        "26.4"  : ["api/26.4"],
-        // 26.4.1 is a hotfix of 26.4 and reuses its adapted api/26.4 layer unchanged.
-        "26.4.1": ["api/26.4"]
-]
-
-// Groovy's String.minus removes the first occurrence of the substring, not a prefix, so this only
-// derived the right version while the project name contained "platform-forge-" exactly once. Strip the
-// prefix explicitly so the value the sourceLayers lookup uses cannot differ from the directory name.
-def gameVersion = project.name.startsWith("platform-forge-")
-        ? project.name.substring("platform-forge-".length())
-        : project.name
-def sourceLayer = sourceLayers[gameVersion]
-if (sourceLayer == null || sourceLayer.isEmpty()) {
-    throw new GradleException("No Forge 26.x source layer is registered for ${gameVersion}")
-}
+ext.forgeTree = "platforms/forge/26.x"
+apply from: rootProject.file("platforms/forge/shared.gradle")
 
 // The number pack.mcmeta has to carry is the client's resource pack format, which only exists inside the
 // client jar (version.json), so it cannot be derived here. Every 26.x module declared the data pack
@@ -47,69 +23,14 @@ def resourcePackFormats = [
         "26.4"  : 104,
         "26.4.1": 104
 ]
-def expectedResourcePackFormat = resourcePackFormats[gameVersion]
+def expectedResourcePackFormat = resourcePackFormats[project.ext.gameVersion]
 if (expectedResourcePackFormat == null || project.ext.forgeResourcePackFormat != expectedResourcePackFormat) {
     throw new GradleException(
-            "Forge 26.x '${gameVersion}' declares forgeResourcePackFormat " +
+            "Forge 26.x '${project.ext.gameVersion}' declares forgeResourcePackFormat " +
                     "${project.ext.forgeResourcePackFormat}, but its client's version.json resource " +
                     "format is ${expectedResourcePackFormat}; add the version and its resource_major to " +
                     "resourcePackFormats in platforms/forge/26.x/shared.gradle")
 }
-
-def sharedRoot = rootProject.file("platforms/forge/26.x/shared")
-def filteredCommonSources = []
-sourceSets {
-    main {
-        java.srcDir project(":translator-core").file("src/main/java")
-        if (gameVersion in ["26.4", "26.4.1"]) {
-            // 26.4 changed AbstractWidget.visible to protected, dropped the mouse/delta
-            // parameters from Screen.extractRenderState and removed FormattedText.getString();
-            // api/26.4 carries adapted copies of the screen base, the sign-edit mixin and
-            // RenderedTextBridge, so the common/rendered originals are left out here (a
-            // sourceSet-wide exclude would also drop the api/26.4 copies: same file names).
-            filteredCommonSources.add(fileTree(dir: new File(sharedRoot, "common/src/main/java"),
-                    excludes: ["**/UniversalTranslatorConfigScreenBase.java",
-                               "**/mixin/SignEditScreenMixin.java",
-                               "**/mixin/TextFieldWidgetMixin.java"]))
-        } else {
-            java.srcDir new File(sharedRoot, "common/src/main/java")
-            // RenderedTextBridge is shared with the 1.21 tree and Forge 1.19.2+; see
-            // platforms/forge/shared/rendered-1.19.2-plus.
-            java.srcDir new File(rootProject.file("platforms/forge/shared"),
-                    "rendered-1.19.2-plus/src/main/java")
-        }
-        // ForgeLocalTextGuard is shared with Forge 1.18.2+ and 1.21, but the 26.x API families reach the
-        // chat field differently - client.gui.screen() in 26.2-26.4, client.screen in 26.1-26.1.2 - so
-        // each family keeps its own copy instead of mounting local-guard-1.18.2-plus. 26.2 and 26.3
-        // share the copy in api/26.2-26.3.
-        // ForgeTranslationRuntime is shared with Forge 1.21.9–1.21.11.
-        java.srcDir new File(rootProject.file("platforms/forge/shared"),
-                "runtime-1.21.9-plus/src/main/java")
-        sourceLayer.each { layer ->
-            def layerSources = new File(sharedRoot, "${layer}/src/main/java")
-            if (!layerSources.isDirectory()) {
-                throw new GradleException(
-                        "Missing Forge 26.x source layer '${layer}' for ${gameVersion}")
-            }
-            java.srcDir layerSources
-        }
-        resources.srcDir new File(sharedRoot, "common/src/main/resources")
-    }
-}
-
-// SourceDirectorySet.srcDir only accepts directories. Add the filtered common tree directly
-// to compileJava so the same-named api/26.4 copies are not excluded with the originals.
-if (!filteredCommonSources.isEmpty()) {
-    tasks.named("compileJava", JavaCompile).configure { task ->
-        filteredCommonSources.each { task.source(it) }
-    }
-}
-
-// The release this tree compiles for comes from settings.gradle's treeJavaRelease — the same table the
-// Mixin compatibilityLevel bounds are derived from — instead of being a second copy of the number that
-// the bounds would not follow.
-project.ext.forgeJavaRelease = gradle.ext.treeJavaTarget("platforms/forge/26.x/")
-apply from: rootProject.file("platforms/forge/shared.gradle")
 
 tasks.named("processResources", ProcessResources).configure {
     inputs.property "resourcePackFormat", project.ext.forgeResourcePackFormat
@@ -117,12 +38,3 @@ tasks.named("processResources", ProcessResources).configure {
         expand "resourcePackFormat": project.ext.forgeResourcePackFormat
     }
 }
-
-// The reverse mixin check is applied by platforms/forge/shared.gradle, which this tree applies above, so
-// these four assets run it without a second apply here: registering verifyMixinConfigCoverage twice in
-// one project is a configuration-time failure, not a stricter check.
-
-// Neither the compiler nor ForgeGradle looks inside @Inject(method = "...") here, so a target that is
-// gone from this Minecraft version would only show up as a crash in the game.
-ext.mixinTargetClasspath = files({ sourceSets.main.compileClasspath })
-apply from: rootProject.file("gradle/mixin-target-verify.gradle")

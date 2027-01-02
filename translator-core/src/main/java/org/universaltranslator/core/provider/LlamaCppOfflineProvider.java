@@ -572,24 +572,56 @@ public final class LlamaCppOfflineProvider
      *         next attempt resumes instead of starting over
      */
     private Path ensureModel(long token) throws IOException, InterruptedException {
-        Path model = root.resolve("models").resolve(modelId).resolve(modelFile);
-        if (Files.isRegularFile(model) && isInstalledModelVerified(model)) {
-            return model;
+        Path model = OfflineModel.file(root, modelId, modelFile);
+        while (true) {
+            requireCurrentStartup(token);
+            // The settings screen may be downloading the same file. Two writers of one partial file
+            // refuse each other, which would end this startup and delay the next one by minutes.
+            if (OfflineModelFiles.downloading(model)) {
+                progressListener("正在下载离线模型").onProgress(OfflineModelFiles.downloaded(model), modelSize);
+            } else if (autoDownload && OfflineModelFiles.stopped(model)) {
+                // Starting it again would undo what the player just did; the screen can go on with it.
+                status = "离线模型已停止";
+            } else {
+                if (Files.isRegularFile(model) && isInstalledModelVerified(model)) {
+                    return model;
+                }
+                if (!autoDownload) {
+                    throw new IOException("离线模型未安装，且自动下载已关闭");
+                }
+                status = "正在下载离线模型（国内源优先，约 "
+                        + Math.max(1L, modelSize / 1_000_000L) + " MB）";
+                if (OfflineModelFiles.downloadForEngine(model, progressListener("正在下载离线模型"),
+                        () -> !isCurrentStartup(token),
+                        (progress, cancelled) -> downloadModel(model, progress, cancelled))) {
+                    status = "离线模型下载并校验完成";
+                    return model;
+                }
+            }
+            Thread.sleep(500L);
         }
-        if (!autoDownload) {
-            throw new IOException("离线模型未安装，且自动下载已关闭");
-        }
-        status = "正在下载离线模型（国内源优先，约 "
-                + Math.max(1L, modelSize / 1_000_000L) + " MB）";
+    }
+
+    private void downloadModel(Path model, VerifiedDownloader.ProgressListener progress,
+            OfflineProcessSupport.CancellationCheck cancelled) throws IOException, InterruptedException {
         List<URI> sources = modelChinaUri == null
                 ? java.util.Collections.singletonList(modelUri)
                 : Arrays.asList(modelChinaUri, modelUri);
-        Path downloaded = VerifiedDownloader.download(
-                sources, model, modelSize, modelSha256, progressListener("正在下载离线模型"),
-                () -> !isCurrentStartup(token));
-        status = "离线模型下载并校验完成";
-        rememberDownloadedModelVerification(downloaded);
-        return downloaded;
+        rememberDownloadedModelVerification(VerifiedDownloader.download(
+                sources, model, modelSize, modelSha256, progress, cancelled));
+    }
+
+    /**
+     * Downloads the model unless a verified one is there already, without starting the engine.
+     *
+     * @throws InterruptedException when cancelled; the partial file is kept and resumed the next time
+     */
+    void installModel(VerifiedDownloader.ProgressListener progress,
+            OfflineProcessSupport.CancellationCheck cancelled) throws IOException, InterruptedException {
+        Path model = OfflineModel.file(root, modelId, modelFile);
+        if (!Files.isRegularFile(model) || !isInstalledModelVerified(model)) {
+            downloadModel(model, progress, cancelled);
+        }
     }
 
     /**

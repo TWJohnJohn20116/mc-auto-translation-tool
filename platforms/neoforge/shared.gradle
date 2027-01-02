@@ -1,38 +1,28 @@
-// Shared NeoForge wiring.
+// The build of every NeoForge target but 1.20.1, which runs on obfuscated names and has a script of its own.
 //
-// A version module declares its coordinates and applies this script; every source
-// directory, resource layer and compile target lives here. Adding a Minecraft version
-// therefore never means copying Java files again — it means adding one entrypoint
-// layer only when the loader API actually changed.
-//
-// NeoForge runs on Mojmap, so it reuses the Forge source trees unchanged. The shared
-// layer here holds only what is genuinely NeoForge-specific:
-//   entrypoints/<layer>/  the two @Mod / client classes
-//   metadata/<layer>/     universal-translator.neoforge.mixins.json
-// Everything else (common API, version families, lang assets, pack.mcmeta) is read
-// from the matching platforms/forge tree, so there is exactly one copy in the repo.
+// A version module declares its coordinates and applies this script; every source directory, resource layer
+// and compile target lives here. The screens, the text handling and the mixins come from
+// platforms/shared/client, the copy Fabric and Forge compile as well. NeoForge adds only:
+//   entrypoints/<range>/  the mod class and the events of the loader
+//   metadata/<range>/     universal-translator.neoforge.mixins.json
+//   metadata/common/      the loader metadata, one template for every version
+// The names of the ranges say which versions they belong to, the way platforms/shared/client/layers.gradle
+// reads them. pack.mcmeta is the one of the Forge tree of the same generation.
 //
 // Required coordinates:
-//   neoforgeMinecraftVersion  "1.21.7"      -> archivesName suffix
+//   neoforgeMinecraftVersion  "1.21.7"      -> archivesName suffix, and every source directory
 //   neoforgeVersion           project.<prop> -> NeoForge artifact version
 //   neoforgeJavaRelease       17 | 21 | 25
-//   neoforgeEntryLayer        "1.21.2-1.21.8"
-//   neoforgeMetadataLayer     "1.21"
-//   neoforgeForgeSharedRoot   "platforms/forge/1.21/shared"
-//   neoforgeForgeLayers       ["common", "1.21-1.21.5"]
+//   neoforgeLoaderVersion, neoforgeDependencyRange, neoforgeMinecraftRange -> the loader metadata
 // Optional:
-//   neoforgeForgeExtraRoots   ["platforms/forge/modern/1.20.1"]
-//   neoforgePackFormat        integer, expands ${packFormat} in pack.mcmeta
+//   neoforgeLoaderMetadataName "mods.toml" for the versions that read that name
+//   neoforgePackFormat         integer, expands ${packFormat} in pack.mcmeta
 //   neoforgeResourcePackFormat integer, expands ${resourcePackFormat} in pack.mcmeta
 
 def requiredCoordinates = [
         "neoforgeMinecraftVersion",
         "neoforgeVersion",
-        "neoforgeJavaRelease",
-        "neoforgeEntryLayer",
-        "neoforgeMetadataLayer",
-        "neoforgeForgeSharedRoot",
-        "neoforgeForgeLayers"
+        "neoforgeJavaRelease"
 ]
 requiredCoordinates.each { coordinate ->
     if (!project.ext.has(coordinate)) {
@@ -41,132 +31,48 @@ requiredCoordinates.each { coordinate ->
     }
 }
 
+ext.gameVersion = project.ext.neoforgeMinecraftVersion.toString()
+apply from: rootProject.file("platforms/shared/client/sources.gradle")
+
 def sharedRoot = rootProject.file("platforms/neoforge/shared")
-def entryLayer = new File(sharedRoot, "entrypoints/${project.ext.neoforgeEntryLayer}")
-if (!new File(entryLayer, "src/main/java").isDirectory()) {
-    // A directory without src/main/java contributes no @Mod class, and a srcDir that does not exist is
-    // ignored in silence: the jar then ships no entrypoint at all and the loader reports "no mod
-    // entrypoint" for a module whose build was green.
-    throw new GradleException(
-            "NeoForge entry layer '${project.ext.neoforgeEntryLayer}' has no src/main/java under ${sharedRoot}")
+def entryRoot = new File(sharedRoot, "entrypoints")
+def entryPoints = layersOf(entryRoot, project.ext.gameVersion).collect { new File(entryRoot, "${it}/src/main/java") }
+def metadataRoot = new File(sharedRoot, "metadata")
+def mixinConfigs = layersOf(metadataRoot, project.ext.gameVersion)
+        .collect { new File(metadataRoot, "${it}/src/main/resources") }
+// A jar with two mod classes does not start, one with none starts without the mod, and both build.
+def modClasses = entryPoints.collect { new File(it, "org/universaltranslator/forge/UniversalTranslatorNeoForgeMod.java") }
+        .findAll { it.isFile() }
+if (modClasses.size() != 1 || mixinConfigs.size() != 1
+        || !new File(mixinConfigs[0], "universal-translator.neoforge.mixins.json").isFile()) {
+    throw new GradleException("NeoForge ${project.ext.gameVersion} needs exactly one mod class and one mixin " +
+            "configuration under ${rootProject.relativePath(sharedRoot)}, found ${modClasses.size()} and " +
+            "${mixinConfigs.size()}")
+}
+def missingDirs = entryPoints.findAll { !it.isDirectory() }
+if (!missingDirs.isEmpty()) {
+    throw new GradleException("Missing NeoForge directories for ${project.ext.gameVersion}: " +
+            missingDirs.collect { rootProject.relativePath(it) }.join(", "))
 }
 
-// Which entrypoint layers compile the shared client body (entrypoints/common), and the per-layer
-// directories that hold it. Every registered layer must appear here even when the list is empty:
-// a layer missing from the map used to mean it had to re-implement the shared client on its own,
-// with nothing pointing that out.
-def entryLayerSharedDirs = [
-        "1.20.2-1.20.4" : [],
-        "1.20.6"        : ["entrypoints/common"],
-        "1.21-1.21.1"   : ["entrypoints/common"],
-        "1.21.2-1.21.8" : [],
-        "1.21.9-1.21.11": [],
-        "26.1-26.1.2"   : [],
-        "26.2"          : [],
-        "26.3"          : [],
-        "26.4"          : []
-]
-if (!entryLayerSharedDirs.containsKey(project.ext.neoforgeEntryLayer)) {
-    throw new GradleException(
-            "NeoForge entry layer '${project.ext.neoforgeEntryLayer}' is not listed in " +
-                    "entryLayerSharedDirs of platforms/neoforge/shared.gradle")
+def forgeTree = project.ext.gameVersion.startsWith("26.") ? "26.x"
+        : project.ext.gameVersion.startsWith("1.21") ? "1.21" : "modern"
+def packResources = rootProject.file("platforms/forge/${forgeTree}/shared/common/src/main/resources")
+def packTemplate = new File(packResources, "pack.mcmeta")
+if (!packTemplate.isFile()) {
+    throw new GradleException("Missing ${rootProject.relativePath(packTemplate)}")
 }
-def entryLayerShared = entryLayerSharedDirs[project.ext.neoforgeEntryLayer].collect {
-    new File(sharedRoot, it)
-}
-def missingEntryShares = entryLayerShared.findAll { !new File(it, "src/main/java").isDirectory() }
-if (!missingEntryShares.isEmpty()) {
-    throw new GradleException(
-            "Missing shared NeoForge entrypoint directories: " +
-                    missingEntryShares.collect { it.name }.join(", "))
-}
-
-def metadataLayer = new File(sharedRoot, "metadata/${project.ext.neoforgeMetadataLayer}")
-if (!new File(metadataLayer, "src/main/resources/universal-translator.neoforge.mixins.json").isFile()) {
-    // processResources copies this directory with from(), which is silent when the file is absent, so
-    // the 19 toml files kept pointing at a MixinConfigs entry that no jar contained.
-    throw new GradleException(
-            "NeoForge metadata layer '${project.ext.neoforgeMetadataLayer}' does not ship " +
-                    "universal-translator.neoforge.mixins.json under ${sharedRoot}")
-}
-
-def forgeSharedRoot = rootProject.file(project.ext.neoforgeForgeSharedRoot)
-if (!forgeSharedRoot.isDirectory()) {
-    throw new GradleException(
-            "Unknown Forge shared root '${project.ext.neoforgeForgeSharedRoot}'")
-}
-def forgeLayers = project.ext.neoforgeForgeLayers.collect { rootProject.file("${project.ext.neoforgeForgeSharedRoot}/${it}") }
-def missingLayers = forgeLayers.findAll { !it.isDirectory() }
-if (!missingLayers.isEmpty()) {
-    throw new GradleException(
-            "Missing Forge source layers under ${project.ext.neoforgeForgeSharedRoot}: " +
-                    missingLayers.collect { it.name }.join(", "))
-}
-def forgeExtraRoots = project.ext.has("neoforgeForgeExtraRoots")
-        ? project.ext.neoforgeForgeExtraRoots.collect { rootProject.file(it) }
-        : []
-
-// The Forge settings screens cover 1.18.2 through 1.21.11 and live outside both trees, so every
-// NeoForge module on the 1.20/1.21 trees compiles them alongside its own Forge layers.
-//
-// The 26.x tree is the exception: it carries its own three screens under forge/26.x/shared/api, and
-// Minecraft 26.x moved setScreen off Minecraft (Minecraft#gui), so the 1.18.2-1.21.11 copy cannot
-// compile there. Pulling it in produced "cannot find symbol: setScreen" and a ConfigScreenBase that
-// does not convert to the 26.x UniversalTranslatorConfigScreen.
-def forgeScreenRoots = []
-if (project.ext.neoforgeForgeSharedRoot != "platforms/forge/26.x/shared") {
-    forgeScreenRoots = [
-            rootProject.file("platforms/forge/shared/screens/1.18.2-1.21.11"),
-            rootProject.file("platforms/forge/shared/widgets/1.20.1-1.21.11"),
-    ]
-}
-def missingScreenRoots = forgeScreenRoots.findAll { !it.isDirectory() }
-if (!missingScreenRoots.isEmpty()) {
-    throw new GradleException(
-            "Missing Forge screen roots: " + missingScreenRoots.collect { it.name }.join(", "))
-}
-
-// The 1.21 Forge tree pulls files that adjacent families compile identically into their own layers
-// (platforms/forge/1.21/shared.gradle). NeoForge compiles the same tree, so it needs the same extras.
-def forgeSharedLayers = []
-if (project.ext.neoforgeForgeSharedRoot == "platforms/forge/1.21/shared") {
-    def family = project.ext.neoforgeForgeLayers.last()
-    if (family != "1.21.9-1.21.11") {
-        forgeSharedLayers << "runtime/1.21-1.21.8"
-    }
-    if (family != "1.21-1.21.5") {
-        forgeSharedLayers << "draw-context/1.21.6-1.21.11"
-    }
-}
-def missingSharedLayers = forgeSharedLayers.findAll {
-    !new File(forgeSharedRoot, "${it}/src/main/java").isDirectory()
-}
-if (!missingSharedLayers.isEmpty()) {
-    throw new GradleException("Missing Forge shared layers: " + missingSharedLayers.join(", "))
-}
-
 // A template that holds a placeholder the module never supplies used to reach the jar unchanged, so
 // pack.mcmeta shipped as "\"pack_format\": ${packFormat}" — not valid JSON, which makes the whole
 // built-in resource pack (and with it every language file) unreadable while the build stays green.
-// Checked against the sources so the failure names the coordinate, not "template evaluation failed".
-def packTemplates = []
-packTemplates.add(new File(metadataLayer, "src/main/resources/pack.mcmeta"))
-forgeLayers.each { packTemplates.add(new File(it, "src/main/resources/pack.mcmeta")) }
-forgeExtraRoots.each { packTemplates.add(new File(it, "src/main/resources/pack.mcmeta")) }
-def missingPackCoordinates = []
-packTemplates.findAll { it.isFile() }.each { template ->
-    def body = template.getText("UTF-8")
-    if (body.contains('${packFormat}') && !project.ext.has("neoforgePackFormat")) {
-        missingPackCoordinates.add("neoforgePackFormat (${relativePath(template)})".toString())
-    }
-    if (body.contains('${resourcePackFormat}') && !project.ext.has("neoforgeResourcePackFormat")) {
-        missingPackCoordinates.add("neoforgeResourcePackFormat (${relativePath(template)})".toString())
-    }
-}
+// Checked against the source so the failure names the coordinate, not "template evaluation failed".
+def packBody = packTemplate.getText("UTF-8")
+def missingPackCoordinates = [packFormat: "neoforgePackFormat", resourcePackFormat: "neoforgeResourcePackFormat"]
+        .findAll { placeholder, key -> packBody.contains('${' + placeholder + '}') && !project.ext.has(key) }
+        .values()
 if (!missingPackCoordinates.isEmpty()) {
-    throw new GradleException(
-            "${project.path} ships a pack.mcmeta template with unexpanded placeholders; declare " +
-                    missingPackCoordinates.join(", "))
+    throw new GradleException("${project.path} ships ${rootProject.relativePath(packTemplate)}, whose " +
+            "placeholders it does not fill; declare ${missingPackCoordinates.join(', ')}")
 }
 
 // The loader metadata is one template for every generation. Nineteen versions each carried their own
@@ -174,8 +80,7 @@ if (!missingPackCoordinates.isEmpty()) {
 // only other difference), and the nineteen bodies were byte-identical apart from loaderVersion and the
 // two versionRanges. A new dependency therefore had to be added nineteen times, and nothing compared
 // the copies to each other or to the coordinates the module actually builds against.
-def sharedMetadata = new File(sharedRoot, "metadata/common")
-def loaderMetadataTemplate = new File(sharedMetadata, "src/main/resources/META-INF/neoforge.mods.toml")
+def loaderMetadataTemplate = new File(metadataRoot, "common/src/main/resources/META-INF/neoforge.mods.toml")
 if (!loaderMetadataTemplate.isFile()) {
     throw new GradleException(
             "Missing NeoForge loader metadata template: ${relativePath(loaderMetadataTemplate)}")
@@ -253,83 +158,25 @@ base {
     archivesName = "mc-auto-translation-tool-neoforge-${project.ext.neoforgeMinecraftVersion}"
 }
 
-def filteredForgeCommonSources = []
 sourceSets {
     main {
         java.srcDir project(":translator-core").file("src/main/java")
-        // ForgeConfig and the other files every Forge tree shares live in the global Forge layer;
-        // NeoForge compiles the Forge sources, so it needs that directory too.
-        java.srcDir rootProject.file("platforms/forge/shared/common/src/main/java")
-        // RenderedTextBridge now lives in one shared Forge layer instead of each tree's common
-        // layer. The NeoForge targets reuse the Forge layers, so they have to add it explicitly.
-        if (!(project.ext.neoforgeMinecraftVersion in ["26.4", "26.4.1"])) {
-            java.srcDir new File(rootProject.file("platforms/forge/shared"),
-                    "rendered-1.19.2-plus/src/main/java")
+        project.ext.gameSourceDirs.each { java.srcDir it }
+        // The Fabric half of the shared bootstrap; it needs Fabric Loader.
+        java.exclude "**/FabricClientBootstrapBase.java"
+        // Where NeoForge has a HUD of its own it never calls the method this mixin hooks, so HudEvents draws
+        // the status there, and a mixin no configuration lists must not be compiled.
+        if (entryPoints.any { new File(it, "org/universaltranslator/forge/HudEvents.java").isFile() }) {
+            java.exclude "**/InGameHudStatusIndicatorMixin.java"
         }
-        // ForgeLocalTextGuard moved to a shared Forge layer too; NeoForge reuses the Forge layers,
-        // so it needs it explicitly. The 26.x API families keep their own copies instead (26.2-26.4
-        // reach the chat field through client.gui.screen(), 26.1-26.1.2 through client.screen), and
-        // the Forge api layers listed in neoforgeForgeLayers already supply them; 26.2 and 26.3 mount
-        // api/26.2-26.3 before their own override layer.
-        if (!(project.ext.neoforgeEntryLayer in ["26.1-26.1.2", "26.2", "26.3", "26.4"])) {
-            java.srcDir new File(rootProject.file("platforms/forge/shared"),
-                    "local-guard-1.18.2-plus/src/main/java")
-        }
-        // ForgeTranslationRuntime is shared between Forge 1.21.9+ and 26.x; NeoForge reuses the
-        // same layers, so the entrypoints that map onto them need it as well.
-        if (project.ext.neoforgeEntryLayer in ["1.21.9-1.21.11", "26.1-26.1.2", "26.2", "26.3", "26.4"]) {
-            java.srcDir new File(rootProject.file("platforms/forge/shared"),
-                    "runtime-1.21.9-plus/src/main/java")
-        }
-        java.srcDir new File(entryLayer, "src/main/java")
-        // UniversalTranslatorNeoForgeClient is identical for the 1.20.6 and 1.21-1.21.1 entrypoint
-        // layers; the other layers differ in how they read the client state, so they keep their own.
-        // The mapping lives in entryLayerSharedDirs above so a new layer cannot silently omit it.
-        entryLayerShared.each { shared -> java.srcDir new File(shared, "src/main/java") }
-        forgeLayers.each { layer ->
-            if (project.ext.neoforgeMinecraftVersion in ["26.4", "26.4.1"] && layer.name == "common") {
-                // Same 26.4 API changes as the Forge tree: api/26.4 carries adapted copies of
-                // the screen base and sign-edit mixin, so leave the common originals out.
-                filteredForgeCommonSources.add(fileTree(dir: new File(layer, "src/main/java"),
-                        excludes: ["**/UniversalTranslatorConfigScreenBase.java",
-                                   "**/mixin/SignEditScreenMixin.java",
-                                   "**/mixin/TextFieldWidgetMixin.java",
-                                   // Raw task sources bypass the sourceSet-wide excludes below.
-                                   "**/UniversalTranslatorForgeMod.java",
-                                   "**/UniversalTranslatorForgeClient.java"]))
-            } else {
-                java.srcDir new File(layer, "src/main/java")
-            }
-        }
-        forgeExtraRoots.each { extra -> java.srcDir new File(extra, "src/main/java") }
-        forgeScreenRoots.each { root -> java.srcDir new File(root, "src/main/java") }
-        forgeSharedLayers.each { layer ->
-            java.srcDir new File(forgeSharedRoot, "${layer}/src/main/java")
-        }
-        // Lang assets live outside every Forge tree (platforms/shared/lang/json), and the Forge
-        // shared scripts add them with this exact line. NeoForge keeps its resources in
-        // sourceSets.main.resources and only copies the Forge ones through processResources, so
-        // without this line all 20 NeoForge jars shipped with no
-        // assets/universal_translator/lang/*.json at all. resources.srcDir is a processResources
-        // input, so no extra from(...) is needed.
+        entryPoints.each { java.srcDir it }
+        project.ext.gameResourceDirs.each { resources.srcDir it }
         resources.srcDir rootProject.file("platforms/shared/lang/json")
-        // The Forge loader entrypoints are replaced by the NeoForge variants above.
-        java.exclude "**/UniversalTranslatorForgeMod.java"
-        java.exclude "**/UniversalTranslatorForgeClient.java"
-    }
-}
-
-// SourceDirectorySet.srcDir only accepts directories. Add the filtered Forge common tree
-// directly to compileJava so the adapted api/26.4 copies are compiled alongside the rest.
-if (!filteredForgeCommonSources.isEmpty()) {
-    tasks.named("compileJava", JavaCompile).configure { task ->
-        filteredForgeCommonSources.each { task.source(it) }
     }
 }
 
 tasks.named("processResources", ProcessResources).configure {
-    // NeoForge-specific mixin config, one copy per API family.
-    from(new File(metadataLayer, "src/main/resources"))
+    mixinConfigs.each { from(it) }
 
     // The one loader metadata template every generation expands (see metadata/common above). The rename
     // is all 1.20.2/1.20.4 need: same body, the file name FML looks for on that generation.
@@ -337,7 +184,7 @@ tasks.named("processResources", ProcessResources).configure {
     // against the path relative to the directory given to from(); pointing at metadata/common itself
     // matched nothing, so every NeoForge jar shipped without loader metadata and
     // verify_release_jars rejected it with "unrecognized mod metadata".
-    from(new File(sharedMetadata, "src/main/resources")) {
+    from(new File(metadataRoot, "common/src/main/resources")) {
         include "META-INF/neoforge.mods.toml"
         rename { String name -> name == "neoforge.mods.toml" ? loaderMetadataName : name }
         expand(
@@ -353,23 +200,9 @@ tasks.named("processResources", ProcessResources).configure {
     inputs.property "neoforgeLoaderVersion", project.ext.neoforgeLoaderVersion
     inputs.property "neoforgeDependencyRange", project.ext.neoforgeDependencyRange
     inputs.property "neoforgeMinecraftRange", project.ext.neoforgeMinecraftRange
-    // Lang assets and pack.mcmeta come from the same Forge layers as the sources, so a
-    // NeoForge jar carries exactly the resources its Forge counterpart does.
-    forgeLayers.each { layer ->
-        from(new File(layer, "src/main/resources")) {
-            exclude "universal-translator.forge.mixins.json"
-            exclude "META-INF/mods.toml"
-        }
+    from(packResources) {
+        include "pack.mcmeta"
     }
-    forgeExtraRoots.each { extra ->
-        from(new File(extra, "src/main/resources")) {
-            exclude "universal-translator.forge.mixins.json"
-            exclude "META-INF/mods.toml"
-        }
-    }
-    // The metadata layer and a Forge layer may both contribute the same file name; the
-    // metadata copy is added first and therefore wins.
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 
     inputs.property "version", project.version
     // One expansion covering every format coordinate the module declares. Registering a separate
@@ -411,9 +244,7 @@ tasks.withType(JavaCompile).configureEach {
 // it lists exists. It found this family after the fact — the committed 1.20.1/1.20.4/1.20.6 NeoForge JARs
 // carried InGameHudStatusIndicatorMixin unlisted — so the metadata layers are checked here from now on.
 apply from: rootProject.file("gradle/fabric-mixin-config-verify.gradle")
-// The 26.x modules compile the Forge 26.x mixins against their own Minecraft classes; a target that is gone
-// there would only show up as a crash in the game.
-if (project.ext.neoforgeMetadataLayer == "26.x") {
-    project.ext.mixinTargetClasspath = files({ sourceSets.main.compileClasspath })
-    apply from: rootProject.file("gradle/mixin-target-verify.gradle")
-}
+// The shared mixins are compiled against each version's own Minecraft classes; a target that is gone there
+// would only show up as a crash in the game.
+ext.mixinTargetClasspath = files({ sourceSets.main.compileClasspath })
+apply from: rootProject.file("gradle/mixin-target-verify.gradle")

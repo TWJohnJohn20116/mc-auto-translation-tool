@@ -47,14 +47,14 @@ tasks.matching { it.name == "jar" || it.name == "remapJar" || it.name == "source
 def modmenuFactoryStubSignature = "createScreen(Screen parent);"
 def modmenuFactoryOverride = "public Screen createScreen(Screen parent)"
 // The second name in the same contract: the entrypoint interface's method. It was outside the guard,
-// so renaming it in both stubs and both call sites at once kept every task green — @Override holds
+// so renaming it in the stub and the call site at once kept every task green — @Override holds
 // against the stub itself — and only Mod Menu's mod list would have failed with AbstractMethodError.
 // Where the name comes from: com.terraformersmc.modmenu.api.ModMenuApi declares
 // `ConfigScreenFactory<?> getModConfigScreenFactory()`; re-check it against the artifact whenever Mod
 // Menu is upgraded, together with createScreen (see platforms/fabric/modmenu/README.md).
 def modmenuApiStubSignature = "ConfigScreenFactory<?> getModConfigScreenFactory();"
 def modmenuApiOverride = "public ConfigScreenFactory<?> getModConfigScreenFactory()"
-def contractFamilies = ["yarn", "mojmap"]
+def contractFamilies = ["mojmap"]
 def contractStubs = contractFamilies.collect { family ->
     new File(modmenuRoot, "api/${family}/src/main/java/com/terraformersmc/modmenu/api/ConfigScreenFactory.java")
 }
@@ -66,7 +66,7 @@ def contractIntegrations = contractFamilies.collect { family ->
 }
 tasks.register("verifyModMenuContract") {
     group = "verification"
-    description = "Checks both Mod Menu stubs and both call sites against the pinned Mod Menu names."
+    description = "Checks the Mod Menu stubs and the call site against the pinned Mod Menu names."
     inputs.files(contractStubs + contractApiStubs + contractIntegrations)
     doLast {
         contractStubs.each { source ->

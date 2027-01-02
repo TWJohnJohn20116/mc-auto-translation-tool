@@ -146,8 +146,7 @@ public final class ClaudeTranslationProvider implements TranslationProvider {
             TranslationPrompt.Settings prompt,
             TranslationTuning tuning
     ) {
-        this.endpoint = EndpointPolicy.requireSafeEndpoint(
-                endpoint == null || endpoint.trim().isEmpty() ? DEFAULT_ENDPOINT : endpoint);
+        this.endpoint = EndpointPolicy.requireSafeEndpoint(normalizeEndpoint(endpoint));
         this.apiKey = ProviderSupport.requireCredential("Claude API key", apiKey);
         this.model = requireModel(model);
         this.http = http;
@@ -486,7 +485,7 @@ public final class ClaudeTranslationProvider implements TranslationProvider {
      * @return the sibling {@code /models} URL
      */
     static String modelsUrl(String endpoint) {
-        String base = endpoint == null ? "" : endpoint.trim();
+        String base = normalizeEndpoint(endpoint);
         while (base.endsWith("/")) {
             base = base.substring(0, base.length() - 1);
         }
@@ -494,6 +493,25 @@ public final class ClaudeTranslationProvider implements TranslationProvider {
             return base.substring(0, base.length() - MESSAGES_SUFFIX.length()) + MODELS_SUFFIX;
         }
         return base + MODELS_SUFFIX;
+    }
+
+    /**
+     * Completes the address relays advertise for this protocol: the bare host, which is what the
+     * official clients take, or the host with {@code /v1}. Posting to either answers 404.
+     */
+    static String normalizeEndpoint(String endpoint) {
+        String value = endpoint == null ? "" : endpoint.trim();
+        if (value.isEmpty()) {
+            return DEFAULT_ENDPOINT;
+        }
+        String path = value;
+        while (path.endsWith("/")) {
+            path = path.substring(0, path.length() - 1);
+        }
+        if (ProviderSupport.isBareHost(path)) {
+            return path + "/v1" + MESSAGES_SUFFIX;
+        }
+        return path.endsWith("/v1") ? path + MESSAGES_SUFFIX : value;
     }
 
     /** Joins every text fragment of the reply. */

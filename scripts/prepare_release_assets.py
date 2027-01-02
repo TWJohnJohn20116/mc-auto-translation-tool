@@ -40,14 +40,14 @@ class PreparationError(RuntimeError):
     pass
 
 
-#: 可安裝資產清單的檔名。網站測試以 `downloads/<版本>/release-assets.txt` 為 25 個可安裝檔名的權威。
+#: 可安裝資產清單的檔名。網站測試以 `downloads/<版本>/release-assets.txt` 為可安裝檔名的權威。
 MANIFEST_NAME = "release-assets.txt"
 
 
 def installable_manifest(names) -> str:
     """`release-assets.txt` 的內容：可安裝檔名排序後一行一個。
 
-    25 個「可直接安裝」的檔名包含發布階段合併出來的（fabric-all、五個 Forge 家族、六個 NeoForge 家族）
+    「可直接安裝」的檔名包含發布階段合併出來的（fabric-all、各個 Forge 與 NeoForge 家族）
     與其餘未合併的目標；這份清單是「文件 ↔ 真實資產」比對的唯一真憑實據；沒有它，四邊一起漂移也照樣全綠。
     """
     return "".join(f"{name}\n" for name in sorted(names))
@@ -92,22 +92,25 @@ def _minecraft_dependency_range(versions: tuple[str, ...]) -> str:
 LOADER_LABELS = {"forge": "Forge", "neoforge": "NeoForge"}
 
 FORGE_FAMILIES = (
-    # 檔名（output_range）沿用歷史標籤，因為它已經是已發布資產的名稱；依賴範圍則逐版本列出。
-    ReleaseFamily("forge", ("1.21", "1.21.1", "1.21.3", "1.21.4", "1.21.5"), "1.21-1.21.5"),
+    # 切點就是遊戲 API 變動的版本：1.21.2 的 GUI 渲染、1.21.5 的渲染管線、1.21.6 的 HUD、
+    # 1.21.9 的輸入事件、1.21.11 的識別碼。範圍跨過切點的兩版 payload 必然不同。
+    # Forge 沒有 1.21.2，所以 1.21.1 之後直接接 1.21.3。
+    ReleaseFamily("forge", ("1.21", "1.21.1"), "1.21-1.21.1"),
+    ReleaseFamily("forge", ("1.21.3", "1.21.4"), "1.21.3-1.21.4"),
     ReleaseFamily("forge", ("1.21.6", "1.21.7", "1.21.8"), "1.21.6-1.21.8"),
-    ReleaseFamily("forge", ("1.21.9", "1.21.10", "1.21.11"), "1.21.9-1.21.11"),
+    ReleaseFamily("forge", ("1.21.9", "1.21.10"), "1.21.9-1.21.10"),
     ReleaseFamily("forge", ("26.1", "26.1.1", "26.1.2"), "26.1-26.1.2"),
     # 26.4.1 是 26.4 的熱修復，payload 相同；兩版共用一顆，依賴範圍仍精確列出兩個版本。
     ReleaseFamily("forge", ("26.4", "26.4.1"), "26.4-26.4.1"),
 )
 
 # NeoForge 只在排除 metadata 後 payload 逐 entry 相同時才合併；以下每組都是這樣驗出來的。
-# 1.20.1、1.20.4、1.20.6、26.2、26.3 的位元組不同（或 API 層不同），保持各自一顆。
+# 1.20.1、1.20.4、1.20.6、1.21.5、1.21.11、26.2、26.3 的位元組不同（或 API 層不同），保持各自一顆。
 NEOFORGE_FAMILIES = (
     ReleaseFamily("neoforge", ("1.21", "1.21.1"), "1.21-1.21.1"),
-    ReleaseFamily("neoforge", ("1.21.2", "1.21.3", "1.21.4", "1.21.5"), "1.21.2-1.21.5"),
+    ReleaseFamily("neoforge", ("1.21.2", "1.21.3", "1.21.4"), "1.21.2-1.21.4"),
     ReleaseFamily("neoforge", ("1.21.6", "1.21.7", "1.21.8"), "1.21.6-1.21.8"),
-    ReleaseFamily("neoforge", ("1.21.9", "1.21.10", "1.21.11"), "1.21.9-1.21.11"),
+    ReleaseFamily("neoforge", ("1.21.9", "1.21.10"), "1.21.9-1.21.10"),
     ReleaseFamily("neoforge", ("26.1", "26.1.1", "26.1.2"), "26.1-26.1.2"),
     ReleaseFamily("neoforge", ("26.4", "26.4.1"), "26.4-26.4.1"),
 )
@@ -579,7 +582,7 @@ def _names_by_version(names, version: str, loader: str) -> dict[str, str]:
 def installable_names(names, version: str) -> list[str]:
     """`downloads/<version>` 的邏輯檔名 → 可安裝檔名，不建置也不解壓任何 JAR。
 
-    `prepare-release.yml` 只需要那 25 個檔名，先前卻為它把整支腳本跑了一遍：54 顆 JAR 被完整
+    `prepare-release.yml` 只需要那份檔名清單，先前卻為它把整支腳本跑了一遍：54 顆 JAR 被完整
     解壓、`fabric-all.jar` 被重建，那份產物立刻被丟掉，同一個版本隨後又在 `build.yml` 與
     `publish-release.yml` 各重建一次。檔名只取決於 `downloads/<version>` 的檔名與
     `FAMILIES_BY_LOADER`（`FORGE_FAMILIES` 加 `NEOFORGE_FAMILIES`），所以用檔名推導出與
@@ -738,7 +741,7 @@ def prepare_release(
         encoding="ascii",
         newline="\n",
     )
-    # 25 個「可直接安裝」的檔名包含發布階段合併出來的（fabric-all、五個 Forge 家族、六個 NeoForge 家族）與其餘未合併的目標；
+    # 「可直接安裝」的檔名包含發布階段合併出來的（fabric-all、各個 Forge 與 NeoForge 家族）與其餘未合併的目標；
     # 四份 README 與官網依賴這份由同一批產物推導的清單，讓文件與網站測試有一個真的產生者：
     # 沒有這份檔案時，任何「文件 ↔ 真實資產」的比對都只是文件自我一致。
     manifest = output_dir / MANIFEST_NAME

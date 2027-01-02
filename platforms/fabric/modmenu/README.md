@@ -20,7 +20,7 @@ list.
 | `ModMenuApi`'s entrypoint method | `modmenu.gradle` → `modmenuApiStubSignature` | `ConfigScreenFactory<?> getModConfigScreenFactory();` |
 | The call site's entrypoint override | `modmenu.gradle` → `modmenuApiOverride` | `public ConfigScreenFactory<?> getModConfigScreenFactory()` |
 
-`verifyModMenuContract` (part of `check`) compares **both** stub files and **both** integration classes
+`verifyModMenuContract` (part of `check`) compares the stub files and the integration class
 against those four constants. The stub itself is not the source of truth: a check that only greps the
 stub passes whenever the stub and the call site are renamed to the same wrong name, which is the one
 direction `@Override` cannot catch. Keeping the record in `modmenu.gradle` means such a rename has to
@@ -37,8 +37,7 @@ thing that would have noticed.
    above together, in one commit.
 3. Confirm the package names are unchanged (`com.terraformersmc.modmenu.api`), since that is what the
    `jar` exclusion and `fabric.mod.json`'s `modmenu` entrypoint rely on.
-4. Confirm `net.minecraft.client.gui.screen.Screen` (Yarn families) and
-   `net.minecraft.client.gui.screens.Screen` (Mojmap families) are still the `Screen` the entrypoint
+4. Confirm `net.minecraft.client.gui.screens.Screen` is still the `Screen` the entrypoint
    hands over.
 5. Nothing else in the repository compares the stub against the library. If a `modCompileOnly`
    `com.terraformersmc:modmenu` dependency is ever added, delete this file's step 1-4 and let the

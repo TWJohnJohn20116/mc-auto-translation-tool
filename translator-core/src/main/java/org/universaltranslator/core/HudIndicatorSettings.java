@@ -40,6 +40,7 @@ public final class HudIndicatorSettings {
     private final HudIndicatorVisibility visibility;
     private final int offsetX;
     private final int offsetY;
+    private final boolean chatMarks;
 
     /**
      * Full constructor.
@@ -58,7 +59,8 @@ public final class HudIndicatorSettings {
             HudIndicatorContent content,
             HudIndicatorVisibility visibility,
             int offsetX,
-            int offsetY) {
+            int offsetY,
+            boolean chatMarks) {
         this.indicator = indicator;
         // Never null: the HUD mixins call isRight()/isBottom() on it every frame.
         this.corner = corner == null ? HudIndicatorCorner.TOP_LEFT : corner;
@@ -71,6 +73,7 @@ public final class HudIndicatorSettings {
         this.margin = bounded(margin, MIN_MARGIN, MAX_MARGIN);
         this.offsetX = bounded(offsetX, MIN_OFFSET, MAX_OFFSET);
         this.offsetY = bounded(offsetY, MIN_OFFSET, MAX_OFFSET);
+        this.chatMarks = chatMarks;
     }
 
     /**
@@ -88,7 +91,7 @@ public final class HudIndicatorSettings {
             HudIndicatorContent content,
             HudIndicatorVisibility visibility) {
         this(indicator, corner, size, margin, color, content, visibility,
-                DEFAULT_OFFSET, DEFAULT_OFFSET);
+                DEFAULT_OFFSET, DEFAULT_OFFSET, true);
     }
 
     /**
@@ -172,5 +175,10 @@ public final class HudIndicatorSettings {
     /** Vertical drag offset from the corner anchor. See {@link #getOffsetX()} for the anchor rule. */
     public int getOffsetY() {
         return offsetY;
+    }
+
+    /** Whether chat messages still being translated, or failed, are marked. Independent of the indicator. */
+    public boolean isChatMarks() {
+        return chatMarks;
     }
 }

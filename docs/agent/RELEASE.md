@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | git `downloads/<version>/release-assets.txt` | 只有可安裝 JAR 的檔名清單（排序、去重），是 PR 審查過的權威 | 永久（只留目前 `mod_version`） |
 | Actions artifact `prepared-release-<version>` | 54 顆原始目標 JAR、完整 JAR 的 `SHA256SUMS.txt`、同一份 `release-assets.txt` | 30 天 |
-| GitHub Release `v<version>` | 縮減後的 25 顆可直接安裝 JAR 加 `SHA256SUMS.txt`（26 個資產） | 永久 |
+| GitHub Release `v<version>` | 縮減後的 30 顆可直接安裝 JAR 加 `SHA256SUMS.txt`（31 個資產） | 永久 |
 
 `downloads/` **不再追蹤任何 JAR 或分片**；`.gitignore` 擋下 `downloads/**/*.jar`、`downloads/**/*.jar.part-*` 與 `*.jar.part-*`。Actions artifact 與 Release 都能直接存放大檔，新流程不再產生 `.part-aa` 分片；`scripts/release_layout.py` 與其分片解析只為舊資產、手動參考工具與既有單元測試保留。
 
@@ -42,7 +42,7 @@ Release 由 `.github/workflows/publish-release.yml` 自動建立，**不要手�
    - 用 `scripts/ci/find_prepared_release.py` 查詢 `actions/artifacts?name=prepared-release-<version>`，只接受 `workflow_run.head_branch` 為 `main`（正式重建）或目前分支（乾跑）的候選，選最新且未過期的一筆；`gh run download <run_id> -n prepared-release-<version>` 取回到 runner 的暫存目錄。feature 分支產生的同版本 artifact 不會被 main 的重建採用。
    - 先 `cmp` artifact 內的 `release-assets.txt` 與版控 `downloads/<version>/release-assets.txt`；不同就失敗（代表合併的清單不是這個 artifact 的那一批）。
    - 用 `scripts/verify_release_jars.py --checksum-file <prepared>/SHA256SUMS.txt --require-complete-checksums` 驗證原始 JAR 與 checksum 覆蓋。
-   - 用 `scripts/prepare_release_assets.py --release-dir <prepared> --output-dir <assets> --version <version>` 縮減成 25 顆可安裝 JAR（Fabric 1、Forge 13、NeoForge 11）加新的 `SHA256SUMS.txt`；再跑一次 `verify_release_jars.py`，並把實際推導出的 `release-assets.txt` 與版控清單 `cmp`。
+   - 用 `scripts/prepare_release_assets.py --release-dir <prepared> --output-dir <assets> --version <version>` 縮減成 30 顆可安裝 JAR（Fabric 1、Forge 16、NeoForge 13）加新的 `SHA256SUMS.txt`；再跑一次 `verify_release_jars.py`，並把實際推導出的 `release-assets.txt` 與版控清單 `cmp`。
    - 比對四份 README 的檔名與真實可安裝資產；建立或更新 GitHub Release，上傳可安裝 JAR 與 checksum，清理舊的多餘 `.jar`，套用 prerelease／latest 規則。版本號含 `-` 或 `_` 視為 prerelease。
    - 發布目標清單只有 `prepare-release.yml` 的 `TARGETS_JSON` 一份；`publish-release.yml` 沒有手寫 expected 陣列，原始目標數由 artifact 的 `SHA256SUMS.txt` 行數與實際 JAR 數互相驗證，可安裝資產數由 `assets == jars + 1` 與 `checksum_lines == jars` 驗證。改發布內容就重跑 `prepare-release`，不要在 workflow 裡手寫清單或數字。
    - Fabric 以 `fabric-all` 嵌套 53 個精確實作；Forge／NeoForge 只在排除載入器 metadata 後 payload 逐 entry 相同、其餘 metadata 逐字一致時，才由 `scripts/prepare_release_assets.py` 的 `FORGE_FAMILIES`／`NEOFORGE_FAMILIES` 合併成族群 JAR。Minecraft 範圍是各成員精確 restriction 的聯集，NeoForge 的 `neoforge` 相依範圍取各成員原始範圍的聯集、`loaderVersion` 取最小下限。不可把多套同 `modId` 實作塞進同一個 JAR，也不可合併 payload 不同或 API 不相容的版本。新增或調整家族時同步更新家族宣告、四份 README、網站與文件。

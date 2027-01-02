@@ -1,5 +1,10 @@
 package org.universaltranslator.core;
 
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * Cache abstraction shared by memory-only and privacy-conscious disk stores.
  *
@@ -46,5 +51,48 @@ public interface TranslationStore {
      * the last changes durable. Memory-only stores have nothing to write and keep the default.
      */
     default void flush() {
+    }
+
+    /** Whether the entries are kept when the game closes. */
+    default boolean isPersistent() {
+        return false;
+    }
+
+    /** Whether everything stored can be read without waiting for the disk. */
+    default boolean isLoaded() {
+        return true;
+    }
+
+    /** Size of the file, or -1 without one. */
+    default long bytes() {
+        return -1L;
+    }
+
+    /** A copy of the entries by the SHA-256 digest of their key, the newest last. */
+    default Map<String, String> stored() {
+        return new LinkedHashMap<String, String>();
+    }
+
+    /** Removes entries by the digest of their key. A file follows with the next {@link #flush()}. */
+    default void forget(Collection<String> digests) {
+    }
+
+    /** Puts back entries that {@link #stored()} had returned. */
+    default void restore(Map<String, String> entries) {
+    }
+
+    /**
+     * What the owner keeps beside the entries: under a readable name that starts with a control
+     * character, exempt from the bound of the store and untouched by {@link #clear()}.
+     */
+    default Map<String, String> records() {
+        return Collections.emptyMap();
+    }
+
+    /**
+     * Changes such records; {@code null} removes one. A file follows with the next {@link #flush()}.
+     * A store without a file has nowhere to keep them and does nothing.
+     */
+    default void keep(Map<String, String> records) {
     }
 }

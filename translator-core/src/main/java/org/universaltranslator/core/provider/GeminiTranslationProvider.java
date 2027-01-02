@@ -605,7 +605,14 @@ public final class GeminiTranslationProvider implements TranslationProvider {
         if (marker >= 0) {
             base = base.substring(0, marker + "/models".length());
         }
-        return base;
+        while (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        // Relays advertise the host alone or with the version; the collection lies below both.
+        if (ProviderSupport.isBareHost(base)) {
+            return base + "/v1beta/models";
+        }
+        return base.endsWith("/v1beta") || base.endsWith("/v1") ? base + "/models" : base;
     }
 
     /**

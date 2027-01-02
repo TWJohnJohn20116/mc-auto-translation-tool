@@ -1,0 +1,36 @@
+// The language files for Minecraft 1.12.2 and before, which have one line with an equals sign for each text instead of
+// JSON. Up to 1.10.2 the country in their names is in capitals. Needs gameVersion and layers.gradle.
+//
+//     apply from: new File(sharedRoot, "lang/lang-files.gradle")
+//     sourceSets.main.resources.srcDir project.ext.langFiles
+import groovy.json.JsonSlurper
+
+def jsonRoot = new File(buildscript.sourceFile.parentFile, "json/assets/universal_translator/lang")
+def target = project.ext.generatedDir("lang-files")
+def capitals = project.ext.isBefore(project.ext.gameVersion, "1.11")
+tasks.create("writeLangFiles") {
+    description = "Writes the language files in the format of Minecraft ${project.ext.gameVersion}."
+    inputs.dir(jsonRoot)
+    inputs.property("capitals", capitals)
+    outputs.dir(target)
+    doLast {
+        project.delete(target)
+        def directory = new File(target, "assets/universal_translator/lang")
+        directory.mkdirs()
+        jsonRoot.listFiles().findAll { it.name.endsWith(".json") }.each { source ->
+            def lines = new JsonSlurper().parse(source, "UTF-8").collect { key, text ->
+                // Such a text would end up cut off in the game.
+                if (key.contains("=") || key.startsWith("#") || text =~ /[\r\n]/) {
+                    throw new GradleException("${source.name}: '${key}' does not fit in one line of a .lang file")
+                }
+                return "${key}=${text}"
+            }
+            def code = source.name.substring(0, source.name.length() - ".json".length())
+            if (capitals) {
+                code = code.replaceAll(/_[a-z]+$/) { it.toUpperCase(Locale.ROOT) }
+            }
+            new File(directory, "${code}.lang").setText(lines.join("\n") + "\n", "UTF-8")
+        }
+    }
+}
+project.ext.langFiles = files(target) { builtBy "writeLangFiles" }

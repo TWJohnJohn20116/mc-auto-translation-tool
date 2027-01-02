@@ -472,8 +472,9 @@ async function fabricVersionMap() {
   );
   for (const [, path] of settings.matchAll(/"platform-fabric-[^"]+"\s*:\s*"([^"]+)"/g)) {
     const versioned = path.match(/^platforms\/fabric\/([^/]+)\/versions\/([^/]+)$/);
-    if (versioned && map.has(versioned[1])) {
-      map.get(versioned[1]).push(versioned[2]);
+    const bundle = versioned?.[1];
+    if (versioned && map.has(bundle)) {
+      map.get(bundle).push(versioned[2]);
       continue;
     }
     const modern = path.match(/^platforms\/fabric\/26\.x\/(\d[^/]*)$/);
@@ -1114,7 +1115,7 @@ const FORGE_FAMILY_GUIDES = [
   "../../docs/en/USER_GUIDE.md",
 ];
 // 26.2、26.3 各自有單列（`Forge 65.1.1`／`66.1.0`），不採 `版本＝Forge 版本` 的家族對照格式；
-// 26.4 與 26.4.1 已合併為一族，三語 USER_GUIDE 以「26.4＝67.0.0、26.4.1＝68.0.2」逐版列出，
+// 26.4 與 26.4.1 已合併為一族，三語 USER_GUIDE 以「26.4＝67.0.0、26.4.1＝68.0.0」逐版列出，
 // 下面的斷言仍逐版本比對，不是略過檢查。
 const FORGE_FAMILY_STANDALONE = new Set(["26.2", "26.3"]);
 

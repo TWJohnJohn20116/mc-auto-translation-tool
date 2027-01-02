@@ -129,7 +129,7 @@ Find your Minecraft version, then your loader. **You only need one file.**
 > **On Fabric, check two things first:**
 >
 > 1. You need Fabric Loader **0.19.3 or newer**, or **0.20.1 or newer** for Minecraft 26.4 and 26.4.1. The mod will not load on an older Loader.
-> 2. Install the **Fabric API** build for your game version as well.
+> 2. On Minecraft 1.16 and later, install the **Fabric API** build for your game version as well; 1.13–1.15.2 do not need it.
 >
 > Forge and NeoForge need no other mods.
 
@@ -143,7 +143,6 @@ Find your Minecraft version, then your loader. **You only need one file.**
 
 This JAR contains **53 exact-version implementations**: 1.13, 1.13.1, 1.13.2; 1.14–1.14.4, 1.15–1.15.2; 1.16–1.16.5; 1.17, 1.17.1, 1.18, 1.18.1, 1.18.2; 1.19–1.19.4; 1.20–1.20.6; 1.21–1.21.11; 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1. A game version outside that list has no implementation to load. Fabric Loader picks the matching one at startup.
 
-- 1.14–1.14.2 has only a bootstrap implementation without the full settings screen. Use 1.14.3 or newer if you can.
 - Fabric / Ornithe for 1.3.1–1.12.2 is not part of this release. You can build 41 of those versions from source; see the [building guide](BUILDING.md).
 
 </details>
@@ -201,7 +200,7 @@ The first run downloads about 502 MB in the background. Keep playing; you will s
 | <kbd>F8</kbd> | Turn translation on or off |
 | <kbd>U</kbd> | Open translation settings |
 
-You can change both keys in the game's key-binding settings (on Fabric 1.13–1.13.2, edit `settings-key` and `toggle-key` in `config/universal-translator.properties`). The “Translation settings” button at the top right of the title screen opens the same page, and so does the mods list if you have Mod Menu.
+You can change both keys in the game's key-binding settings. The speech-bubble icon to the right of the search box on the Language screen opens the same page, and so does the mods list if you have Mod Menu.
 
 ## Privacy
 

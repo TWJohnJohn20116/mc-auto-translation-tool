@@ -13,11 +13,6 @@ ext.neoforgeDependencyRange = "[20.4.251,20.5.0)"
 ext.neoforgeMinecraftRange = "[1.20.4,1.20.5)"
 ext.neoforgeLoaderMetadataName = "mods.toml"
 ext.neoforgeJavaRelease = 17
-ext.neoforgeEntryLayer = "1.20.2-1.20.4"
-ext.neoforgeMetadataLayer = "1.20-1.20.4"
-ext.neoforgeForgeSharedRoot = "platforms/forge/modern/shared"
-ext.neoforgeForgeLayers = ["common", "family/1.19.2-plus"]
-ext.neoforgeForgeExtraRoots = ["platforms/forge/modern/1.20.1"]
 ext.neoforgePackFormat = 22
 
 apply from: rootProject.file("platforms/neoforge/shared.gradle")

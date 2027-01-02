@@ -157,6 +157,16 @@ public final class TranslationKindPolicy {
         return GROUPS.keySet().toArray(new String[0]);
     }
 
+    /** The surfaces a group or a single name stands for; empty for anything else. */
+    public static Set<TextKind> kinds(String name) {
+        Set<TextKind> group = GROUPS.get(name);
+        if (group != null) {
+            return Collections.unmodifiableSet(group);
+        }
+        TextKind single = TextKind.fromKey(name);
+        return single == null ? Collections.<TextKind>emptySet() : Collections.singleton(single);
+    }
+
     /** Every name the field accepts: groups first, then the individual surfaces. */
     public static String[] entries() {
         List<String> names = new ArrayList<String>(GROUPS.keySet());
