@@ -1175,75 +1175,20 @@ tasks.register("validateSharedPlatformLayouts") {
             )
         }
 
-        // The HUD label caches differ only in the translation call they wrap: the activity key
-        // and the refresh interval are the same value in all of them and live in HudLabelCache, which
-        // is what stopped the four copies from drifting apart by 1000L at a time.
-        def hudLabelCaches = [
-                "platforms/fabric/1.0-1.8/shared/common/src/main/java/org/universaltranslator/fabric/HudLabels.java"
-        ]
-        def ownRefreshConstant = ~/(?m)^\s*(?:private|public|protected)\s+static\s+final\s+long\s+\w*REFRESH\w*\s*=\s*\d+/
-        def hudProblems = hudLabelCaches.findAll { source ->
-            def text = file(source).getText("UTF-8")
-            if (!text.contains("HudLabelCache.REFRESH_MILLIS")) {
-                return true
-            }
-            if (!text.contains("HudLabelCache.ACTIVITY_KEY")) {
-                return true
-            }
-            return ownRefreshConstant.matcher(text).find()
+        // One painter draws the HUD label of every version and refreshes it at the interval in HudLabelCache. Four copies
+        // with an interval of their own once drifted apart by 1000L at a time, so the next literal is a red light too.
+        def hudPainter = "platforms/shared/client/common/src/main/java/org/universaltranslator/fabric/HudCapsulePainter.java"
+        if (!file(hudPainter).getText("UTF-8").contains("HudLabelCache.REFRESH_MILLIS")) {
+            throw new GradleException("${hudPainter} must take its refresh interval from HudLabelCache.REFRESH_MILLIS")
         }
-        if (!hudProblems.isEmpty()) {
-            throw new GradleException(
-                    "HUD label caches must take the activity key and the refresh interval from " +
-                            "HudLabelCache instead of declaring their own:\n" + hudProblems.join("\n"))
-        }
-
-        // The list above only proves that those files agree. Another HUD label cache that spells
-        // the key out again is invisible to it: the build stays green and the new copy keeps
-        // resolving a key that no lang file has after the next rename, which is how the four copies
-        // drifted apart in the first place. So the literal is scanned for instead of enumerated; it
-        // may only appear where HudLabelCache itself defines it. Both directions throw, because an
-        // entry left behind after the last copy is fixed would let the gap reopen unnoticed.
-        def hudActivityKey = "value.universal_translator.hud_content.activity"
-        def hudActivityKeySources = [
-                "translator-core/src/main/java/org/universaltranslator/core/HudLabelCache.java"
-        ]
-        // Same reasoning for the interval, and the empty list is deliberate: no file may declare a
-        // HUD label interval of its own any more, so the next literal is a red light immediately
-        // instead of being waved through by an enumeration nobody remembered to extend.
-        def hudLabelRefreshLiterals = []
         def hudOwnLabelRefresh = ~/(?m)^\s*(?:private|public|protected)\s+static\s+final\s+long\s+\w*(?:ACTIVITY|LABEL|HUD)\w*REFRESH\w*\s*=\s*\d+/
-        def hudActivityKeySites = new TreeSet<String>()
-        def hudLabelRefreshSites = new TreeSet<String>()
-        ["platforms", "translator-core/src/main/java"].each { String scanRoot ->
+        def undeclaredRefreshSites = ["platforms", "translator-core/src/main/java"].collectMany { String scanRoot ->
             fileTree(scanRoot) {
                 include "**/*.java"
                 exclude "**/build/**"
                 exclude "**/.gradle/**"
-            }.files.findAll { it.isFile() }.each { File source ->
-                def text = source.getText("UTF-8")
-                def path = relativePath(source).replace('\\', '/')
-                if (text.contains(hudActivityKey)) {
-                    hudActivityKeySites.add(path)
-                }
-                if (hudOwnLabelRefresh.matcher(text).find()) {
-                    hudLabelRefreshSites.add(path)
-                }
-            }
-        }
-        def undeclaredKeySites = hudActivityKeySites.findAll { !hudActivityKeySources.contains(it) }.sort()
-        def staleKeySites = hudActivityKeySources.findAll { !hudActivityKeySites.contains(it) }.sort()
-        if (!undeclaredKeySites.isEmpty() || !staleKeySites.isEmpty()) {
-            throw new GradleException(
-                    "The HUD activity label key must be read from HudLabelCache.ACTIVITY_KEY; the raw " +
-                            "literal may only stay in the files hudActivityKeySources names.\n" +
-                            "Spelling it out outside that list: " +
-                            (undeclaredKeySites.isEmpty() ? "none" : undeclaredKeySites.join(", ")) + "\n" +
-                            "Listed but no longer spelling it, so drop the entry: " +
-                            (staleKeySites.isEmpty() ? "none" : staleKeySites.join(", ")))
-        }
-        def undeclaredRefreshSites = hudLabelRefreshSites.findAll {
-            !hudLabelRefreshLiterals.contains(it)
+            }.files.findAll { hudOwnLabelRefresh.matcher(it.getText("UTF-8")).find() }
+                    .collect { relativePath(it).replace('\\', '/') }
         }.sort()
         if (!undeclaredRefreshSites.isEmpty()) {
             throw new GradleException(
@@ -1939,15 +1884,12 @@ tasks.register("verifyPublishedRelease") {
 // be evaluated and ${...} placeholders never need expanding.
 tasks.register("validateResourceMetadata") {
     group = "verification"
-    description = "Checks the shared fabric.mod.json authors value, the legacy .lang key sets and the one mod-list icon."
+    description = "Checks the shared fabric.mod.json authors value, the keys of the three languages and the one mod-list icon."
 
     // The one canonical value; the launcher, Modrinth and CurseForge all show it verbatim.
     def expectedAuthors = "我小张7272635"
     def langRoot = file("platforms/shared/lang")
     def jsonLangDir = new File(langRoot, "json/assets/universal_translator/lang")
-    def legacyLangDirs = ["legacy"].collect {
-        new File(langRoot, "${it}/assets/universal_translator/lang")
-    }
     def metadataFiles = fileTree(rootDir) {
         include "platforms/**/src/**/fabric.mod.json"
         exclude "**/build/**"
@@ -1980,21 +1922,14 @@ tasks.register("validateResourceMetadata") {
     inputs.files(iconFiles)
     inputs.files(logoMetadataFiles)
 
-    // A .lang line is `key=value`; MC's reader skips blank lines and `#` comments, and so does this.
-    def readLang = { File source ->
-        def entries = [:]
-        source.getText("UTF-8").readLines().each { line ->
-            def trimmed = line.trim()
-            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
-                return
-            }
-            def separator = trimmed.indexOf("=")
-            if (separator > 0) {
-                entries.put(trimmed.substring(0, separator).trim(), trimmed.substring(separator + 1))
-            }
-        }
-        return entries
+    // Versions before 1.13 read .lang files, which lang-files.gradle writes from the JSON. One written by hand would
+    // be a second copy that nobody keeps up to date.
+    def handWrittenLang = fileTree(rootDir) {
+        include "platforms/**/*.lang"
+        exclude "**/build/**"
+        exclude "**/.gradle/**"
     }
+    inputs.files(handWrittenLang)
 
     doLast {
         def problems = []
@@ -2008,52 +1943,28 @@ tasks.register("validateResourceMetadata") {
                 problems << "${metadata}: authors is ${authors.group(1).trim()}, expected [\"${expectedAuthors}\"]"
             }
         }
+        handWrittenLang.each { source ->
+            problems << "${source}: written by hand; platforms/shared/lang/lang-files.gradle makes these from the JSON"
+        }
+        def reference = null
         ["en_us", "zh_cn", "zh_tw"].each { locale ->
             def jsonFile = new File(jsonLangDir, "${locale}.json")
             if (!jsonFile.isFile()) {
                 problems << "${jsonFile}: missing"
                 return
             }
-            def reference = new groovy.json.JsonSlurper().parse(jsonFile, "UTF-8")
-            def seen = []
-            legacyLangDirs.each { directory ->
-                if (!directory.isDirectory()) {
-                    problems << "${directory}: missing"
-                    return
-                }
-                def wanted = (locale + ".lang").toLowerCase(Locale.ROOT)
-                def matching = directory.listFiles().findAll {
-                    it.isFile() && it.name.toLowerCase(Locale.ROOT) == wanted
-                }
-                if (matching.isEmpty()) {
-                    problems << "${directory}: no ${locale}.lang, so MC finds none of those keys"
-                }
-                matching.each { candidate ->
-                    def entries = readLang(candidate)
-                    def missing = reference.keySet() - entries.keySet()
-                    def extra = entries.keySet() - reference.keySet()
-                    if (!missing.isEmpty()) {
-                        problems << "${candidate}: ${missing.size()} keys missing from ${jsonFile.name} " +
-                                "(${missing.take(5).join(', ')})"
-                    }
-                    if (!extra.isEmpty()) {
-                        problems << "${candidate}: ${extra.size()} keys not in ${jsonFile.name} " +
-                                "(${extra.take(5).join(', ')})"
-                    }
-                    // Every copy of one locale has to be the same text; a name in the other case is a second copy.
-                    if (!seen.isEmpty()) {
-                        def firstFile = seen.get(0).get(0)
-                        def firstEntries = seen.get(0).get(1)
-                        def drifted = entries.findAll { key, value ->
-                            firstEntries.containsKey(key) && firstEntries.get(key) != value
-                        }.keySet()
-                        if (!drifted.isEmpty()) {
-                            problems << "${candidate}: ${drifted.size()} values differ from ${firstFile.name} " +
-                                    "(${drifted.take(5).join(', ')})"
-                        }
-                    }
-                    seen << [candidate, entries]
-                }
+            def keys = new groovy.json.JsonSlurper().parse(jsonFile, "UTF-8").keySet()
+            if (reference == null) {
+                reference = keys
+                return
+            }
+            def missing = reference - keys
+            def extra = keys - reference
+            if (!missing.isEmpty()) {
+                problems << "${jsonFile}: ${missing.size()} keys of en_us.json are missing (${missing.take(5).join(', ')})"
+            }
+            if (!extra.isEmpty()) {
+                problems << "${jsonFile}: ${extra.size()} keys are not in en_us.json (${extra.take(5).join(', ')})"
             }
         }
         // One icon file next to a real PNG, and every declaration pointing at that one file.
@@ -2095,7 +2006,7 @@ tasks.register("validateResourceMetadata") {
         }
         if (!problems.isEmpty()) {
             throw new GradleException(
-                    "Resource metadata drifted (authors, legacy language keys or the mod-list icon):\n" + problems.join("\n"))
+                    "Resource metadata drifted (authors, language keys or the mod-list icon):\n" + problems.join("\n"))
         }
     }
 }
