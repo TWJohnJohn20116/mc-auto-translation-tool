@@ -19,6 +19,14 @@ import java.util.Deque;
 public final class GamePainter {
     /** Nearer than the items of the hotbar, and what the game itself uses for tooltips. */
     private static final float ON_TOP = 400.0F;
+    /**
+     * How much nearer whatever the game draws is than what is there already.
+     *
+     * <p>Rectangles carry their place in their corners and the game gets it from OpenGL, and the graphics card does not
+     * arrive at the same depth on both ways. At the same one, text vanished behind the button it is on. This is well
+     * above such errors, and thousands of steps are still less than what other parts of the game keep between them.
+     */
+    private static final float STEP = 1.0F / 128.0F;
 
     /** Rectangles that have not been drawn yet, or null. */
     private BufferBuilder pending;
@@ -66,9 +74,10 @@ public final class GamePainter {
         }
     }
 
-    /** Lets the game draw at the current place. */
+    /** Lets the game draw at the current place, in front of what has been drawn and behind what follows. */
     void game(Runnable drawing) {
         flush();
+        z += STEP;
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(x, y, z);
@@ -76,6 +85,7 @@ public final class GamePainter {
             drawing.run();
         } finally {
             GL11.glPopMatrix();
+            z += STEP;
         }
     }
 
