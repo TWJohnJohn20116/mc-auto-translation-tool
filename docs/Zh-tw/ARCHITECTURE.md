@@ -20,14 +20,14 @@ flowchart TD
     end
 
     subgraph Layer2 [第 2 層：跨版本共用層 Shared Layers]
-        SharedFab["platforms/fabric/shared/client<br/>(Fabric 1.12.2 以上的入口類別、事件與建置腳本)"]
-        SharedClient["platforms/shared/client<br/>(Fabric / Forge / NeoForge 1.12.2 以上共用畫面、HUD 與 mixin)"]
+        SharedFab["platforms/fabric/shared/client<br/>(Fabric 的入口類別、事件與建置腳本)"]
+        SharedClient["platforms/shared/client<br/>(Fabric / Forge / NeoForge 共用的畫面、HUD 與 mixin)"]
         SharedForge["platforms/forge/shared<br/>(Forge 入口類別、事件與 mixin 設定)"]
     end
 
     subgraph Layer3 [第 3 層：版本轉接層 Version Adapters]
-        V_FabOrnithe["Fabric 1.3.1 ~ 1.12.1<br/>(Ornithe Calamus / Feather)"]
-        V_FabModern["Fabric 1.12.2 ~ 26.4.1<br/>(Loom；以 Mojang 名稱編譯)"]
+        V_FabOrnithe["Fabric 1.3.1 ~ 1.13.2<br/>(Loom；自備名稱表，Ornithe／Legacy Fabric 中介名稱)"]
+        V_FabModern["Fabric 1.14 ~ 26.4.1<br/>(Loom；以 Mojang 名稱編譯)"]
         V_ForgeLegacy["Legacy Forge 1.8.9 / 1.12.2<br/>(ForgeGradle 2／3, 專屬專案)"]
         V_ForgeModern["Modern Forge 1.16.5 ~ 26.4.1<br/>(ForgeGradle 5 / NeoDev)"]
         V_NeoForge["NeoForge 1.20.1 ~ 26.4.1<br/>(ModDev Gradle)"]
@@ -58,10 +58,10 @@ flowchart TD
 | 目錄路徑 | 模組定位 | 支援 Minecraft 版本 | Mod Loader | 目標 Java | 構建工具 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `translator-core/` | 翻譯核心引擎 | 全版本通用 | 無（純 Java） | **Java 8** | Gradle (java-library) |
-| `platforms/forge/legacy/1.8.9/` | 舊版 Forge | 1.8.9 | Forge | **Java 8** | Gradle 4.9 (FG 2.1) |
+| `platforms/forge/legacy/1.8.9/` | 舊版 Forge | 1.8.9 | Forge | **Java 8** | Gradle 2.14.1 (FG 2.1) |
 | `platforms/forge/legacy/1.12.2/` | 舊版 Forge | 1.12.2 | Forge | **Java 8** | Gradle 4.10.3 (FG 3.0) |
-| `platforms/fabric/1.0-1.8/` | 古早 Fabric | 1.3.1 ~ 1.8.8 (26 個版本) | Ornithe Fabric | **Java 8** | Loom Ornithe |
-| `platforms/fabric/1.8-1.12/` | 中期 Fabric | 1.8.9 ~ 1.12.1，合併 JAR 另含 1.12.2 (15 個版本) | Ornithe Fabric | **Java 8** | Loom Ornithe |
+| `platforms/fabric/1.0-1.8/` | 古早 Fabric | 1.3.1 ~ 1.8.8 (26 個版本) | Ornithe Fabric | **Java 8** | Fabric Loom 1.17 |
+| `platforms/fabric/1.8-1.12/` | 中期 Fabric | 1.8.9 ~ 1.12.2 (15 個版本) | Ornithe Fabric | **Java 8** | Fabric Loom 1.17 |
 | `platforms/fabric/1.13/` | 扁平化轉折 | 1.13, 1.13.1, 1.13.2 | Ornithe / LegacyFabric | **Java 8** | Fabric Loom 1.17 |
 | `platforms/fabric/1.14-1.15/` | 官方早期 Loom | 1.14.0 ~ 1.15.2 (8 個版本) | Fabric Loom | **Java 8** | Fabric Loom 1.17 |
 | `platforms/fabric/1.16/versions/`（1.16–1.16.5 共 6 個）| 1.16 家族 | 1.16 ~ 1.16.5 (6 個版本) | Fabric Loom | **Java 8** | Fabric Loom 1.17 |
@@ -94,13 +94,13 @@ flowchart TD
 **完全不需要！** 專案採用了 **Gradle sourceSets 階層疊加** 機制：
 1. **純邏輯層**：全部寫在 `translator-core/`。翻譯演算法、字串過濾、正則匹配改動時，**全平台 60+ 版本自動同步生效**。
 2. **UI 與渲染層**：
-   - 1.12.2 以上使用下面第 4 項的共用層；1.12.1 以前的來源在各自版本樹的 `shared/`。
-   - 子專案（例如 `platforms/fabric/1.19/versions/1.19.4`）內部只有 `fabric.mod.json` 與版本相依性宣告，其 Java 代碼是在編譯時直接掛載共用目錄的 sourceSet。
+   - 所有版本都使用下面第 4 項的共用層。
+   - 子專案（例如 `platforms/fabric/1.19/versions/1.19.4`）沒有自己的檔案，其 Java 代碼是在編譯時直接掛載共用目錄的 sourceSet。
 3. **Forge 共用層**：
-   - `platforms/forge/shared/` 只放 Forge 的入口類別、載入器事件與 mixin 設定；1.12.2 以上的畫面與翻譯都在下一項的共用層。
-4. **1.12.2 以上三載入器共用層**：
-   - 從 Minecraft 1.12.2 起，三個載入器都以 Mojang 名稱編譯（1.14.4 之前官方沒有公布名稱，共用程式用到的名稱列在 `platforms/fabric/shared/client/mappings/`，1.12.2 在 `platforms/shared/client/names/1.12.2/names.tiny`），所以畫面、執行環境、HUD 與 mixin 只有 `platforms/shared/client/` 一份；Fabric、Forge、NeoForge 各自只留入口類別與 metadata。
-   - `common/` 是所有版本相同的部分；`api/<版本範圍>/` 只放少數直接接觸遊戲 API 的薄類別，目錄名稱就是掛載規則，由 `platforms/shared/client/layers.gradle` 解讀。舊版只是名稱不同的類別與方法記在 `names/<版本範圍>/`，編譯前由 `names.gradle` 換名。Forge 1.12.2 沒有 mixin，由 `platforms/forge/legacy/1.12.2` 的 `GameTransformer` 在相同位置呼叫同一份程式。`validateDualLayerApiParity` 會擋下重複、缺少與內容不同步的檔案。
+   - `platforms/forge/shared/` 只放 Forge 的入口類別、載入器事件與 mixin 設定；畫面與翻譯都在下一項的共用層。
+4. **三載入器共用層**：
+   - 三個載入器的所有版本都以 Mojang 名稱編譯（1.14.4 之前官方沒有公布名稱，共用程式用到的名稱列在 `platforms/fabric/shared/client/mappings/`，Forge 1.8.9 與 1.12.2 在 `platforms/shared/client/names/<版本>/names.tiny`），所以畫面、執行環境、HUD 與 mixin 只有 `platforms/shared/client/` 一份；Fabric、Forge、NeoForge 各自只留入口類別與 metadata。
+   - `common/` 是所有版本相同的部分；`api/<版本範圍>/` 只放少數直接接觸遊戲 API 的薄類別，目錄名稱就是掛載規則，由 `platforms/shared/client/layers.gradle` 解讀。舊版只是名稱不同的類別與方法記在 `names/<版本範圍>/`，編譯前由 `names.gradle` 換名。Forge 1.8.9 與 1.12.2 沒有 mixin，由 `platforms/forge/legacy/shared` 的 `GameTransformer` 在相同位置呼叫同一份程式。`validateDualLayerApiParity` 會擋下重複、缺少與內容不同步的檔案。
 5. **NeoForge 座標層**：
    - `platforms/neoforge/<版本>/build.gradle` 只有座標（Minecraft 版本、NeoForge 版本、Java release 與載入器相依範圍）；
      所有 `sourceSets`、資源與編譯設定都在 `platforms/neoforge/shared.gradle`。

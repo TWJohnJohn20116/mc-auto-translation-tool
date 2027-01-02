@@ -10,9 +10,9 @@ Minecraft 1.8.9 與 1.12.2 的官方構建外掛為 **ForgeGradle 2.x / 3.x**，
 * `1.8.9/`: Forge 1.8.9-11.15.1.2318 (Java 8)
 * `1.12.2/`: Forge 1.12.2-14.23.5.2860 (Java 8)
 
-`1.12.2/` 的畫面、執行環境與翻譯來自 `platforms/shared/client`，這裡只有入口、把遊戲接上共用程式的 `GameHooks`，
-以及代替 mixin 的 `GameTransformer`；每個插入位置由 `verifyHooks` 在建置時檢查。`1.8.9/` 仍使用
-`platforms/forge/shared/legacy-common` 的舊介面。
+畫面、執行環境與翻譯來自 `platforms/shared/client`，`shared/` 只有入口、把遊戲接上共用程式的 `GameHooks`，
+以及代替 mixin 的 `GameTransformer`；每個插入位置由 `verifyHooks` 在建置時檢查。兩個版本目錄各自只留下遊戲不同的部分：
+`ForgeEvents`（載入器事件）與 `OwnHooks`（只屬於該版本的插入位置）。
 
 ## 編譯方式
 

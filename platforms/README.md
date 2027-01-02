@@ -10,10 +10,9 @@ platforms/
 │  ├─ 1.0-1.8/            # Ornithe Fabric (Minecraft 1.3.1 through 1.8.8, 26 versions)
 │  │  ├─ versions/
 │  │  └─ bundle/          # Aggregates 1.3.1~1.8.8
-│  ├─ 1.8-1.12/           # Ornithe Fabric (Minecraft 1.8.9 through 1.12.1, 14 versions)
+│  ├─ 1.8-1.12/           # Ornithe Fabric (Minecraft 1.8.9 through 1.12.2, 15 versions)
 │  │  ├─ versions/
 │  │  └─ bundle/          # Aggregates 1.8.9~1.12.2
-│  ├─ 1.12/               # Ornithe Fabric 1.12.2, built from the shared client sources
 │  ├─ 1.13/               # Ornithe / LegacyFabric (1.13.0, 1.13.1, 1.13.2)
 │  │  ├─ versions/
 │  │  └─ bundle/          # Aggregates 1.13.x
@@ -38,7 +37,7 @@ platforms/
 │  ├─ 26.x/               # Fabric 26.1 through 26.4.1
 │  │  ├─ versions/
 │  │  └─ bundle/          # Aggregates 26.x
-│  ├─ shared/client/  # Entry point, loader glue and build scripts of Fabric 1.12.2 and later
+│  ├─ shared/client/  # Entry point, loader glue and build scripts of every Fabric version
 │  └─ modmenu/            # Shared ModMenu API compatibility layer
 ├─ forge/
 │  ├─ legacy/             # Forge 1.8.9 & 1.12.2 (ForgeGradle 2.1 and 3.0, own wrappers)

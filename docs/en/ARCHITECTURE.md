@@ -39,8 +39,8 @@ loader module is responsible only for:
 This lets legacy Forge and modern Fabric versions share the same algorithms while producing
 separate compatible JARs.
 
-From Minecraft 1.12.2 on, all three loaders compile against Mojang's names (Mojang published none before 1.14.4;
-`platforms/fabric/shared/client/mappings/`, and for 1.12.2 `platforms/shared/client/names/1.12.2/names.tiny`, list
+All versions of all three loaders compile against Mojang's names (Mojang published none before 1.14.4;
+`platforms/fabric/shared/client/mappings/`, and for Forge 1.8.9 and 1.12.2 `platforms/shared/client/names/<version>/names.tiny`, list
 the ones the shared sources use), so the settings screens, the runtime,
 the HUD and the mixins exist once, in `platforms/shared/client/`; Fabric, Forge and NeoForge keep only their entry point and
 metadata. `common/` is the same for every version, and `api/<version-range>/` holds the few thin classes that
@@ -52,15 +52,13 @@ missing and out-of-step files.
 
 ## Capture strategy
 
-- Fabric 1.12.2 through 26.4 replace display
+- Fabric 1.3.1 through 26.4.1 replace display
   copies at the corresponding final `MatrixStack`/`DrawContext`/`GuiGraphicsExtractor` and
   `TextRenderer`/`Font` render entry points, while recording
   the content type during chat, scoreboard, Tab list, title, Action Bar, and Boss Bar rendering.
 - Forge from 1.16.5 on and NeoForge use the same Mixins at the same final text entry points. Forge
-  1.12.2 has no Mixin: `GameTransformer` calls the shared code at the same places. Forge
-  1.8.9 uses a LaunchWrapper ASM core plugin to replace strings at the
-  `FontRenderer` draw and width-calculation entry points. The chat HUD adds a lightweight context
-  used to enforce the chat privacy toggle.
+  1.8.9 and 1.12.2 have no Mixin: `GameTransformer`, a LaunchWrapper core plugin, calls the shared code at the same
+  places.
 
 Display translation does not modify original network packets, chat signatures, Text components, or
 server state. Only when the user explicitly enables outgoing translation is ordinary outgoing chat

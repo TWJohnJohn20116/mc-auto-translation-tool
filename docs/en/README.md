@@ -200,7 +200,7 @@ The first run downloads about 502 MB in the background. Keep playing; you will s
 | <kbd>F8</kbd> | Turn translation on or off |
 | <kbd>U</kbd> | Open translation settings |
 
-You can change both keys in the game's key-binding settings. The speech-bubble icon to the right of the search box on the Language screen opens the same page (up to Minecraft 1.12.1, the “Translation settings” button at the top right of the title screen), and so does the mods list if you have Mod Menu.
+You can change both keys in the game's key-binding settings. The speech-bubble icon to the right of the search box on the Language screen opens the same page, and so does the mods list if you have Mod Menu.
 
 ## Privacy
 

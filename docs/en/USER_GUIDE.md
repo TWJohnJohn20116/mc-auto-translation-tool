@@ -47,71 +47,45 @@ NeoForge also shares one JAR only between versions whose payloads are byte-ident
 
 ## First-time setup
 
-The graphical steps below apply to Fabric, Forge, and NeoForge. Open the same
-settings screen from the “Translation settings” button at the top-right of
-Minecraft's title screen, by pressing `U` in-game, or from Mod Menu's mods list
-when that mod is installed. Minecraft 1.12.2 and later have no button on the title
-screen; use the speech-bubble icon to the right of the search box on the Language
-screen, which you can also reach in-game from Options → Language.
-The newly redesigned interface features a clean, tabbed layout organized into four categories (🌐 General, 🎯 Scopes, ⚡ Engine, 💬 Outgoing):
+The graphical steps below apply to every version on Fabric, Forge, and NeoForge. Open the settings screen by pressing
+`U` in-game, with the speech-bubble icon to the right of the search box on the Language screen (in-game: Options →
+Language), or from Mod Menu's mods list when that mod is installed.
 
-1. **🌐 General Tab**:
-   - Master toggle for automatic translation.
-   - Select “Target language” (Traditional Chinese, Simplified Chinese, English, Japanese, etc.) directly from the in-place picker.
-   - Select “Display mode” (Translated only, Original + translated, etc.).
-   - Configure “Translation color” (Aqua, Green, Yellow, etc., or keep original color).
-   - Toggle “Local cache” and “UI style” (Animated / Classic).
-   - Access full-width “Translation Diagnostics” button to verify status and engine connectivity.
-2. **🎯 Scopes Tab**:
-   - Granular translation scopes: Chat messages, other mod interfaces, vanilla UI, and player names.
-   - Enable “Translate only English in mixed text” to avoid duplicate translations.
-   - Configure “Ignored keywords” (comma-separated list skipped during translation).
-3. **⚡ Engine Tab**:
-   - Switch “Translation service”: Offline local model (llama.cpp), Google, Microsoft, Tencent, LLM (OpenAI/Ollama), or custom API.
-   - In Offline mode, select model tier (Lite / Quality), auto-download, and online fallback.
-   - In Online / Custom API / LLM modes, configure endpoints and advanced options.
-4. **💬 Outgoing Tab**:
-   - Enable or disable “Outgoing translation” (disabled by default).
-   - Select outgoing target language (automatically disabled/greyed out when outgoing translation is off).
-5. Click “Save and apply” at the bottom to commit your changes.
+The tabs sit on the left and every setting has its own row. Longer choices open as a drop-down list. The footer shows how
+many changes are unsaved, and “Save and apply” commits them. The arrow keys, Tab, and Enter work throughout, and Esc
+closes an open list first. The two buttons at the bottom left switch between dark and light and pick the accent color;
+both apply and are remembered at once.
 
-> Minecraft 1.12.2 and later use a new self-drawn screen: the tabs sit on the left with a separate HUD
-> tab, every setting has its own row, longer choices open as a drop-down list, and the footer shows
-> how many changes are unsaved. “Animated / Classic” is now an animation switch. The arrow keys, Tab,
-> and Enter work throughout, and Esc closes an open list first. The General tab
-> starts with a live preview that follows the language, the display mode, and the translation color, which
-> is picked from swatches; the first one keeps the original color. The Scopes tab has eight cards, and lit
-> ones are translated. A card with only some of its surfaces off, for example when the file names just
-> `sign`, says “Partly on” and is switched on completely only when you press it. The text of the game's own
-> screens is of the same kind as that of mod screens, so switching off “Mod screens” switches it off too.
-> Under “Never translate”, press Enter or Add to turn a word into a tag and its × to remove it. The left side of
-> the HUD tab shows the whole game screen and, below it, the part around the status in its actual size. Click a
-> corner of the screen or drag the status to place it; the buttons in between choose which status to preview. On
-> the right, “When” offers always, when it matters, while holding a key, and never, and “Look” sets the colour, the
-> size, the distance from the edge, and whether to explain in words; a small window gets a plain list instead.
-> In the game the indicator says what is going on: a check mark means all is well, blue dots that texts are
-> being translated and how many, a yellow arrow that the offline model is being downloaded or started, a red
-> exclamation mark why translation failed, and grey that it is switched off. Work that is over in a moment is not
-> announced. The state is spelled out while “Explain in words” is on; without it, only a failure
-> is. With “When it matters”, switching translation off is also shown for a few seconds. With “While holding a key”
-> the indicator stays hidden until you hold its key, Left Alt by default; press the name of the key on that choice
-> to pick another one, or change it under Options, Controls.
-> A chat message that takes longer than half a second ends in “…”, and one that failed in “!” until it is
-> retried after about 30 seconds. The same tab switches these marks off.
-> The Engine tab starts with the service in use, and its Change button lists the others. Below it are the
-> address, key, and model, then quality and speed, then the prompt sent to an AI model; a translation
-> service has only its connection and speed, and the offline engine shows its model choices directly.
-> The keys of every service can be entered here, and a stored key is never shown again. The connection
-> test translates one greeting for real, so it uses a tiny amount of quota.
-> The two buttons at the bottom left switch between dark and light and pick the accent color; both
-> apply and are remembered at once. Other versions keep the screen described above.
->
-> The “Cache” tab lists the stored translations, with a search box and the views “Recent”, “All” and
-> “Edited”. Choose one to change its translation and press “Save text”, or press “Retranslate” to ask
-> the current service again; both, and deleting, take effect at once without “Save and apply”. Your own
-> translation comes first wherever the same sentence appears and stays valid when you switch services.
-> `{0}` stands for a number or a name that changes and has to stay in the text. “Keep on disk” is the
-> former local-cache switch; while it is off, your changes last until the game closes.
+- **General**: the master switch, the target language, the display mode, the translation color, and the diagnostics. The
+  live preview at the top follows them. The color is picked from swatches; the first one keeps the original color.
+- **Scopes**: eight cards, of which the lit ones are translated. A card with only some of its surfaces off, for example
+  when the file names just `sign`, says “Partly on” and is switched on completely only when you press it. The text of the
+  game's own screens is of the same kind as that of mod screens, so switching off “Mod screens” switches it off too. Under
+  “Never translate”, press Enter or Add to turn a word into a tag and its × to remove it.
+- **Engine**: the service in use, with a Change button that lists the others. Below it are the address, key, and model,
+  then quality and speed, then the prompt sent to an AI model. A translation service has only its connection and speed,
+  and the offline engine shows its model choices directly. The keys of every service can be entered here, and a stored key
+  is never shown again. The connection test translates one greeting for real, so it uses a tiny amount of quota.
+- **Outgoing**: the switch and the target language for the messages you send.
+- **HUD**: the left side shows the whole game screen and, below it, the part around the status in its actual size. Click a
+  corner of the screen or drag the status to place it; the buttons in between choose which status to preview. On the
+  right, “When” offers always, when it matters, while holding a key, and never, and “Look” sets the color, the size, the
+  distance from the edge, and whether to explain in words. A small window gets a plain list instead.
+- **Cache**: the stored translations, with a search box and the views “Recent”, “All” and “Edited”. Choose one to change
+  its translation and press “Save text”, or press “Retranslate” to ask the current service again; both, and deleting,
+  take effect at once without “Save and apply”. Your own translation comes first wherever the same sentence appears and
+  stays valid when you switch services. `{0}` stands for a number or a name that changes and has to stay in the text.
+  While “Keep on disk” is off, your changes last until the game closes.
+
+In the game the indicator says what is going on: a check mark means all is well, blue dots that texts are being translated
+and how many, a yellow arrow that the offline model is being downloaded or started, a red exclamation mark why translation
+failed, and grey that it is switched off. Work that is over in a moment is not announced. The state is spelled out while
+“Explain in words” is on; without it, only a failure is. With “When it matters”, switching translation off is also shown
+for a few seconds. With “While holding a key” the indicator stays hidden until you hold its key, Left Alt by default; press
+the name of the key on that choice to pick another one, or change it under Options, Controls.
+
+A chat message that takes longer than half a second ends in “…”, and one that failed in “!” until it is retried after about
+30 seconds. The HUD tab switches these marks off.
 
 “Outgoing translation” is disabled by default. Enable it separately to translate messages you send
 into the server's language, and choose the outgoing target from the in-place list. Commands are never
@@ -165,7 +139,7 @@ language. The models and engine are stored in:
 config/universal-translator-offline/
 ```
 
-On Minecraft 1.12.2 and later the Engine tab shows for both models whether they are downloaded and how much
+The Engine tab shows for both models whether they are downloaded and how much
 space they take up. You can download, stop, continue and delete them there or open their folder. Closing
 the settings does not interrupt a download. A model in use cannot be deleted; choose another model or
 service and save first.
@@ -441,8 +415,8 @@ that contains either keyword.
 `chat`, `scoreboard`, `player-list`, `titles`, `items`, `world`, and `misc`, or a single surface
 such as `sign`, `book`, `hologram`, `entity-name`, `container-title`, `item-name`, `item-lore`,
 `tooltip`, `boss-bar`, `disconnect-reason`, `toast`, or `other`. A surface named there always keeps
-its source text. The configuration key behind the field is `disabled-kinds`; Minecraft 1.12.2 and later switch the groups with
-cards instead, and single surfaces can still be named in the file. The two coarse switches still come first: a surface has to be allowed by “Chat” or
+its source text. The configuration key behind the field is `disabled-kinds`; the Scopes tab switches the groups with
+cards, and single surfaces can still be named in the file. The two coarse switches still come first: a surface has to be allowed by “Chat” or
 “Other UI” before this list is consulted, so the list can only shrink the translated range and never
 switches a disabled surface back on. Names that mean nothing are ignored rather than guessed at.
 
@@ -463,7 +437,7 @@ back or sent to the server.
 - Text matching a blocked keyword never enters a model request.
 - Server addresses, numbers, and existing Chinese do not enter model requests and are reassembled locally. With Traditional Chinese as the target, Simplified characters are converted locally as well.
 - Translations are stored locally to reduce repeated requests and scoreboard refresh latency.
-- The cache tab of Minecraft 1.12.2 and later shows source text, but keeps it in memory only, so it is gone
+- The Cache tab shows source text, but keeps it in memory only, so it is gone
   when the game closes. Translations from earlier sessions say “Original not kept” until their sentence
   appears again. Translations you changed are stored in plaintext in the cache file, like all others.
 - The disk cache can be disabled in settings; a runtime-only memory cache still exists until restart.

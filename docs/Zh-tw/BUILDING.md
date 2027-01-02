@@ -169,7 +169,7 @@ Forge 47.4.10 從官方 Maven 解析。1.20.1 仍需將 Mojmap 開發產物轉�
 
 Forge 40.2.21 從 Forge 官方 Maven 解析。發佈時應使用
 `platforms/forge/modern/1.18.2/build/release/` 中包含執行階段映射與 Mixin refmap 的標準命名 JAR。
-畫面與翻譯來自 `platforms/shared/client`，與 1.12.2 以上的其他版本相同。
+畫面與翻譯來自 `platforms/shared/client`，與其他版本相同。
 
 ## 1.19.2 Forge
 
@@ -236,7 +236,7 @@ $env:GRADLE_USER_HOME = "D:\Gradle\cache"
 
 ## Fabric 1.13.0 與 1.13.1（Ornithe）
 
-Ornithe 為這兩個版本提供 Fabric Loader 設定與 Calamus intermediary 對映。啟動器將 Minecraft
+Ornithe 為這兩個版本提供 Fabric Loader 設定與第二代 Calamus intermediary 對映。啟動器將 Minecraft
 1.13.0 標示為 `1.13`；產出的檔名保留 `1.13.0` 別名。兩個目標都使用 Java 8，可一次建置：
 
 ```powershell
@@ -249,7 +249,7 @@ $env:GRADLE_USER_HOME = "D:\Gradle\cache"
 
 ## Fabric 1.3.1–1.8.8（Ornithe bundle）
 
-Ornithe 目前為這個區間裡的 26 個正式版本提供 Fabric Loader Gen2 設定。bundle 依遊戲版本
+Ornithe 目前為這個區間裡的 26 個正式版本提供 Fabric Loader 設定，名稱為第二代 Calamus（`calamus-intermediary-gen2`）。bundle 依遊戲版本
 選擇精確的內嵌實作，把這批舊版本收成一個可安裝 JAR：
 
 ```powershell
@@ -262,7 +262,7 @@ $env:GRADLE_USER_HOME = "D:\Gradle\cache"
 
 ## Fabric 1.8.9–1.12.2（Ornithe bundle）
 
-Ornithe 為這個區間的全部 15 個版本提供 Fabric Loader 設定與 Calamus intermediary 對映。
+Ornithe 為這個區間的全部 15 個版本提供 Fabric Loader 設定與第二代 Calamus intermediary 對映。
 bundle 用一份 `META-INF/jars/` 巢狀實作依目前遊戲版本選擇，把可安裝產物收成一個 JAR：
 
 ```powershell
@@ -302,7 +302,7 @@ Wrapper 固定為 Gradle 4.10.3，ForgeGradle 固定為 3.0.197，Forge 固定�
 ```
 
 Wrapper 固定為 Gradle 2.14.1，ForgeGradle 使用 2.1 系列，Forge 固定為
-11.15.1.2318-1.8.9。
+11.15.1.2318-1.8.9。畫面與翻譯同樣來自 `platforms/shared/client`，名稱列在 `names/1.8.9/names.tiny`。
 
 若 Gradle 本身執行於只有 `java` 而沒有 `javac` 的舊版 JRE，可以明確指定另一個
 相容編譯器：`./gradlew build -PlegacyJavac=/absolute/path/to/javac`。一般完整 JDK 8

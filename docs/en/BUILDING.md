@@ -186,7 +186,7 @@ JDK 17 or later is required:
 
 Forge 40.2.21 is resolved from the official Forge Maven. Publish the normalized JAR from
 `platforms/forge/modern/1.18.2/build/release/`. Its screens and
-translation come from `platforms/shared/client`, like those of every version from 1.12.2 on.
+translation come from `platforms/shared/client`, like those of every other version.
 
 ## Forge 1.19.2
 
@@ -255,7 +255,7 @@ Output is written to `platforms/fabric/1.13/versions/1.13.2/build/libs/`.
 
 ## Fabric 1.13.0 and 1.13.1 (Ornithe)
 
-Ornithe provides Fabric Loader profiles with Calamus intermediary mappings for these two releases.
+Ornithe provides Fabric Loader profiles with second-generation Calamus intermediary mappings for these two releases.
 The launcher calls Minecraft 1.13.0 simply `1.13`; the generated artifact keeps the `1.13.0` alias
 in its file name. Both targets use Java 8 and are built separately:
 
@@ -269,7 +269,8 @@ Outputs are written to `platforms/fabric/1.13/versions/1.13.0/build/libs/` and
 
 ## Fabric 1.3.1 through 1.8.8 (Ornithe bundle)
 
-Ornithe currently publishes Fabric Loader Gen2 profiles for 26 stable releases in this range. The
+Ornithe currently publishes Fabric Loader profiles for 26 stable releases in this range, with the second
+generation of the Calamus names (`calamus-intermediary-gen2`). The
 bundle selects the exact nested implementation and keeps these legacy releases in one installable
 JAR:
 
@@ -283,7 +284,7 @@ The verified bundle is written to
 
 ## Fabric 1.8.9 through 1.12.2 (Ornithe bundle)
 
-Ornithe provides Fabric Loader profiles and Calamus intermediary mappings for all 15 releases in
+Ornithe provides Fabric Loader profiles and second-generation Calamus intermediary mappings for all 15 releases in
 this range. A single nested-JAR bundle selects the exact implementation for the active Minecraft
 version, reducing the installable output to one JAR:
 
@@ -303,7 +304,7 @@ The current Gradle/Loom build requires JDK 17 or later, while the output targets
 ./gradlew :platform-fabric-1.16.5:build
 ```
 
-From 1.12.2 on, Fabric, Forge, and NeoForge compile one copy of the screens, text handling, and mixins from
+Every Fabric, Forge, and NeoForge version compiles one copy of the screens, text handling, and mixins from
 `platforms/shared/client/`. A difference between versions goes into the smallest class under its `api/<range>/`,
 and a mere rename into `names/<range>/`; the shared screens themselves have no version branches.
 
@@ -328,7 +329,8 @@ A full JDK 8 installation is required. Enter `platforms/forge/legacy/1.8.9/` and
 ```
 
 The wrapper is pinned to Gradle 2.14.1, ForgeGradle uses the 2.1 series, and Forge is pinned to
-11.15.1.2318-1.8.9.
+11.15.1.2318-1.8.9. Its screens and translation come from `platforms/shared/client` as well, with the names listed in
+`names/1.8.9/names.tiny`.
 
 If Gradle itself is running under a legacy JRE that has `java` but no `javac`, specify another
 compatible compiler explicitly with
