@@ -224,7 +224,7 @@ public final class UniversalTranslatorFabricClient implements ClientModInitializ
         protected void registerTickHook(Runnable onTick) {
             // Kept instead of dropped: MinecraftMixin calls tickFromMixin() from Minecraft.tick()V, so
             // onClientTick() — the render-context reset, the join hint and the runtime status — really
-            // runs in this generation. Same shape as the 1.8.9-1.13.1 copy of this class.
+            // runs in this generation. Same shape as the 1.8.9-1.12.2 copy of this class.
             tickHook = onTick;
         }
 

@@ -7,8 +7,7 @@
 | --- | --- |
 | `InGameHudStatusIndicatorMixin`、`ScreenMixin`、`MinecraftMixin`、`LocalClientPlayerEntityMixin` | `1.8-1.12/shared/common` |
 | `TextRendererMixin` | `platforms/fabric/shared/text-renderer-legacy` |
-| `ChatGuiMixin`、`SignEditScreenMixin` | `platforms/fabric/shared/mixin-legacy-1.0-1.13` |
-| `TitleScreenMixin`、`TextFieldWidgetMixin` | `platforms/fabric/shared/mixin-legacy-1.0-1.12` |
+| `ChatGuiMixin`、`SignEditScreenMixin`、`TitleScreenMixin`、`TextFieldWidgetMixin` | `platforms/fabric/shared/mixin-legacy-1.0-1.12` |
 
 ## 規則
 

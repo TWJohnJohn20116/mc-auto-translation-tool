@@ -9,7 +9,7 @@ import org.universaltranslator.core.ShutdownBudget;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/** Ornithe Fabric 1.8.9-1.13.1 client: same seams, the pre-1.13 screen and chat API. */
+/** Ornithe Fabric 1.8.9-1.12.2 client: same seams, the pre-1.13 screen and chat API. */
 public final class UniversalTranslatorFabricClient implements ClientModInitializer {
     public static final String MOD_ID = "universal_translator";
     private static final Logger LOGGER = Logger.getLogger(MOD_ID);
@@ -21,8 +21,7 @@ public final class UniversalTranslatorFabricClient implements ClientModInitializ
      * the loader only), so the tick is driven by a {@code Minecraft} mixin calling
      * {@link #tickFromMixin()} from {@code tick()V}. The hook used to be dropped on the floor, which
      * silently removed everything the tick body does — the join hint, and anything later added to
-     * {@code onClientTick()} — from 1.8.9 through 1.13.1, while 1.13.2 (which keeps its own copy of
-     * this class) already ran it.
+     * {@code onClientTick()}.
      */
     private static volatile Runnable tickHook;
     /** The {@code FabricTranslationRuntime.shutdown()} runnable, run once on JVM exit. */
@@ -222,7 +221,7 @@ public final class UniversalTranslatorFabricClient implements ClientModInitializ
         protected void registerTickHook(Runnable onTick) {
             // Kept instead of dropped: the Minecraft tick mixin calls tickFromMixin(), so
             // onClientTick() — the render-context reset, the join hint and the runtime status — really
-            // runs in these generations. Same shape as the 1.13.2 copy of this class.
+            // runs in these generations.
             tickHook = onTick;
         }
 

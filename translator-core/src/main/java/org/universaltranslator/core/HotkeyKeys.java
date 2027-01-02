@@ -5,7 +5,7 @@ import java.util.Locale;
 /**
  * The two hotkeys of the legacy Fabric builds, as raw GLFW key codes.
  *
- * <p>Fabric 1.0-1.13.2 has no key-binding API: the 1.13 tree does not even depend on Fabric API, so
+ * <p>Fabric 1.0-1.12.2 has no key-binding API: there is no Fabric API for it, so
  * {@code KeyBindingHelper} does not exist there and there is no way to put an entry into the vanilla
  * "Controls" screen from a mod of that generation. The keys were therefore hard-coded to U and F8 in
  * every {@code MinecraftMixin}, which meant a player whose keyboard needs another key (or who has

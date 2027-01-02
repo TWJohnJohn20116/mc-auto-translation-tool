@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Fabric 1.8.9–1.13.1 translation runtime.
+ * Fabric 1.8.9–1.12.2 translation runtime.
  *
  * <p>The body lives in {@link FabricTranslationRuntimeBase}; this file only answers the six
  * platform questions for this generation and forwards the unchanged static entry points.

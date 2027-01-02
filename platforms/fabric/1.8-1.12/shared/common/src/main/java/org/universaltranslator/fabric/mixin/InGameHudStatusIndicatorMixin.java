@@ -26,10 +26,10 @@ import org.universaltranslator.fabric.TranslationRenderContext;
  * Paints a small translation status indicator on the HUD so the player can tell at a glance whether
  * translation is currently on.
  *
- * <p>This is the 1.8.2-1.12.2 twin of the Ornithe 1.13/1.13.1 mixin: this bundle compiles one source
+ * <p>This is the 1.8.2-1.12.2 mixin: this bundle compiles one source
  * set against every version it supports, and the ploceus names for the HUD, the render entry point
- * and the drawing helpers are the same on all of them. Two details do differ and are the reason this
- * file cannot be shared with the 1.13 layer:
+ * and the drawing helpers are the same on all of them. Two details differ from
+ * later versions:
  *
  * <ul>
  *   <li>the window lives in {@code net.minecraft.client.render.Window}, not in
