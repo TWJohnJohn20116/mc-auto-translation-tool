@@ -4,8 +4,8 @@
 // else while doing the same, and Forge 1.16.5 knows every class under its MCP name. A copy of the source for
 // each of those would differ in nothing but words, so the words are exchanged before compiling instead. The
 // tables are names/<versions>/all.properties for every loader and fabric.properties or forge.properties for
-// one; the directories are named like the ones in api. Nobody published Mojang's names for 1.12.2, so there
-// names.tiny lists what the sources use. Each loader has the members renamed by its mappings; Forge keeps the
+// one; the directories are named like the ones in api. Nobody published Mojang's names for 1.8.9 and 1.12.2,
+// so there names.tiny lists what the sources use. Each loader has the members renamed by its mappings; Forge keeps the
 // classes under their MCP names, which are written into the sources here. A key is
 //   a class with its package      also its simple name, in a file that imports the class, and in descriptors
 //   a class written with slashes  in descriptors only

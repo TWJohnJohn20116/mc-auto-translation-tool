@@ -146,9 +146,7 @@ public final class FabricTranslationRuntime {
             // A tab-list entry whose profile never arrived is the one value here that can be null;
             // without the guard one such entry threw out of the walk and left every player name
             // translatable for the rest of the session.
-            return () -> client.getConnection().getOnlinePlayers().stream()
-                    .map(PlayerNames::of)
-                    .iterator();
+            return PlayerNames.online(client.getConnection());
         }
     }
 }

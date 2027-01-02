@@ -149,11 +149,10 @@ class AffectedTargetsTest(unittest.TestCase):
             "platforms/fabric/1.20/versions/1.20.1/src/main/java/X.java": {"fabric-1.20.x", "fabric-1.20.1"},
             "platforms/fabric/1.21/shared/common/src/main/java/X.java": {"fabric-1.21.x"},
             "platforms/fabric/26.x/shared/common/src/client/java/X.java": {"fabric-26.x"},
-            "platforms/fabric/1.12/versions/1.12.2/build.gradle": set(),
             "platforms/fabric/1.13/bundle/build.gradle": set(),
             "platforms/fabric/1.14-1.15/bundle/build.gradle": set(),
             "platforms/fabric/1.0-1.8/shared/common/src/main/java/X.java": set(),
-            "platforms/fabric/1.8-1.12/shared/common/src/main/java/X.java": set(),
+            "platforms/fabric/1.8-1.12/bundle/build.gradle": set(),
         }
         for path, expected in cases.items():
             with self.subTest(path=path):

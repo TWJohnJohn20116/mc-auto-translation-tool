@@ -1,4 +1,4 @@
-// The build of every Fabric target from 1.12.2 on: platforms/fabric/1.12 through 26.x.
+// The build of every Fabric target from 1.8 on: platforms/fabric/1.0-1.8 through 26.x.
 //
 // A version script sets its coordinates and applies this one; what is left there is how Minecraft is mapped.
 // The entry point lies in src, and the parts of it that depend on the version in directories whose names say

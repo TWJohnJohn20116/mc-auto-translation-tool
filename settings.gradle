@@ -59,7 +59,7 @@ def platformProjects = [
         "platform-fabric-1.11.2"        : "platforms/fabric/1.8-1.12/versions/1.11.2",
         "platform-fabric-1.12"          : "platforms/fabric/1.8-1.12/versions/1.12",
         "platform-fabric-1.12.1"        : "platforms/fabric/1.8-1.12/versions/1.12.1",
-        "platform-fabric-1.12.2"        : "platforms/fabric/1.12/versions/1.12.2",
+        "platform-fabric-1.12.2"        : "platforms/fabric/1.8-1.12/versions/1.12.2",
         "platform-fabric-1.8-1.12.x"   : "platforms/fabric/1.8-1.12/bundle",
         "platform-fabric-1.13.0"        : "platforms/fabric/1.13/versions/1.13.0",
         "platform-fabric-1.13.1"        : "platforms/fabric/1.13/versions/1.13.1",
@@ -297,7 +297,6 @@ gradle.ext.fabricBundleVersions = { Object platformProjectName ->
 def treeJavaRelease = [
         "platforms/fabric/1.0-1.8/"                     : [8, 8],
         "platforms/fabric/1.8-1.12/"                    : [8, 8],
-        "platforms/fabric/1.12/"                        : [8, 8],
         "platforms/fabric/1.13/"                        : [8, 8],
         "platforms/fabric/1.14-1.15/"                   : [8, 8],
         "platforms/fabric/1.16/"                        : [8, 8],
@@ -323,7 +322,7 @@ def treeJavaRelease = [
         "platforms/neoforge/26.x/"                      : [25, 25],
         // A shared mixin configuration serves several generations; its compatibility level has to fit the
         // lowest one.
-        "platforms/fabric/shared/client/mixins/1.12.2/"       : [8, 8],
+        "platforms/fabric/shared/client/mixins/1.8-1.12.2/"   : [8, 8],
         "platforms/fabric/shared/client/mixins/1.13-1.15.2/"  : [8, 8],
         "platforms/fabric/shared/client/mixins/1.16-1.16.5/"  : [8, 8],
         "platforms/fabric/shared/client/mixins/1.17-1.19.4/"  : [17, 17],
@@ -464,9 +463,9 @@ def fabricVersionBuildScript = { String dir ->
     }
     switch (tree) {
         case "1.0-1.8":
+            return version.startsWith("1.8") ? "platforms/fabric/shared/client/version-remapped.gradle" :
+                    "platforms/fabric/1.0-1.8/version.gradle"
         case "1.8-1.12":
-            return "platforms/fabric/${tree}/version.gradle"
-        case "1.12":
         case "1.13":
         case "1.14-1.15":
         case "1.16":
