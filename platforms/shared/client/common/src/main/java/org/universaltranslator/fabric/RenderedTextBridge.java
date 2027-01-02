@@ -452,8 +452,9 @@ public final class RenderedTextBridge {
             styles.add(node.getStyle());
             own = content.length();
         }
-        for (Component child : node.getSiblings()) {
-            own += collectStyledLeaves(child, texts, styleKeys, styles);
+        // Up to Minecraft 1.8.1 the game does not say what is in its lists.
+        for (Object child : node.getSiblings()) {
+            own += collectStyledLeaves((Component) child, texts, styleKeys, styles);
         }
         return own;
     }
