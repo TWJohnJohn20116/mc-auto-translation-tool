@@ -27,7 +27,7 @@ public final class BookPages {
 
     /** What the book has to wrap for {@code page}: its translation once there is one. */
     public static Component shown(FormattedText page) {
-        Component original = page instanceof Component ? (Component) page : Texts.literal(page.getString());
+        Component original = page instanceof Component ? (Component) page : Texts.literal(PlainText.of(page));
         if (current == null || !current.isOf(original)) {
             current = new Page(original);
         }

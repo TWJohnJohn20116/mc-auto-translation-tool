@@ -129,6 +129,7 @@ c	blr	net/minecraft/client/gui/GuiMainMenu	net/minecraft/client/gui/screens/Titl
 	f	Ljava/lang/String;	i	field_73975_c	splash
 	m	(IIF)V	a	func_73863_a	render
 c	bmj	net/minecraft/client/gui/GuiScreenBook	net/minecraft/client/gui/screens/inventory/BookEditScreen
+	m	(II)Lhh;	b	func_175385_b	getClickedComponentAt
 c	bnb	net/minecraft/client/gui/inventory/GuiEditSign	net/minecraft/client/gui/screens/inventory/SignEditScreen
 	m	(IIF)V	a	func_73863_a	render
 c	biu	net/minecraft/client/gui/chat/IChatListener	net/minecraft/client/gui/chat/ChatListener

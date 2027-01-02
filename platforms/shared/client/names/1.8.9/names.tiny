@@ -159,6 +159,7 @@ c	axu	net/minecraft/client/gui/GuiScreen	net/minecraft/client/gui/screens/Screen
 c	aya	net/minecraft/client/gui/GuiMainMenu	net/minecraft/client/gui/screens/TitleScreen
 	f	Ljava/lang/String;	r	field_73975_c	splash
 c	ayo	net/minecraft/client/gui/GuiScreenBook	net/minecraft/client/gui/screens/inventory/BookEditScreen
+	m	(II)Leu;	b	func_175385_b	getClickedComponentAt
 c	aze	net/minecraft/client/gui/inventory/GuiEditSign	net/minecraft/client/gui/screens/inventory/SignEditScreen
 c	bcy	net/minecraft/client/network/NetHandlerPlayClient	net/minecraft/client/multiplayer/ClientPacketListener
 	m	()Ljava/util/Collection;	d	func_175106_d	getOnlinePlayers
