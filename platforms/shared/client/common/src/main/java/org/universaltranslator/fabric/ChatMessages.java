@@ -38,12 +38,12 @@ public final class ChatMessages {
     /** Most translations arrive sooner than this, and a mark for those would only flicker. */
     private static final long MARK_DELAY_NANOS = 500_000_000L;
 
-    private static final Map<Component, Message> MESSAGES =
-            new LinkedHashMap<Component, Message>(64, 0.75f, true) {
+    private static final Map<Key, Message> MESSAGES =
+            new LinkedHashMap<Key, Message>(64, 0.75f, true) {
                 private static final long serialVersionUID = 1L;
 
                 @Override
-                protected boolean removeEldestEntry(Map.Entry<Component, Message> eldest) {
+                protected boolean removeEldestEntry(Map.Entry<Key, Message> eldest) {
                     return size() > REMEMBERED_MESSAGES;
                 }
             };
@@ -135,10 +135,11 @@ public final class ChatMessages {
     }
 
     private static Message message(Component content) {
-        Message message = MESSAGES.get(content);
+        Key key = new Key(content);
+        Message message = MESSAGES.get(key);
         if (message == null) {
             message = new Message(content);
-            MESSAGES.put(content, message);
+            MESSAGES.put(key, message);
             // A new message is on screen right away, and an answer that is known already saves it
             // from showing the original first. The others are looked up when they are drawn.
             boolean waiting = layoutNeeded;
@@ -146,6 +147,32 @@ public final class ChatMessages {
             layoutNeeded = waiting;
         }
         return message;
+    }
+
+    /**
+     * A message to look up by what it says.
+     *
+     * <p>Minecraft 1.7.2 to 1.12.2 cannot hash every message: a component has no style until somebody asks for it,
+     * and a style no click event or colour of its own, and {@code hashCode()} fails on either. Comparing is safe.
+     */
+    private static final class Key {
+        private final Component content;
+        private final int hash;
+
+        private Key(Component content) {
+            this.content = content;
+            this.hash = content.getString().hashCode();
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Key && content.equals(((Key) other).content);
+        }
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
     }
 
     private static final class Message {
