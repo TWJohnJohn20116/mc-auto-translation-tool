@@ -166,7 +166,9 @@ c	net/minecraft/unmapped/C_3020744	net/minecraft/client/gui/screens/Screen
 	m	()V	m_8984281	removed
 	m	(IIF)V	m_7261014	render
 	m	()V	m_7817195	renderBackground
+	m	(Lnet/minecraft/unmapped/C_2454309;II)V	m_2625306	renderTooltip
 	m	(Ljava/lang/String;II)V	m_5774293	renderTooltip
+	m	(Ljava/util/List;II)V	m_9128141	renderTooltip
 	m	(Ljava/lang/String;)V	m_5360526	setClipboard
 	m	()V	m_2450377	tick
 c	net/minecraft/unmapped/C_8938952	net/minecraft/client/gui/screens/TitleScreen
