@@ -1,8 +1,8 @@
-# Sources shared by every loader from Minecraft 1.13 on
+# Sources shared by every loader from Minecraft 1.12.2 on
 
-Fabric, Forge and NeoForge all compile against Mojang's names from 1.13 on (Fabric 1.14.4 to 1.21 through Loom's
+Fabric, Forge and NeoForge all compile against Mojang's names from 1.12.2 on (Fabric 1.14.4 to 1.21 through Loom's
 Mojang mappings, 26.x because the game ships with them; Forge 1.16.5 uses MCP's class names, see Names below), so
-one copy of the screens, the text handling, the HUD capsule and the mixins serves all three. Up to 1.15.2 only
+one copy of the screens, the text handling, the HUD capsule and the mixins serves all three. From 1.13 to 1.15.2 only
 Fabric builds it, and up to 1.14.3, where Mojang published no names, the ones these sources use are listed in
 `platforms/fabric/shared/client/mappings`. `sources.gradle` in this directory mounts it; a loader adds its
 entry point and its metadata:
@@ -10,13 +10,15 @@ entry point and its metadata:
 - Fabric: `platforms/fabric/shared/client`.
 - Forge: `platforms/forge/shared/entrypoints` and `platforms/forge/shared/mixins`, applied by
   `platforms/forge/shared.gradle` and, for 1.16.5 to 1.20.1, by `platforms/forge/modern/shared.gradle`.
+- Forge 1.12.2: `platforms/forge/legacy/1.12.2`, a standalone build. It has no mixins: `GameTransformer` puts the calls
+  into the game and `GameHooks` answers them; the `mixin` packages are left out.
 - NeoForge: `platforms/neoforge/shared/entrypoints` and `platforms/neoforge/shared/metadata`, applied by
   `platforms/neoforge/shared.gradle`; 1.20.1 has a build script of its own and the entry point of Forge 1.20.1.
 
 An entry point owns a `GameClient`, registers `keys()`, forwards the client tick and outgoing chat, and
 calls `start()`. Nothing in this directory may import a class of a loader.
 
-The Java package is still `org.universaltranslator.fabric`. The older Fabric trees (up to 1.12.2) have
+The Java package is still `org.universaltranslator.fabric`. The older Fabric trees (up to 1.12.1) have
 their classes under that name, so it changes only when they move too.
 
 ## Layers
@@ -29,6 +31,7 @@ reads the names against its list of versions, and an unreadable name fails the b
 
 | Where the game changed | Classes with a copy on each side |
 | --- | --- |
+| 1.13 | `InputConstants`, `KeyCodes`, `Window`, `GuiEventListener` and `ScreenParts` stand in for what LWJGL 3 and the widgets brought; `GameBox`, `Clipboard`, `ChosenKey`, `LanguageFormat`, `FolderOpener`, `SettingsEntryButton` |
 | 1.14 | `Narration`, `Pictures`, `ScreenParts`, `SettingsEntryMixin`, `SpokenBox`; `AbstractWidget` and `AbstractButton` stand in for the game's own in 1.13.x |
 | 1.15 | `BoxTextMixin`, `CommandSuggestionsMixin`, `GameWindow`, `TextRendererMixin` |
 | 1.16 | everything that draws or styles a text (`GamePainter`, `GameScreen`, `Styles`, `Texts`, `TextBox`, the text mixins …); `ColoredText` and `ChatRow` write styles as formatting codes up to 1.15.2 |
@@ -70,7 +73,11 @@ nothing but such a word is not written: the source uses the newer name, `names/<
 they are. A bare method name is exchanged in every file, so only add one that means the same everywhere; what
 stands inside a text stays, because a mixin names the methods of all versions itself.
 
-The sources of 1.13 to 1.16.x are compiled for Java 8, so `common` and every range that covers them keep to Java 8.
+1.12.2 has names of its own: `names/1.12.2/names.tiny` lists the released name, the SRG name and the one used here for
+every class and member the shared sources touch. Fabric maps the game with it, Forge turns it into the mappings
+ForgeGradle reads. A method the game declares in an interface is listed there too.
+
+The sources of 1.12.2 to 1.16.x are compiled for Java 8, so `common` and every range that covers them keep to Java 8.
 
 A mixin that names a method under two names (`method = {"a", "b"}`) covers versions that renamed it; the build
 fails only when none of them exists.

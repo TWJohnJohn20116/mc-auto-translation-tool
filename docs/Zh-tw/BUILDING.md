@@ -169,7 +169,7 @@ Forge 47.4.10 從官方 Maven 解析。1.20.1 仍需將 Mojmap 開發產物轉�
 
 Forge 40.2.21 從 Forge 官方 Maven 解析。發佈時應使用
 `platforms/forge/modern/1.18.2/build/release/` 中包含執行階段映射與 Mixin refmap 的標準命名 JAR。
-畫面與翻譯來自 `platforms/shared/client`，與 1.13 以上的其他版本相同。
+畫面與翻譯來自 `platforms/shared/client`，與 1.12.2 以上的其他版本相同。
 
 ## 1.19.2 Forge
 
@@ -290,6 +290,8 @@ $env:GRADLE_USER_HOME = "D:\Gradle\cache"
 ```
 
 Wrapper 固定為 Gradle 4.10.3，ForgeGradle 固定為 3.0.197，Forge 固定為 14.23.5.2860。
+畫面與翻譯來自 `platforms/shared/client`；它以 `names/1.12.2/names.tiny` 代替 MCP 名稱，
+並以 `verifyHooks` 確認 `GameTransformer` 的每個插入位置都存在。
 
 ## 1.8.9 Forge
 

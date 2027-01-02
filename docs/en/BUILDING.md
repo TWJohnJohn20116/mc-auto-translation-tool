@@ -186,7 +186,7 @@ JDK 17 or later is required:
 
 Forge 40.2.21 is resolved from the official Forge Maven. Publish the normalized JAR from
 `platforms/forge/modern/1.18.2/build/release/`. Its screens and
-translation come from `platforms/shared/client`, like those of every version from 1.13 on.
+translation come from `platforms/shared/client`, like those of every version from 1.12.2 on.
 
 ## Forge 1.19.2
 
@@ -303,7 +303,7 @@ The current Gradle/Loom build requires JDK 17 or later, while the output targets
 ./gradlew :platform-fabric-1.16.5:build
 ```
 
-From 1.13 on, Fabric, Forge, and NeoForge compile one copy of the screens, text handling, and mixins from
+From 1.12.2 on, Fabric, Forge, and NeoForge compile one copy of the screens, text handling, and mixins from
 `platforms/shared/client/`. A difference between versions goes into the smallest class under its `api/<range>/`,
 and a mere rename into `names/<range>/`; the shared screens themselves have no version branches.
 
@@ -316,6 +316,8 @@ A full JDK 8 installation is required. This target and 1.8.9 are separate standa
 ```
 
 The wrapper is pinned to Gradle 4.10.3, ForgeGradle to 3.0.197, and Forge to 14.23.5.2860.
+Its screens and translation come from `platforms/shared/client`. It compiles against `names/1.12.2/names.tiny` in place
+of the MCP names, and `verifyHooks` checks that every place `GameTransformer` hooks into exists.
 
 ## Forge 1.8.9
 
